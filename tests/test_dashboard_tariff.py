@@ -100,6 +100,15 @@ async def test_admin_roundtrip_preserves_euro_options_and_precision(
         "feed_in_price_ct_kwh": 7.86,
         "fixed_time_charging": {"enabled": False, "start": None},
         "all_low_tariffs_enabled": False,
+        "storage_charging": {
+            "use_efficiency": False,
+            "efficiency_percent": 88,
+            "only_profitable": False,
+        },
+        "storage_prices": [
+            {"import_ct_kwh": 32.12, "stored_ct_kwh": 32.12, "profitable": False},
+            {"import_ct_kwh": 21.0, "stored_ct_kwh": 21.0, "profitable": True},
+        ],
         "windows": [{"start": "22:00:13", "end": "06:00:00", "price_ct_kwh": 21.0}],
         "revision": tariff["revision"],
         "can_edit": True,

@@ -60,7 +60,7 @@ test("all low tariffs confirms the mode and grid target together after retry", a
   await expect(choose).toBeDisabled();
   await expect(target).toBeDisabled();
   await expect(settings.getByRole("status").first()).toContainText(
-    english ? "Applying charging method" : "Ladeweise wird übernommen",
+    english ? "Applying charging method" : "Ladeart wird übernommen",
   );
   await expect(panel).toHaveAttribute("data-tariff-configure-requests", "1");
   await expect(summary).toContainText(fixedTarget);
@@ -127,3 +127,62 @@ for (const type of ["dynamic", "fixed"] as const) {
     await expect(panel).not.toHaveAttribute("data-tariff-configure-requests");
   });
 }
+
+test("storage efficiency and profitability apply together after acknowledgement", async ({
+  page,
+}, testInfo) => {
+  const en = testInfo.project.name.endsWith("en");
+  await page.goto("/sax-power-vue/allgemein");
+  if (en) await page.locator("#language").click();
+  const panel = page.locator("sax-power-vue-panel");
+  await panel.locator("nav a[href$='/stromtarif']").click();
+  const charging = panel.locator(".electricity-charging");
+  const price = panel.locator(".tariff-plan__price-highlights");
+  const edit = charging.locator("header .editor-actions > button:first-child");
+  await edit.click();
+  const efficiency = charging.getByRole("checkbox", {
+    name: en
+      ? "Use storage efficiency"
+      : "Speicherwirkungsgrad berücksichtigen",
+  });
+  const only = charging.getByRole("checkbox", {
+    name: en ? "Only when profitable" : "Nur wenn rentabel",
+  });
+  await expect(efficiency).not.toBeChecked();
+  await expect(only).not.toBeChecked();
+  await efficiency.check();
+  const field = charging.getByRole("spinbutton", {
+    name: en ? "Storage efficiency (%)" : "Wirkungsgrad des Speichers (%)",
+  });
+  await expect(field).toHaveValue("88");
+  await only.check();
+  await field.fill("0");
+  await edit.click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await field.fill("75");
+  await page.locator("#hold-action").click();
+  await page.locator("#failure").click();
+  await edit.click({ clickCount: 2 });
+  await expect(only).toBeDisabled();
+  await expect(panel).toHaveAttribute("data-tariff-configure-requests", "1");
+  await expect(price).not.toContainText(/32[.,]75/);
+  await page.locator("#release-action").click();
+  await expect(charging.getByRole("alert")).toBeVisible();
+  await expect(field).toHaveValue("75");
+  await expect(only).toBeChecked();
+  await edit.click();
+  await expect(price).toContainText(/32[.,]75 ct\/kWh/);
+  await expect(panel.locator(".tariff-plan__periods li").nth(1)).toContainText(
+    en ? "unprofitable" : "nicht rentabel",
+  );
+  await expect(charging.locator(".charge-plan")).toContainText(
+    en ? "this period is skipped" : "dieses Zeitfenster wird übersprungen",
+  );
+  await edit.click();
+  await efficiency.uncheck();
+  await edit.click();
+  await expect(charging.locator(".charge-plan")).toContainText(
+    en ? "below the standard price" : "unter dem Standardpreis",
+  );
+});

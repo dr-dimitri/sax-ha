@@ -22,6 +22,11 @@ let tariffComparisonSaves = 0;
 let writes = 0;
 let activeTariff = "time_of_use";
 let tariffRevision = 1;
+let storageCharging = {
+  use_efficiency: false,
+  efficiency_percent: 88,
+  only_profitable: false,
+};
 let fixedTimeCharging = { enabled: false, start: null };
 let allLowTariffs = false;
 const query = new URLSearchParams(location.search);
@@ -455,6 +460,28 @@ function tariffResult() {
     })),
   };
   return {
+    ...(activeTariff === "time_of_use"
+      ? {
+          storage_charging: { ...storageCharging },
+          storage_prices: [
+            tou.base_price_ct_kwh,
+            ...tou.windows.map((w) => w.price_ct_kwh),
+          ]
+            .filter((price) => price !== null)
+            .map((price) => {
+              const stored =
+                (price * 100) /
+                (storageCharging.use_efficiency
+                  ? storageCharging.efficiency_percent
+                  : 100);
+              return {
+                import_ct_kwh: price,
+                stored_ct_kwh: stored,
+                profitable: stored < tou.base_price_ct_kwh,
+              };
+            }),
+        }
+      : {}),
     tariff_type: activeTariff,
     base_price_ct_kwh:
       activeTariff === "time_of_use" ? tou.base_price_ct_kwh : null,
@@ -607,6 +634,8 @@ async function callWS(request) {
     const enabled =
       request.automation_enabled ?? tariffResult().automation_enabled;
     activeTariff = request.tariff_type;
+    if (request.storage_charging)
+      storageCharging = { ...request.storage_charging };
     if (request.fixed_time_charging) {
       const start = request.fixed_time_charging.start;
       fixedTimeCharging = {

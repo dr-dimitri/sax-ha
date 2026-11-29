@@ -157,3 +157,117 @@ async def test_all_low_tariffs_rejects_an_incomplete_time_of_use_tariff(
     )
     assert response["error"]["code"] == "invalid_tariff"
     assert coordinator.options == entry.options == options
+
+
+async def test_storage_charging_round_trip_validation_and_tariff_isolation(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    coordinator: SaxPowerCoordinator,
+) -> None:
+    """REQ-VUE-ELECTRICITY-TARIFF: both switches survive edits and tariff changes."""
+    entry = _prepare(hass, coordinator, "time_of_use")
+    client = await hass_ws_client(hass)
+    tariff = await _get(client, entry)
+    default = {
+        "only_profitable": False,
+        "use_efficiency": False,
+        "efficiency_percent": 88,
+    }
+    assert tariff["storage_charging"] == default
+    assert tariff["storage_prices"] == [
+        {"import_ct_kwh": 32, "stored_ct_kwh": 32, "profitable": False}
+    ]
+    storage = dict(default, use_efficiency=True, only_profitable=True)
+    profile = dict(
+        _profile(tariff, "time_of_use"),
+        base_price_ct_kwh=25,
+        windows=[{"start": "01:00", "end": "06:00", "price_ct_kwh": 22}],
+    )
+    async with coordinator._charge_control_lock:
+        response = await asyncio.wait_for(
+            _configure(
+                client, entry, tariff, profile=profile, storage_charging=storage
+            ),
+            0.2,
+        )
+        assert response["success"], response
+        saved = response["result"]
+        assert saved["storage_charging"] == storage
+        assert saved["storage_prices"][1] == {
+            "import_ct_kwh": 22,
+            "stored_ct_kwh": 25,
+            "profitable": False,
+        }
+        assert (await _configure(client, entry, tariff, storage_charging=default))[
+            "error"
+        ]["code"] == "conflict"
+        for invalid in (
+            {},
+            dict(storage, efficiency_percent=0),
+            dict(storage, efficiency_percent=True),
+            dict(storage, only_profitable=1),
+            dict(storage, efficiency_percent=100.1),
+        ):
+            assert not (
+                await _configure(
+                    client,
+                    entry,
+                    saved,
+                    storage_charging=invalid,
+                    automation_enabled=True,
+                )
+            )["success"]
+            assert (await _get(client, entry)) == saved
+        response = await _configure(
+            client, entry, saved, profile=dict(profile, base_price_ct_kwh=26)
+        )
+        assert response["result"]["storage_prices"][1]["profitable"]
+        assert response["result"]["storage_charging"] == storage
+        dynamic = (
+            await _configure(
+                client,
+                entry,
+                response["result"],
+                tariff_type="dynamic",
+                profile=_profile(saved, "dynamic"),
+            )
+        )["result"]
+        assert "storage_charging" not in dynamic and "storage_prices" not in dynamic
+        assert not (await _configure(client, entry, dynamic, storage_charging=storage))[
+            "success"
+        ]
+        restored = (
+            await _configure(client, entry, dynamic, tariff_type="time_of_use")
+        )["result"]
+        assert restored["storage_charging"] == storage
+        assert restored["storage_prices"][1]["profitable"]
+        coordinator.client.write_register.assert_not_awaited()
+    await coordinator._month_control_task
+
+
+async def test_display_only_storage_losses_preserve_charge_configuration(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    coordinator: SaxPowerCoordinator,
+) -> None:
+    """REQ-VUE-ELECTRICITY-TARIFF: display-only losses cannot revoke an active plan."""
+    entry = _prepare(hass, coordinator, "time_of_use")
+    client = await hass_ws_client(hass)
+    tariff = await _get(client, entry)
+    config = coordinator.tariff_provider.config
+    revision = coordinator._tariff_source_revision
+    response = await _configure(
+        client,
+        entry,
+        tariff,
+        storage_charging={
+            "use_efficiency": True,
+            "efficiency_percent": 80,
+            "only_profitable": False,
+        },
+    )
+    assert response["success"]
+    assert response["result"]["storage_prices"][0]["stored_ct_kwh"] == 40
+    assert coordinator._tariff_source_revision == revision
+    assert coordinator.tariff_provider.config == config
+    assert config.permits_storage_price(0.32)

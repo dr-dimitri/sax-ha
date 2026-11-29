@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, useId } from "vue";
+import { useStoragePrices } from "../storage-prices";
 import { SAX_DASHBOARD_KEY } from "../ha";
 import {
   finiteValue,
@@ -12,6 +13,7 @@ import { timeSeconds } from "../time";
 const props = defineProps<{ hass?: HomeAssistant; automatic?: boolean }>();
 const dashboard = inject(SAX_DASHBOARD_KEY);
 const id = useId();
+const { status: storageStatus } = useStoragePrices(dashboard);
 const german = computed(() => dashboard?.language.value === "de");
 const plan = computed(() => dashboard?.entity("sensor", "bridge_charge_plan"));
 const allLowTariffs = computed(() => {
@@ -655,7 +657,7 @@ const orderDetails = computed(() => {
 
 <template>
   <section
-    v-if="allLowTariffs && automatic"
+    v-if="allLowTariffs && (automatic || storageStatus)"
     class="charge-plan"
     :aria-labelledby="`${id}-charge-plan`"
   >
@@ -669,14 +671,19 @@ const orderDetails = computed(() => {
       >
     </h2>
     <p class="charge-plan__description">
-      {{ chargingActive ? chargingDescription : text.allLowTariffs }}
+      {{
+        chargingActive
+          ? chargingDescription
+          : (storageStatus ?? text.allLowTariffs)
+      }}
     </p>
+    <p v-if="chargingActive && storageStatus">{{ storageStatus }}</p>
   </section>
   <section
     v-else-if="
       !allLowTariffs &&
       (plan || control || currentForecast || fixedTimeStart) &&
-      (demandLabel || description || configurationHint)
+      (demandLabel || description || configurationHint || storageStatus)
     "
     class="charge-plan"
     :aria-labelledby="`${id}-charge-plan`"
@@ -691,6 +698,7 @@ const orderDetails = computed(() => {
         >{{ demandLabel }}</span
       >
     </h2>
+    <p v-if="storageStatus">{{ storageStatus }}</p>
     <template v-if="!fixedTimeStart || chargingActive">
       <p v-if="chargingActive && fixedTimeLabel">{{ fixedTimeLabel }}</p>
       <p v-if="configurationHint && !fixedTimeStart">

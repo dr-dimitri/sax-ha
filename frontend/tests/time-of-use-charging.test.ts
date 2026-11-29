@@ -426,7 +426,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
     expect(
       fixture.root.querySelector(".tou-charging-feedback [role=status]")
         ?.textContent,
-    ).toContain("Ladeweise wird übernommen");
+    ).toContain("Ladeart wird übernommen");
     expect(method(fixture.root, "bridge").disabled).toBe(true);
     expect(method(fixture.root, "fixed").getAttribute("aria-pressed")).toBe(
       "true",
@@ -624,7 +624,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
       const fixture = await mount({ bridge: state });
       expect(
         fixture.root.querySelector(".tou-charging-summary")?.textContent,
-      ).toContain("Ladeweise nicht verfügbar");
+      ).toContain("Ladeart nicht verfügbar");
       expect(method(fixture.root, "fixed").getAttribute("aria-pressed")).toBe(
         "false",
       );

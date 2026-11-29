@@ -75,6 +75,7 @@ from .const import (
     CONF_FIXED_TIME_CHARGE_ENABLED,
     CONF_FIXED_TIME_CHARGE_START,
     CONF_PRICE_SENSOR,
+    CONF_TOU_STORAGE_CHARGING,
     CONF_VUE_DASHBOARD_ENABLED,
     CONTROL_MODE_LABELS,
     DEFAULT_GRID_SERVING_FORECAST_THRESHOLD_KWH,
@@ -190,6 +191,7 @@ from .domain.tariff import (
     TariffType,
     active_window,
     daily_base_price_applies,
+    evaluate_static_tariff,
     low_tariff_window,
     lowest_daily_price,
     sorted_windows,
@@ -1096,6 +1098,13 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             and not state.completed
             and state.start == self.fixed_time_charge_start
             and state.day == latest_charge_day(now, state.start)
+            and self._fixed_time_price_permitted(now)
+        )
+
+    def _fixed_time_price_permitted(self, now: datetime) -> bool:
+        config = self.tariff_provider.config
+        return config.charge_efficiency_percent is None or config.permits_storage_price(
+            evaluate_static_tariff(config, dt_util.as_local(now)).price_eur_kwh
         )
 
     async def _async_prepare_fixed_time_charge(
@@ -2210,6 +2219,11 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             ),
             "feed_in_price_eur_kwh": feed_in_price,
             "all_low_tariffs_enabled": self.all_low_tariffs_charge_enabled,
+            **(
+                {"storage_charging": self.options[CONF_TOU_STORAGE_CHARGING]}
+                if time_of_use and CONF_TOU_STORAGE_CHARGING in self.options
+                else {}
+            ),
             "low_tariff_price_eur_kwh": lowest,
             "base_price_is_low_tariff": (
                 lowest is not None
@@ -3941,7 +3955,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
         validated: dict[str, int | float] = {}
         for key, value in values.items():
-            if key in BRIDGE_CHARGE_SETTING_KEYS and immediate_start_selected is None:
+            if key in BRIDGE_CHARGE_SETTING_KEYS:
                 try:
                     if key == CONF_BRIDGE_CHARGE_MIN_ENERGY_KWH:
                         minimum, maximum, step = (
@@ -4596,6 +4610,14 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             while True:
                 interval = self._sun_ic_write_interval()
                 deadline = self._active_charge_deadline()
+                if (
+                    self._fixed_time_charge_writing
+                    and self.tariff_provider.config.charge_efficiency_percent
+                    is not None
+                ):
+                    quote = self.tariff_provider.quote(dt_util.now()).quote
+                    if quote is not None and quote.valid_until is not None:
+                        deadline = quote.valid_until.astimezone(dt_util.UTC)
                 if deadline is not None:
                     interval = max(
                         0,
@@ -4873,6 +4895,11 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             CONF_DASHBOARD_TARIFF_PROFILES,
             CONF_VUE_DASHBOARD_ENABLED,
         }
+        if self.options.get(CONF_TOU_STORAGE_CHARGING) != options.get(
+            CONF_TOU_STORAGE_CHARGING
+        ) and self.tariff_provider.config == tariff_config_from_options(options):
+            # Display-only efficiency edits must preserve ongoing charging sessions.
+            ignored.add(CONF_TOU_STORAGE_CHARGING)
         return {k: v for k, v in self.options.items() if k not in ignored} != {
             k: v for k, v in options.items() if k not in ignored
         }
@@ -4955,6 +4982,14 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if price_strategy is not None:
             self._price_charge_strategy = price_strategy
             self.clear_control_field_unresolved("price_charge_strategy")
+        if validated_settings:
+            options.update(
+                {
+                    key: validated_settings.pop(key)
+                    for key in BRIDGE_CHARGE_SETTING_KEYS
+                    if key in validated_settings
+                }
+            )
         self._apply_tariff_options(options, enabled=enabled)
         if validated_settings is not None:
             self._apply_charging_settings(validated_settings)

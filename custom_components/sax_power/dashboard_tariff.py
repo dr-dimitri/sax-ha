@@ -6,7 +6,8 @@ import hashlib
 import json
 import math
 import re
-from typing import Any, TypedDict
+from dataclasses import asdict
+from typing import Any, NotRequired, TypedDict
 
 import voluptuous as vol
 from homeassistant.auth.permissions.const import POLICY_READ
@@ -16,7 +17,12 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
-from .application.economics import parse_price, parse_time, tariff_config_from_options
+from .application.economics import (
+    parse_price,
+    parse_time,
+    storage_charging_from_mapping,
+    tariff_config_from_options,
+)
 from .application.tariff_profiles import (
     TARIFF_PROFILE_KEYS,
     bridge_configuration_error,
@@ -24,6 +30,7 @@ from .application.tariff_profiles import (
     tariff_profiles_from_options,
 )
 from .const import (
+    BRIDGE_CHARGE_SETTING_KEYS,
     CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED,
     CONF_BRIDGE_CHARGE_ENABLED,
     CONF_DASHBOARD_TARIFF_PROFILES,
@@ -40,6 +47,7 @@ from .const import (
     CONF_PRICE_UNIT,
     CONF_PV_FORECAST_FACTOR,
     CONF_PV_FORECAST_SENSOR,
+    CONF_TOU_STORAGE_CHARGING,
     DATA_COORDINATOR,
     DEFAULT_PRICE_UNIT,
     DEFAULT_PV_FORECAST_FACTOR,
@@ -57,8 +65,12 @@ from .dashboard_price_series import price_series
 from .domain.price_units import unit_factor
 from .domain.tariff import (
     DailyPriceWindow,
+    StorageCharging,
     TariffType,
     find_overlapping_window,
+    is_valid_import_price,
+    profitable_storage_price,
+    stored_price,
     validate_tariff,
 )
 
@@ -95,6 +107,8 @@ class _Tariff(TypedDict):
     automation_enabled: bool | None
     profiles: dict[str, dict[str, Any]]
     fixed_time_charging: dict[str, bool | str | None]
+    storage_charging: NotRequired[dict[str, Any]]
+    storage_prices: NotRequired[list[dict[str, Any]]]
     all_low_tariffs_enabled: bool
 
 
@@ -142,7 +156,7 @@ def _result(
         and _TIME_PATTERN.fullmatch(fixed_start)
         and parse_time(fixed_start) is not None
     )
-    return {
+    result: _Tariff = {
         "can_configure": connection.user.is_active and connection.user.is_admin,
         "automation_enabled": _automation_enabled(hass, entry),
         "profiles": _dashboard_profiles(entry),
@@ -171,6 +185,34 @@ def _result(
         and connection.user.is_admin
         and config.tariff_type is TariffType.TIME_OF_USE,
     }
+    if config.tariff_type is TariffType.TIME_OF_USE:
+        try:
+            storage = (
+                storage_charging_from_mapping(entry.options[CONF_TOU_STORAGE_CHARGING])
+                if CONF_TOU_STORAGE_CHARGING in entry.options
+                else StorageCharging()
+            )
+        except ValueError:
+            storage = StorageCharging(only_profitable=True)
+        result["storage_charging"] = asdict(storage)
+        prices = [
+            config.tou_base_price_eur_kwh,
+            *(w.price_eur_kwh for w in config.windows),
+        ]
+        result["storage_prices"] = [
+            {
+                "import_ct_kwh": _cent(price),
+                "stored_ct_kwh": float(
+                    stored_price(price, storage.effective_efficiency) * 100
+                ),
+                "profitable": profitable_storage_price(
+                    price, config.tou_base_price_eur_kwh, storage.effective_efficiency
+                ),
+            }
+            for price in dict.fromkeys(prices)
+            if price is not None and is_valid_import_price(price)
+        ]
+    return result
 
 
 def _automation_enabled(hass: HomeAssistant, entry: ConfigEntry) -> bool | None:
@@ -416,6 +458,8 @@ def _configuration_profile(
         profile[CONF_BRIDGE_CHARGE_ENABLED] = previous.get(
             CONF_BRIDGE_CHARGE_ENABLED, False
         )
+        if CONF_TOU_STORAGE_CHARGING in previous:
+            profile[CONF_TOU_STORAGE_CHARGING] = previous[CONF_TOU_STORAGE_CHARGING]
         if previous.get(CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED) is True:
             profile[CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED] = True
         return profile
@@ -508,6 +552,7 @@ def _fixed_time_configuration(submitted: Any) -> dict[str, Any]:
         vol.Optional("automation_enabled"): bool,
         vol.Optional("fixed_time_charging"): object,
         vol.Optional("charging_settings"): object,
+        vol.Optional("storage_charging"): object,
         vol.Optional("charging_method"): vol.In(
             [
                 "fixed",
@@ -547,6 +592,16 @@ async def websocket_configure_tariff(
             if "fixed_time_charging" in msg
             else None
         )
+        if "storage_charging" in msg:
+            if not (
+                msg["tariff_type"]
+                == expected_options.get(CONF_ECONOMICS_TARIFF_TYPE)
+                == TariffType.TIME_OF_USE
+            ):
+                raise ValueError(
+                    "Storage charging requires an active time-of-use tariff"
+                )
+            storage = storage_charging_from_mapping(msg["storage_charging"])
         if method is not None:
             allowed_methods = (
                 {"fixed", "bridge", "all_low_tariffs"}
@@ -572,7 +627,12 @@ async def websocket_configure_tariff(
             else None
         )
         if (
-            (enabled is not None or fixed_time is not None or method is not None)
+            (
+                enabled is not None
+                or fixed_time is not None
+                or method is not None
+                or "storage_charging" in msg
+            )
             and profile is None
             and msg["tariff_type"] == entry.options.get(CONF_ECONOMICS_TARIFF_TYPE)
         ):
@@ -581,6 +641,8 @@ async def websocket_configure_tariff(
             options = dict(expected_options)
         else:
             options = options_for_tariff(entry.options, msg["tariff_type"], profile)
+        if "storage_charging" in msg:
+            options[CONF_TOU_STORAGE_CHARGING] = asdict(storage)
         if fixed_time is not None:
             options.update(fixed_time)
             if fixed_time[CONF_FIXED_TIME_CHARGE_ENABLED]:
@@ -596,18 +658,24 @@ async def websocket_configure_tariff(
                     options.pop(CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED, None)
             else:
                 price_strategy = method
-        if "charging_settings" in msg and (
-            not (
+        if "charging_settings" in msg:
+            allowed = {"max_soc", "timed_charge_max_soc"}
+            if not (
                 options.get(CONF_FIXED_TIME_CHARGE_ENABLED) is True
                 or options.get(CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED) is True
-            )
-            or not isinstance(charging_settings, dict)
-            or not charging_settings
-            or not set(charging_settings) <= {"max_soc", "timed_charge_max_soc"}
-        ):
-            raise ValueError(
-                "Submit grid charge limits with a compatible charging method"
-            )
+            ):
+                if "storage_charging" not in msg:
+                    raise ValueError("Select a compatible charging method")
+                if options.get(CONF_BRIDGE_CHARGE_ENABLED) is True:
+                    allowed.update(BRIDGE_CHARGE_SETTING_KEYS)
+                else:
+                    allowed.add("timed_charge_min_soc")
+            if (
+                not isinstance(charging_settings, dict)
+                or not charging_settings
+                or not set(charging_settings) <= allowed
+            ):
+                raise ValueError("Invalid settings for this charging method")
         if error := bridge_configuration_error(options):
             connection.send_error(msg["id"], error, "Keep the required PV start source")
             return

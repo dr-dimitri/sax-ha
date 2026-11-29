@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useStoragePrices } from "../storage-prices";
 import EditorActions from "./EditorActions.vue";
 import { normalizeTime, timeSeconds } from "../time";
 import {
@@ -23,6 +24,20 @@ const props = defineProps<{ hass?: HomeAssistant; compact?: boolean }>();
 const emit = defineEmits<{ saved: []; editing: [value: boolean] }>();
 const dashboard = inject(SAX_DASHBOARD_KEY);
 const id = useId();
+const storage = useStoragePrices(dashboard);
+const showStoragePrices = computed(
+  () =>
+    dashboard?.tariff.value?.storage_charging?.use_efficiency ||
+    storage.restricted.value,
+);
+function windowStorage(price: unknown) {
+  const value = finiteValue(price);
+  return storage.priceFor(value === null ? null : value * 100);
+}
+function storagePrice(cents: number | undefined) {
+  const formatted = formatSavingsNumber(cents, props.hass, 2);
+  return formatted === null ? text.value.unavailable : `${formatted} ct/kWh`;
+}
 const fixedTimeEnabled = computed(
   () => dashboard?.tariff.value?.fixed_time_charging?.enabled === true,
 );
@@ -36,6 +51,10 @@ const text = computed(() =>
         introduction:
           "Trage die Preise aus deinem Stromvertrag ein. Sie gelten jeden Tag zu denselben Zeiten.",
         currentPrice: "Strompreis jetzt",
+        stored: "Strompreis nach Speicherladung",
+        skipped: "nicht rentabel",
+        restrictedRule:
+          "Für diese Ladeart muss der Strompreis nach Speicherladung unter dem Standardpreis liegen.",
         baseSection: "Normaler Strompreis",
         windowsSection: "Zeiten mit anderem Preis",
         windowsHint:
@@ -58,7 +77,7 @@ const text = computed(() =>
         fixedTimeImpact:
           "Die Netzladung beginnt täglich zur festgelegten Uhrzeit, unabhängig vom Strompreis. Netzladeziel und aktive Monate gelten weiterhin.",
         allLowTariffsImpact:
-          "Die Ladeweise „In allen Niedrigtarifen“ nutzt jedes Zeitfenster unter dem Standardpreis.",
+          "Die Ladeart „In allen Niedrigtarifen“ nutzt jedes Zeitfenster unter dem Standardpreis.",
         allLowTariffsBadge: "unter Standardpreis",
         allLowTariffsActive:
           "Der aktuelle Arbeitspreis liegt unter dem Standardpreis.",
@@ -138,6 +157,10 @@ const text = computed(() =>
         introduction:
           "Enter the prices from your electricity contract. They apply at the same times every day.",
         currentPrice: "Electricity price now",
+        stored: "Electricity price after storage",
+        skipped: "unprofitable",
+        restrictedRule:
+          "This charging method requires the price after storage to be below the standard price.",
         baseSection: "Regular electricity price",
         windowsSection: "Times with a different price",
         windowsHint:
@@ -235,11 +258,13 @@ const text = computed(() =>
       },
 );
 const specialChargingRule = computed(() =>
-  fixedTimeEnabled.value
-    ? text.value.fixedTimeImpact
-    : allLowTariffsEnabled.value
-      ? text.value.allLowTariffsImpact
-      : null,
+  storage.restricted.value
+    ? text.value.restrictedRule
+    : fixedTimeEnabled.value
+      ? text.value.fixedTimeImpact
+      : allLowTariffsEnabled.value
+        ? text.value.allLowTariffsImpact
+        : null,
 );
 const lowBadge = computed(() =>
   allLowTariffsEnabled.value ? text.value.allLowTariffsBadge : text.value.low,
@@ -812,6 +837,12 @@ watch(tariffVisible, (visible) => {
     </p>
     <div v-if="compact" class="tariff-plan__price-highlights">
       <slot name="current-price" />
+      <p class="tariff-plan__stored-price">
+        <span>{{ text.stored }}</span
+        ><strong>{{
+          storagePrice(storage.current.value?.stored_ct_kwh)
+        }}</strong>
+      </p>
       <p
         v-if="!fixedTimeEnabled && lowTariffAvailable"
         class="tariff-plan__low-status"
@@ -836,7 +867,22 @@ watch(tariffVisible, (visible) => {
             ><span v-if="isLow(window)" class="tariff-plan__badge">{{
               lowBadge
             }}</span
-            ><strong>{{ tariffPrice(window.price_eur_kwh) }}</strong></span
+            ><strong>{{ tariffPrice(window.price_eur_kwh) }}</strong>
+            <small v-if="showStoragePrices"
+              >{{ text.stored }}:
+              {{
+                storagePrice(
+                  windowStorage(window.price_eur_kwh)?.stored_ct_kwh,
+                )
+              }}<template
+                v-if="
+                  storage.restricted.value &&
+                  windowStorage(window.price_eur_kwh)?.profitable === false
+                "
+              >
+                · {{ text.skipped }}</template
+              ></small
+            ></span
           >
         </li>
       </ul>
@@ -847,17 +893,26 @@ watch(tariffVisible, (visible) => {
         >
         <span class="tariff-plan__period-price"
           ><span v-if="baseLow" class="tariff-plan__badge">{{ text.low }}</span
-          ><strong>{{
-            tariffPrice(attributes.base_price_eur_kwh)
-          }}</strong></span
+          ><strong>{{ tariffPrice(attributes.base_price_eur_kwh) }}</strong
+          ><small v-if="showStoragePrices"
+            >{{ text.stored }}:
+            {{
+              storagePrice(
+                windowStorage(attributes.base_price_eur_kwh)?.stored_ct_kwh,
+              )
+            }}</small
+          ></span
         >
       </div>
       <div class="tariff-plan__feed-row">
         <span>{{ text.feed }}</span
         ><strong>{{ tariffPrice(attributes.feed_in_price_eur_kwh) }}</strong>
       </div>
+      <p v-if="storage.status.value" class="tariff-plan__period-status">
+        {{ storage.status.value }}
+      </p>
       <p
-        v-if="allLowTariffsEnabled && !fixedTimeEnabled"
+        v-else-if="allLowTariffsEnabled && !fixedTimeEnabled"
         class="tariff-plan__period-status"
       >
         {{ allLowTariffsStatus }}
@@ -881,7 +936,7 @@ watch(tariffVisible, (visible) => {
       <p v-else-if="!fixedTimeEnabled" class="tariff-plan__low-unavailable">
         {{ text.noLowTariff }}
       </p>
-      <p class="tariff-plan__impact">
+      <p v-if="!storage.restricted.value" class="tariff-plan__impact">
         {{ specialChargingRule ?? text.compactImpact }}
       </p>
     </div>
@@ -1289,7 +1344,7 @@ watch(tariffVisible, (visible) => {
   font-size: 26px;
   font-variant-numeric: tabular-nums;
 }
-.tariff-plan__low-status {
+:is(.tariff-plan__low-status, .tariff-plan__stored-price) {
   font-size: 14px;
   padding: 12px 0;
 }
@@ -1500,16 +1555,17 @@ watch(tariffVisible, (visible) => {
   gap: 8px 16px;
   margin-bottom: 12px;
 }
-.tariff-plan--compact .tariff-plan__low-status {
+.tariff-plan--compact
+  :is(.tariff-plan__low-status, .tariff-plan__stored-price) {
   margin: 0;
   padding: 0;
   text-align: right;
 }
-.tariff-plan__low-status > span {
+:is(.tariff-plan__low-status, .tariff-plan__stored-price) > span {
   display: block;
   color: var(--secondary-text-color, #666);
 }
-.tariff-plan__low-status > strong {
+:is(.tariff-plan__low-status, .tariff-plan__stored-price) > strong {
   display: block;
   font-size: 20px;
   font-weight: 500;

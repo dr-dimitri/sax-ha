@@ -18,6 +18,7 @@ from custom_components.sax_power.application.timed_charge import TimedChargeStat
 from custom_components.sax_power.application.timed_discharge import TimedDischargeState
 from custom_components.sax_power.const import (
     CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED,
+    CONF_TOU_STORAGE_CHARGING,
     DOMAIN,
     ISSUE_CONTROL_CONFIG_UNRESOLVED,
     MIN_SETPOINT_POWER,
@@ -650,3 +651,38 @@ async def test_zero_threshold_preserves_other_start_conditions(
         call.args != (MIN_SETPOINT_POWER,)
         for call in coordinator.async_start_sun_charge.await_args_list
     )
+
+
+@pytest.mark.parametrize("mode", ["fixed", "fixed_time", "all_low_tariffs"])
+async def test_storage_price_guards_every_tariff_charge_and_resumes_when_profitable(
+    coordinator: SaxPowerCoordinator, mode: str
+) -> None:
+    """REQ-VUE-ELECTRICITY-TARIFF: 22/0.88 equals 25 and cannot start a charge."""
+    coordinator.options |= {
+        "fixed_time_charge_enabled": mode == "fixed_time",
+        "fixed_time_charge_start": "01:00:00",
+        CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED: mode == "all_low_tariffs",
+        CONF_TOU_STORAGE_CHARGING: {
+            "use_efficiency": True,
+            "efficiency_percent": 88,
+            "only_profitable": True,
+        },
+        "economics_tou_base_price_eur_kwh": 0.25,
+        "economics_tou_window_1": {
+            "start": "01:00",
+            "end": "06:00",
+            "price_eur_kwh": 0.22,
+        },
+    }
+    await _evaluate(coordinator)
+    assert not coordinator._timed_charge_active
+    coordinator.async_start_sun_charge.assert_not_awaited()
+    coordinator.options["economics_tou_base_price_eur_kwh"] = 0.26
+    await _evaluate(coordinator)
+    assert coordinator._timed_charge_active
+    await _evaluate(coordinator, NOW.replace(hour=6))
+    assert not coordinator._timed_charge_active
+    coordinator.options["economics_tou_base_price_eur_kwh"] = 0.24
+    coordinator.options[CONF_TOU_STORAGE_CHARGING]["only_profitable"] = False
+    await _evaluate(coordinator)
+    assert coordinator._timed_charge_active

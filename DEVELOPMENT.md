@@ -308,7 +308,14 @@ sichtbarer Hinweis erhalten. Lange Erklärungen und der Unterbereich
 „Laderegeln & Ausnahmen“ entfallen. Die bestehenden
 Bearbeitungsformulare, Entwürfe, Bestätigungen und Servicewege bleiben erhalten.
 Bei beiden Tarifarten bietet „Ab fester Uhrzeit“ einen täglichen Start ohne
-SOC-Startschwelle oder Preisbedingung bis zum vorhandenen Netzladeziel.
+SOC-Startschwelle bis zum vorhandenen Netzladeziel. Beim zeitvariablen Tarif
+prüft „Nur wenn rentabel“ für jede Ladeart zusätzlich den Preis. Das Profil
+speichert Wirkungsgrad und beide Optionen in `tou_storage_charging`.
+`profitable_storage_price` vergleicht den Preis je nutzbarer kWh mit dem
+Standardpreis. `low_tariff_window` grenzt damit auch die Abschnitte für
+die Bedarfsplanung ab. Die feste Startzeit prüft denselben Vergleich beim
+Start und bei Sollwertwiederholungen. Der Tarif-WebSocket liefert dem
+Dashboard die berechneten Speicherpreise und das Ergebnis je Preisstufe.
 Startzeit, Aktivierung und geänderte SOC-Ziele (`charging_settings`) werden
 zusammen über den Tarif-WebSocket-Endpunkt angenommen;
 `charging_method` wechselt atomar zu einer bisherigen Ladeweise

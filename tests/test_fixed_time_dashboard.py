@@ -411,6 +411,7 @@ async def test_fixed_start_and_automation_coalesce_behind_held_device_lock(
         enforce.assert_awaited_once()
 
 
+@pytest.mark.parametrize("tariff_type", ["time_of_use", "dynamic"])
 @pytest.mark.parametrize("periodic", [False, True])
 @pytest.mark.parametrize(
     "held_register", [REG_SUN_IC_CONTROL_MODE, REG_SUN_IC_POWER_SETPOINT_PCT]
@@ -423,11 +424,34 @@ async def test_fixed_start_change_during_ack_drains_and_resets_previous_writer(
     periodic: bool,
     held_register: int,
     failed_ack: bool,
+    tariff_type: str,
 ) -> None:
     """REQ-FIXED-TIME-GRID-CHARGE: WS bestätigt vor beiden Geräte-ACK-Phasen."""
-    entry = _prepare(hass, coordinator, "dynamic")
+    entry = _prepare(hass, coordinator, tariff_type)
     client = await hass_ws_client(hass)
     tariff = await _get(client, entry)
+    if tariff_type == "time_of_use":
+        response = await _configure(
+            client,
+            entry,
+            tariff,
+            fixed_time_charging={"enabled": True, "start": "00:00"},
+        )
+        tariff = response["result"]
+        if coordinator._month_control_task is not None:
+            await coordinator._month_control_task
+        coordinator.client.write_register.reset_mock()
+    changes = (
+        {
+            "storage_charging": {
+                "use_efficiency": True,
+                "efficiency_percent": 88,
+                "only_profitable": True,
+            }
+        }
+        if tariff_type == "time_of_use"
+        else {"fixed_time_charging": {"enabled": True, "start": "03:00"}}
+    )
     started, finish = asyncio.Event(), asyncio.Event()
     cancelled = False
     success = coordinator.client.write_register.return_value
@@ -467,18 +491,18 @@ async def test_fixed_start_change_during_ack_drains_and_resets_previous_writer(
                     client,
                     entry,
                     tariff,
-                    fixed_time_charging={"enabled": True, "start": "03:00"},
+                    **changes,
                 ),
                 0.2,
             )
             assert response["success"], response
             assert response["result"]["fixed_time_charging"] == {
                 "enabled": True,
-                "start": "03:00:00",
+                "start": "00:00:00" if tariff_type == "time_of_use" else "03:00:00",
             }
             assert response["result"]["automation_enabled"] is True
             assert coordinator.options == entry.options
-            assert coordinator.options[CONF_ECONOMICS_TARIFF_TYPE] == "dynamic"
+            assert coordinator.options[CONF_ECONOMICS_TARIFF_TYPE] == tariff_type
             task = coordinator._month_control_task
             assert task is not None and not task.done()
             if periodic:
@@ -492,7 +516,7 @@ async def test_fixed_start_change_during_ack_drains_and_resets_previous_writer(
         await asyncio.wait_for(task, 1)
     assert not cancelled
     assert coordinator.fixed_time_charge_enabled
-    assert coordinator.price_charge_enabled
+    assert coordinator.price_charge_enabled is (tariff_type == "dynamic")
     assert not coordinator.sun_charge_active
     assert not coordinator.price_charge_active
     assert not coordinator._timed_charge_active
@@ -503,7 +527,16 @@ async def test_fixed_start_change_during_ack_drains_and_resets_previous_writer(
         for call in coordinator.client.write_register.await_args_list
     ]
     assert writes[0] == (REG_SUN_IC_CONTROL_MODE, SUN_IC_CONTROL_MODE_SETPOINT)
-    assert writes[-1] == (REG_SUN_IC_CONTROL_MODE, SUN_IC_CONTROL_MODE_SMARTMETER)
+    if (
+        tariff_type == "time_of_use"
+        and failed_ack
+        and not periodic
+        and held_register == REG_SUN_IC_CONTROL_MODE
+    ):
+        # Setup already confirmed SmartMeter mode; no negative setpoint was sent.
+        assert writes == [(REG_SUN_IC_CONTROL_MODE, SUN_IC_CONTROL_MODE_SETPOINT)]
+    else:
+        assert writes[-1] == (REG_SUN_IC_CONTROL_MODE, SUN_IC_CONTROL_MODE_SMARTMETER)
 
 
 async def test_rejected_reset_preserves_fixed_start_and_retries_on_poll(

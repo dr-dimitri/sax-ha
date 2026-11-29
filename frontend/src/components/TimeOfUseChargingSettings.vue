@@ -7,7 +7,7 @@ import { useChargingMonths } from "../charging-months";
 import MonthSelection from "./MonthSelection.vue";
 import { SAX_DASHBOARD_KEY } from "../ha";
 import { finiteValue } from "../savings";
-import type { HomeAssistant } from "../types";
+import type { HomeAssistant, StorageCharging } from "../types";
 
 const props = defineProps<{ editing: boolean; hass?: HomeAssistant }>();
 const emit = defineEmits<{ apply: [] }>();
@@ -16,6 +16,31 @@ const dashboard = inject(SAX_DASHBOARD_KEY);
 const fixedTime = useFixedTimeCharging(dashboard);
 const timeInput = ref<InstanceType<typeof FixedTimeChargingInput>>();
 const allLowTariffsDraft = ref(false);
+const defaultStorage: StorageCharging = {
+  use_efficiency: false,
+  efficiency_percent: 88,
+  only_profitable: false,
+};
+const confirmedStorage = computed(
+  () => dashboard?.tariff.value?.storage_charging ?? defaultStorage,
+);
+const storageDraft = ref<StorageCharging>({ ...confirmedStorage.value });
+const storageRevision = ref<string>();
+const efficiencyInput = ref<HTMLInputElement>();
+const invalidEfficiency = ref(false);
+function resetStorage() {
+  storageRevision.value = undefined;
+  invalidEfficiency.value = false;
+  storageDraft.value = { ...confirmedStorage.value };
+}
+watch(confirmedStorage, () => {
+  if (storageRevision.value === undefined) resetStorage();
+});
+function editStorage() {
+  storageRevision.value ??= dashboard?.tariff.value?.revision;
+  invalidEfficiency.value = false;
+}
+
 const pending = computed(
   () =>
     fixedTime.pending.value ||
@@ -28,6 +53,46 @@ const saving = computed(
 );
 async function submit(): Promise<boolean> {
   if (saving.value) return false;
+  if (storageRevision.value !== undefined) {
+    const draft = { ...storageDraft.value };
+    if (!(
+      Number.isFinite(draft.efficiency_percent) &&
+      draft.efficiency_percent >= 1 &&
+      draft.efficiency_percent <= 100
+    )) {
+      if (draft.use_efficiency) {
+        invalidEfficiency.value = true;
+        efficiencyInput.value?.focus();
+        return false;
+      }
+      draft.efficiency_percent = confirmedStorage.value.efficiency_percent;
+    }
+    if (
+      editorMethod.value === "fixed_time" &&
+      !fixedTime.validate(timeInput.value?.value())
+    ) {
+      timeInput.value?.focus();
+      return false;
+    }
+    const settings = numbers.value?.prepare() ?? null;
+    if (settings === null) return false;
+    if (
+      !(await fixedTime.configure(
+        editorMethod.value === "all_low_tariffs"
+          ? "all_low_tariffs"
+          : undefined,
+        settings,
+        { revision: storageRevision.value, storage_charging: draft },
+      ))
+    ) {
+      if (fixedTime.error.value === "conflict")
+        storageRevision.value = dashboard?.tariff.value?.revision;
+      return false;
+    }
+    allLowTariffsDraft.value = false;
+    resetStorage();
+    return true;
+  }
   if (editorMethod.value === "all_low_tariffs") {
     if (!allLowTariffsAvailable.value) return false;
     const settings = numbers.value?.prepare() ?? null;
@@ -53,6 +118,7 @@ function reset(): boolean {
   if (saving.value || !fixedTime.reset() || numbers.value?.reset() === false)
     return false;
   allLowTariffsDraft.value = false;
+  resetStorage();
   return true;
 }
 defineExpose({
@@ -72,10 +138,10 @@ watch(
 const text = computed(() =>
   german.value
     ? {
-        saved: "Ladeweise",
+        saved: "Ladeart",
         start: "Start nur unter",
         startAtZero: "Start bei",
-        mode: "Ladeweise",
+        mode: "Ladeart",
         fixed: "Festes Netzladeziel",
         fixed_time: "Ab fester Uhrzeit",
         all_low_tariffs: "In allen Niedrigtarifen",
@@ -98,11 +164,11 @@ const text = computed(() =>
         threshold: "Ladestart unter (%)",
         maxSoc: "Max SOC",
         global: "Max SOC (%)",
-        unavailable: "Ladeweise nicht verfügbar.",
+        unavailable: "Ladeart nicht verfügbar.",
         valueUnavailable: "Nicht verfügbar",
-        readonly: "Keine Berechtigung zum Ändern der Ladeweise.",
+        readonly: "Keine Berechtigung zum Ändern der Ladeart.",
         disconnected: "Keine Verbindung zu Home Assistant.",
-        pending: "Ladeweise wird übernommen …",
+        pending: "Ladeart wird übernommen …",
         failed:
           "Die Änderung ist fehlgeschlagen. Dein Entwurf bleibt erhalten.",
         conflict:
@@ -280,6 +346,48 @@ function chooseAllLowTariffs(): void {
 
 <template>
   <div class="tou-charging-settings">
+    <fieldset
+      v-if="editing"
+      class="tou-storage-settings"
+      :disabled="!fixedTime.canConfigure.value || pending"
+      @input="editStorage"
+    >
+      <legend>{{ german ? "Speicherverluste" : "Storage losses" }}</legend>
+      <label
+        ><input type="checkbox" v-model="storageDraft.use_efficiency" />{{
+          german
+            ? "Speicherwirkungsgrad berücksichtigen"
+            : "Use storage efficiency"
+        }}</label
+      >
+      <label v-if="storageDraft.use_efficiency"
+        >{{
+          german ? "Wirkungsgrad des Speichers (%)" : "Storage efficiency (%)"
+        }}
+        <input
+          type="number"
+          ref="efficiencyInput"
+          v-model.number="storageDraft.efficiency_percent"
+          min="1"
+          max="100"
+          step="any"
+          :aria-invalid="invalidEfficiency || undefined"
+          @keydown.enter.prevent="emit('apply')"
+        />
+      </label>
+      <p v-if="invalidEfficiency" role="alert">
+        {{
+          german
+            ? "Bitte einen Wirkungsgrad zwischen 1 und 100 % eingeben."
+            : "Enter an efficiency between 1 and 100%."
+        }}
+      </p>
+      <label
+        ><input type="checkbox" v-model="storageDraft.only_profitable" />{{
+          german ? "Nur wenn rentabel" : "Only when profitable"
+        }}</label
+      >
+    </fieldset>
     <div class="tou-charging-summary">
       <dl class="electricity-summary-rows">
         <div>
@@ -446,6 +554,26 @@ function chooseAllLowTariffs(): void {
 </template>
 
 <style>
+.tou-storage-settings {
+  border: 0;
+  padding: 0;
+  margin: 8px 0 16px;
+}
+.tou-storage-settings legend {
+  font-weight: 600;
+}
+.tou-storage-settings label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+}
+.tou-storage-settings input[type="number"] {
+  width: 6em;
+  padding: 6px;
+  font: inherit;
+}
+
 .tou-charging-settings {
   min-width: 0;
 }

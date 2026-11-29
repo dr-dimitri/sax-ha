@@ -304,7 +304,7 @@ test("charging choices explain their effects and retain the confirmed method whi
   await page.keyboard.press("Enter");
   await expect(methods).toHaveAttribute("aria-busy", "true");
   await expect(settings.getByRole("status")).toHaveText(
-    english ? "Applying charging method …" : "Ladeweise wird übernommen …",
+    english ? "Applying charging method …" : "Ladeart wird übernommen …",
   );
   await expect(fixed).toBeDisabled();
   await expect(bridge).toBeDisabled();

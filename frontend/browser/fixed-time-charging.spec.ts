@@ -199,7 +199,11 @@ for (const type of ["time_of_use", "dynamic"] as const) {
     await expect(heading).toHaveText(confirmedHeading);
     await expect(panel).toHaveAttribute("data-tariff-configure-requests", "2");
     await expect(charging.getByRole("status").first()).toContainText(
-      english ? "Applying charging method" : "Ladeweise wird übernommen",
+      english
+        ? "Applying charging method"
+        : type === "dynamic"
+          ? "Ladeweise wird übernommen"
+          : "Ladeart wird übernommen",
     );
     await page.locator("#release-action").click();
     await expect(input).toBeEnabled();

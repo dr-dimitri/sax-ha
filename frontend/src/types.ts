@@ -30,7 +30,21 @@ export interface TariffPriceWindow {
   price_ct_kwh: number;
 }
 
+export interface StorageCharging {
+  use_efficiency: boolean;
+  efficiency_percent: number;
+  only_profitable: boolean;
+}
+
+export interface StoragePrice {
+  import_ct_kwh: number;
+  stored_ct_kwh: number;
+  profitable: boolean;
+}
+
 export interface TariffProfile {
+  storage_charging?: StorageCharging;
+  storage_prices?: StoragePrice[];
   tariff_type: string;
   base_price_ct_kwh: number | null;
   feed_in_price_ct_kwh: number | null;
@@ -78,6 +92,7 @@ export type ChargingMethod =
   | "off";
 
 export interface TariffConfiguration {
+  storage_charging?: StorageCharging;
   revision: string;
   tariff_type: "time_of_use" | "dynamic";
   profile?: TimeOfUseProfile | DynamicTariffProfile;

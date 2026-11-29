@@ -24,13 +24,14 @@ from ..const import (
     CONF_ECONOMICS_WINDOW_END,
     CONF_ECONOMICS_WINDOW_PRICE,
     CONF_ECONOMICS_WINDOW_START,
+    CONF_TOU_STORAGE_CHARGING,
     ECONOMICS_TOU_WINDOW_KEYS,
     MAX_ECONOMICS_INVESTMENT_COST,
     MAX_ECONOMICS_PRIOR_RESULT,
     MIN_ECONOMICS_INVESTMENT_COST,
     MIN_ECONOMICS_PRIOR_RESULT,
 )
-from ..domain.tariff import DailyPriceWindow, TariffConfig, TariffType
+from ..domain.tariff import DailyPriceWindow, StorageCharging, TariffConfig, TariffType
 
 
 def parse_price(value: Any) -> float | None:
@@ -117,6 +118,25 @@ def parse_tariff_type(value: Any) -> TariffType:
         return TariffType.DISABLED
 
 
+def storage_charging_from_mapping(value: Any) -> StorageCharging:
+    if not isinstance(value, Mapping) or set(value) != {
+        "use_efficiency",
+        "efficiency_percent",
+        "only_profitable",
+    }:
+        raise ValueError("Incomplete storage charging settings")
+    percent = value["efficiency_percent"]
+    if (
+        not isinstance(value["use_efficiency"], bool)
+        or not isinstance(value["only_profitable"], bool)
+        or isinstance(percent, bool)
+        or not isinstance(percent, (float, int))
+        or not 1 <= percent <= 100
+    ):
+        raise ValueError("Invalid storage charging settings")
+    return StorageCharging(**value)
+
+
 def tariff_config_from_options(options: Mapping[str, Any]) -> TariffConfig:
     """TariffConfig aus den gespeicherten Options eines Config Entry.
 
@@ -127,8 +147,21 @@ def tariff_config_from_options(options: Mapping[str, Any]) -> TariffConfig:
     tariff_type = parse_tariff_type(options.get(CONF_ECONOMICS_TARIFF_TYPE))
     windows: tuple[DailyPriceWindow, ...] = ()
     windows_valid = True
+    charge_efficiency = None
     if tariff_type is TariffType.TIME_OF_USE:
         windows, windows_valid = _windows_from_options(options)
+        if CONF_TOU_STORAGE_CHARGING in options:
+            try:
+                storage = storage_charging_from_mapping(
+                    options[CONF_TOU_STORAGE_CHARGING]
+                )
+            except ValueError:
+                # No charge permission can be inferred from a corrupt restriction.
+                charge_efficiency = 100
+                windows_valid = False
+            else:
+                if storage.only_profitable:
+                    charge_efficiency = storage.effective_efficiency
     return TariffConfig(
         tariff_type=tariff_type,
         feed_in_price_eur_kwh=parse_price(options.get(CONF_ECONOMICS_FEED_IN_PRICE)),
@@ -138,6 +171,7 @@ def tariff_config_from_options(options: Mapping[str, Any]) -> TariffConfig:
         tou_base_price_eur_kwh=parse_price(options.get(CONF_ECONOMICS_TOU_BASE_PRICE)),
         windows=windows,
         windows_valid=windows_valid,
+        charge_efficiency_percent=charge_efficiency,
     )
 
 

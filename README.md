@@ -250,7 +250,7 @@ ein, etwa **02:00**, stelle das **Netzladeziel (%)** ein und bestätige mit
 
 Der Speicher lädt täglich ab dieser Uhrzeit bis zum maximalen Netzlade-SOC,
 auch wenn sein SOC bereits oberhalb der bisherigen Startschwelle liegt.
-Strompreis und Bedarfsprognose beeinflussen diesen Start nicht. Die aktiven
+Im zeitvariablen Tarif prüft **Nur wenn rentabel** auch ab dieser Uhrzeit den Strompreis. Die aktiven
 Netzlademonate, PV-Überschussprüfung und globale SOC-Grenze gelten weiterhin;
 die bestehende Zellkalibrierung kann die Grenzen vorübergehend auf 100 % anheben.
 Nach Erreichen des Ziels wird erst am nächsten täglichen Start wieder geladen.
@@ -260,12 +260,26 @@ Die Startzeit verwendet die in Home Assistant eingestellte Zeitzone.
 ### Netzladung in allen Niedrigtarifen
 
 Bei einem aktiven zeitvariablen Tarif kannst du unter **Stromtarif → Netzladung
-→ Bearbeiten** die Ladeweise **In allen Niedrigtarifen** wählen. Mit
+→ Bearbeiten** die Ladeart **In allen Niedrigtarifen** wählen. Mit
 eingeschalteter automatischer Netzladung startet der Speicher am Beginn
 eines Fensters, dessen Arbeitspreis unter dem Standardpreis liegt, sofern
 der SOC unter dem Netzladeziel liegt. Preisfenster mit unterschiedlichen
 Rabatten qualifizieren sich unabhängig voneinander. Netzlademonate, die
 globale Max-SOC-Grenze und die Priorität für PV-Überschuss gelten weiterhin.
+
+### Speicherwirkungsgrad und rentable Netzladung
+
+Im zeitvariablen Tarif findest du unter **Stromtarif → Netzladung → Bearbeiten**
+zwei zusätzliche Einstellungen. Mit **Speicherwirkungsgrad berücksichtigen**
+gibst du an, wie viel der gekauften Energie nach dem Laden und Entladen nutzbar
+ist. Voreingestellt sind 88 %. Ohne Häkchen rechnet die Integration mit 100 %.
+Unter **Preise & Zeiten** steht der Strompreis nach Speicherladung für jedes
+Fenster. Bei 22 ct/kWh und 88 % kostet die nutzbare Kilowattstunde 25 ct.
+
+Mit **Nur wenn rentabel** lädt jede automatische Ladeart ausschließlich dann,
+wenn dieser Preis unter dem Standardpreis liegt. Bei einem Standardpreis von
+25 ct/kWh überspringt sie das Beispielfenster, bei 26 ct/kWh darf sie laden.
+Die Ladeplanung zeigt, ob das aktuelle Fenster diese Bedingung erfüllt.
 
 ### Zeitgesteuerte Netzladung
 

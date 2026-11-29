@@ -813,7 +813,8 @@ requirement_fixed_time_grid_charge:
     die alternative Ladeweise „Ab fester Uhrzeit“ auswählbar. Eine ausdrücklich
     gespeicherte lokale Startzeit in der Home-Assistant-Zeitzone gibt täglich
     die Netzladung frei, unabhängig von Netzladung Min. SOC, Tarifpreisfenstern,
-    dynamischen Preisstrategien und Bedarfs-/PV-Ertragsprognosen. Ziel ist das
+    dynamischen Preisstrategien und Bedarfs-/PV-Ertragsprognosen. Die optionale
+    Rentabilitätsprüfung im zeitvariablen Tarif gilt auch ab dieser Uhrzeit. Ziel ist das
     vorhandene Netzlade-Max-SOC; die globale Max-SOC-Grenze und die bestehende
     Kalibrierungsausnahme bleiben maßgeblich. Ein gültiger gemessener SOC,
     eingeschaltete Automatische Netzladung und ein freigegebener Netzlademonat
@@ -869,7 +870,7 @@ requirement_fixed_time_grid_charge:
   acceptance_criteria:
     - "Vor der Startzeit beginnt kein neuer Auftrag; ab Start lädt auch ein SOC oberhalb der bisherigen Startschwelle bis zum Netzladeziel. Bereits erreichtes Ziel startet keine Ladung."
     - "Tageswechsel, Neustart, täglicher Abschluss, deaktivierte Automatik/Monate, fehlender SOC und globale Obergrenze sind abgedeckt. Ein veralteter Auftrag löst vor dem heutigen Start weder beim Wiederherstellen noch beim periodischen Schreiben eine Netzladung aus."
-    - "Beide Tarifarten verwenden dasselbe Netzladeziel und dieselbe feste Startzeit; Preis-/Prognoseausfälle erteilen oder entziehen keine zeitbasierte Freigabe."
+    - "Beide Tarifarten verwenden dasselbe Netzladeziel und dieselbe feste Startzeit. Nur bei aktivierter Rentabilitätsprüfung im zeitvariablen Tarif setzt die Freigabe einen gültigen rentablen Preis voraus."
     - "Der blaue Ladeplanungshinweis folgt bestätigten Startzeitänderungen in DE/EN bei beiden Tarifarten; Entwürfe/fehlgeschlagene Übernahmen ändern ihn nicht und echte laufende Ladung hat Vorrang."
     - "Echte WebSocket-Tests prüfen atomare Validierung, Revisionskonflikte, belegte Geräte-Locks sowie verzögerte/fehlgeschlagene Modus- und Sollwertantworten bei Start und periodischem Schreiben."
     - "Komponenten- und Chromium-/macOS-WebKit-Prüfungen sichern Tastatureingabe, Mitternacht, unvollständige Zeiten, sofortiges Pending, Doppelaufrufsperre und erhaltene Entwürfe bei Fehlern ab."
@@ -3721,6 +3722,20 @@ requirement_vue_electricity_tariff:
     globale SOC-Grenze sowie die wirksamen Netzlademonate; die irrelevante
     SOC-Startschwelle und Preisstrategie werden nicht als Startbedingungen
     dargestellt.
+    Im zeitvariablen Tarif heißt die Auswahl „Ladeart“. Unter „Automatische
+    Netzladung“ bietet der Editor „Speicherwirkungsgrad berücksichtigen“ mit
+    anfangs 88 % und „Nur wenn rentabel“. Beide Optionen sind anfangs aus.
+    Der Preis nach Speicherladung je entnommener kWh ist der Netzpreis geteilt
+    durch den aktivierten Wirkungsgrad (sonst 100 %). „Preise & Zeiten“ zeigt
+    ihn zum aktuellen Preis, je Preisfenster und zum Standardpreis.
+    „Nur wenn rentabel“ gibt bei allen vier automatischen Ladearten zusätzlich
+    nur Zeiten frei, deren ungerundeter Speicherpreis strikt unter dem
+    Standardpreis liegt. Gleichstand, ein höherer oder fehlender Vergleichspreis
+    sperren die Ladung auch ab fester Uhrzeit und bei laufenden Aufträgen.
+    Die Ladeplanung erklärt den aktuellen Vergleich. Ohne Rentabilitätsprüfung
+    verwendet die Steuerung die bisherigen Ladebedingungen. Der Wirkungsgrad
+    kann dann weiterhin zur Preisanzeige verwendet werden. Beide Einstellungen
+    gehören zum zeitvariablen Tarifprofil und werden beim Tarifwechsel erhalten.
     Der zeitvariable Tarif ergänzt „In allen Niedrigtarifen“ nach
     REQ-ALL-LOW-TARIFFS-CHARGE. Die Auswahl im dynamischen Tarif ist gesperrt.
     Ab 860 px nutzbarer Inhaltsbreite stehen die Karten nebeneinander, darunter

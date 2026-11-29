@@ -67,6 +67,7 @@ watch(
         attrs.windows,
         attrs.price_sensor_entity_id,
         attrs.all_low_tariffs_enabled,
+        attrs.storage_charging,
       ]);
     },
   ],

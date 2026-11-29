@@ -1,7 +1,7 @@
 import { computed, ref, watch } from "vue";
 import type { SaxDashboard } from "./ha";
 import { normalizeTime, timeSeconds } from "./time";
-import type { ChargingMethod } from "./types";
+import type { ChargingMethod, TariffConfiguration } from "./types";
 
 export function useFixedTimeCharging(dashboard: SaxDashboard | undefined) {
   function displayStart(value: string | null | undefined): string {
@@ -66,6 +66,7 @@ export function useFixedTimeCharging(dashboard: SaxDashboard | undefined) {
   async function configure(
     method?: ChargingMethod,
     settings?: Record<string, number>,
+    storage?: Pick<TariffConfiguration, "revision" | "storage_charging">,
   ): Promise<boolean> {
     const profile = dashboard?.tariff.value;
     if (pending.value || !canConfigure.value || !dashboard || !profile)
@@ -76,12 +77,15 @@ export function useFixedTimeCharging(dashboard: SaxDashboard | undefined) {
       await dashboard.configureTariff({
         revision: profile.revision,
         tariff_type: profile.tariff_type as "time_of_use" | "dynamic",
+        ...storage,
         ...(settings && Object.keys(settings).length
           ? { charging_settings: settings }
           : {}),
         ...(method
           ? { charging_method: method }
-          : { fixed_time_charging: { enabled: true, start: start.value } }),
+          : !selected.value && storage
+            ? {}
+            : { fixed_time_charging: { enabled: true, start: start.value } }),
       });
       edited.value = false;
       selected.value = active.value;

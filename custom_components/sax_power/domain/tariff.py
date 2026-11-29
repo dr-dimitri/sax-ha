@@ -9,9 +9,10 @@ Sensorzustände übernimmt der Adapter economics.py.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from datetime import time as dt_time
+from decimal import Decimal
 from enum import StrEnum
 
 from ..const import (
@@ -93,6 +94,36 @@ class DailyPriceWindow:
 
 
 @dataclass(frozen=True, slots=True)
+class StorageCharging:
+    """Round-trip efficiency and the optional time-of-use charging restriction."""
+
+    use_efficiency: bool = False
+    efficiency_percent: float = 88
+    only_profitable: bool = False
+
+    @property
+    def effective_efficiency(self) -> float:
+        return self.efficiency_percent if self.use_efficiency else 100
+
+
+def stored_price(price: float, efficiency_percent: float) -> Decimal:
+    # Compare tariff decimals before display rounding, including at break-even.
+    return Decimal(str(price)) * 100 / Decimal(str(efficiency_percent))
+
+
+def profitable_storage_price(
+    price: float | None, base: float | None, efficiency: float
+) -> bool:
+    return (
+        price is not None
+        and base is not None
+        and is_valid_import_price(price)
+        and is_valid_import_price(base)
+        and stored_price(price, efficiency) < Decimal(str(base))
+    )
+
+
+@dataclass(frozen=True, slots=True)
 class TariffConfig:
     """Vollständige Tarifkonfiguration eines Config Entry.
 
@@ -115,6 +146,13 @@ class TariffConfig:
     tou_base_price_eur_kwh: float | None = None
     windows: tuple[DailyPriceWindow, ...] = ()
     windows_valid: bool = True
+    # Existing stored tariff-window latches use repr(config) as their identity.
+    charge_efficiency_percent: float | None = field(default=None, repr=False)
+
+    def permits_storage_price(self, price: float | None) -> bool:
+        return self.charge_efficiency_percent is None or profitable_storage_price(
+            price, self.tou_base_price_eur_kwh, self.charge_efficiency_percent
+        )
 
     @property
     def enabled(self) -> bool:
@@ -312,6 +350,8 @@ def low_tariff_window(
         return None
 
     def price_is_low(price: float | None) -> bool:
+        if not config.permits_storage_price(price):
+            return False
         if below_base_price:
             return price is not None and price < threshold
         return price == threshold

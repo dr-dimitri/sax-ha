@@ -71,6 +71,7 @@ from .const import (
     CONF_TIMED_CHARGE_ENABLED,
     CONF_TIMED_CHARGE_END,
     CONF_TIMED_CHARGE_START,
+    CONF_TOU_STORAGE_CHARGING,
     CONF_VUE_DASHBOARD_DISMISSED_VERSION,
     CONF_VUE_DASHBOARD_VERSION,
     DEFAULT_PORT,
@@ -859,6 +860,7 @@ class SaxPowerOptionsFlow(OptionsFlow):
             for key in (
                 CONF_ECONOMICS_FEED_IN_PRICE,
                 CONF_ECONOMICS_TOU_BASE_PRICE,
+                CONF_TOU_STORAGE_CHARGING,
                 *ECONOMICS_TOU_WINDOW_KEYS,
             ):
                 if key in profile:

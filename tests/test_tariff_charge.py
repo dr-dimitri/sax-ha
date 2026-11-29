@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from custom_components.sax_power.application.bridge_inputs import charge_windows
 from custom_components.sax_power.application.tariff_charge import tariff_charge_state
 from custom_components.sax_power.application.timed_charge import is_tariff_source
 from custom_components.sax_power.domain.tariff import (
@@ -284,4 +285,35 @@ def test_long_spring_phase_keeps_disabled_previous_month_excluded() -> None:
     assert (
         tariff_charge_state(config, datetime(2023, 9, 30, 23, 59, tzinfo=sydney), {10})
         is None
+    )
+
+
+def test_storage_losses_split_adjacent_windows_and_filter_bridge_plans() -> None:
+    """REQ-VUE-ELECTRICITY-TARIFF: compare before rounding for planning and control."""
+    config = replace(
+        _config(
+            DailyPriceWindow(dt_time(22), dt_time(0), 0.21999),
+            DailyPriceWindow(dt_time(0), dt_time(3), 0.22),
+            base=0.25,
+        ),
+        charge_efficiency_percent=88,
+    )
+    now = _local("2026-09-30T22:00:00")
+    state = tariff_charge_state(config, now, ALL_MONTHS, below_base_price=True)
+    assert state is not None and state.end == dt_time(0)
+    assert not config.permits_storage_price(0.22)
+    assert config.permits_storage_price(-0.2)
+    assert config.permits_storage_price(0)
+    assert not config.permits_storage_price(None)
+    args = dict(
+        now=now, pv_start=_local("2026-10-01T06:00:00"), active_months=ALL_MONTHS
+    )
+    assert [w.end for w in charge_windows(tariff=config, **args)] == [
+        _local("2026-10-01T00:00:00")
+    ]
+    unprofitable = replace(config, tou_base_price_eur_kwh=0.24)
+    assert not charge_windows(tariff=unprofitable, **args)
+    assert charge_windows(
+        tariff=replace(unprofitable, charge_efficiency_percent=100),
+        **args,
     )

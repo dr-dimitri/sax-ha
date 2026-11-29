@@ -23,6 +23,13 @@ type Blocked = "loadError" | "saveError" | "conflict";
 type Phase = "ready" | "loading" | "pending" | "saving" | "saved" | Blocked;
 type Restore = "initial" | "keepDraft" | "stored";
 
+interface ClosingComparison {
+  entryId: string;
+  done: Promise<void>;
+}
+
+const closingComparisons = new WeakMap<object, Set<ClosingComparison>>();
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -96,6 +103,7 @@ export function useTariffComparisonStorage(
   let restoring = false;
   let inFlight = false;
   let disposed = false;
+  let finishClosing: (() => void) | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function clearTimer(): void {
@@ -104,7 +112,20 @@ export function useTariffComparisonStorage(
   }
 
   function settle(): void {
-    if (!online.value || inFlight || disposed) return;
+    if (inFlight) return;
+    if (disposed) {
+      // A pending acknowledgement supplies the revision for the last edit.
+      if (
+        online.value &&
+        !blocked &&
+        revision !== undefined &&
+        edit !== savedEdit
+      )
+        void save();
+      else finishClosing?.();
+      return;
+    }
+    if (!online.value) return;
     if (blocked) {
       phase.value = blocked;
     } else if (revision === undefined) {
@@ -123,13 +144,22 @@ export function useTariffComparisonStorage(
     inFlight = true;
     phase.value = "loading";
     try {
+      const hass = getHass()!;
+      const closing = closingComparisons.get(hass.connection ?? hass);
+      if (closing) {
+        const previous = [...closing].filter(
+          (item) => item.entryId === entryId,
+        );
+        if (previous.length)
+          await Promise.all(previous.map((item) => item.done));
+        if (!online.value || (disposed && edit === savedEdit)) return;
+      }
       const snapshot = readSnapshot(
-        await getHass()!.callWS!({
+        await hass.callWS!({
           type: `${WS_COMMAND}/get`,
           entry_id: entryId,
         }),
       );
-      if (disposed) return;
       revision = snapshot.revision;
       blocked = undefined;
       const applyStored =
@@ -139,7 +169,7 @@ export function useTariffComparisonStorage(
       if (applyStored) {
         restoring = true;
         try {
-          restoreDraft(snapshot);
+          if (!disposed) restoreDraft(snapshot);
           savedEdit = edit;
         } finally {
           restoring = false;
@@ -161,7 +191,7 @@ export function useTariffComparisonStorage(
 
   async function save(): Promise<void> {
     clearTimer();
-    if (!online.value || disposed) return;
+    if (!online.value) return;
     const savedAt = edit;
     const draft = readDraft();
     inFlight = true;
@@ -176,7 +206,6 @@ export function useTariffComparisonStorage(
           tariffs: draft.tariffs,
         }),
       );
-      if (disposed) return;
       revision = snapshot.revision;
       savedEdit = savedAt;
       phase.value = "saved";
@@ -244,10 +273,25 @@ export function useTariffComparisonStorage(
   );
 
   onScopeDispose(() => {
-    // Leaving the panel should still submit edits waiting for the debounce.
-    if (timer !== undefined) void save();
     disposed = true;
     clearTimer();
+    const hass = getHass();
+    if (hass && entryId && online.value && edit !== savedEdit) {
+      const owner = hass.connection ?? hass;
+      const closing =
+        closingComparisons.get(owner) ?? new Set<ClosingComparison>();
+      closingComparisons.set(owner, closing);
+      const done = new Promise<void>((resolve) => {
+        finishClosing = resolve;
+      });
+      const item = { entryId, done };
+      closing.add(item);
+      void done.then(() => {
+        closing.delete(item);
+        if (!closing.size) closingComparisons.delete(owner);
+      });
+    }
+    settle();
   });
 
   return { status, changed, retry, acceptStored };

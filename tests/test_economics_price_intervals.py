@@ -335,7 +335,10 @@ async def test_backwards_clock_and_time_before_first_observation_stay_unpriced(
     assert provider.accounting_segments(start, 10) == (
         EconomicsPriceSegment(10.0, None, None),
     )
-    assert provider.accounting_segments(start - timedelta(seconds=10), 10) == (
+    assert provider.accounting_segments(start + timedelta(seconds=20), 20) == (
+        EconomicsPriceSegment(20.0, 0.30, 0.08),
+    )
+    assert provider.accounting_segments(start + timedelta(seconds=15), 10) == (
         EconomicsPriceSegment(10.0, None, None),
     )
 

@@ -842,6 +842,12 @@ requirement_fixed_time_grid_charge:
     auf den aktuellen lokalen Kalendermonat. Die Auswahl einer anderen
     Ladeweise beendet die feste Startzeit atomar; Tarif und Preisbewertung
     bleiben unabhängig von der Ladeweise aktiv.
+    Das Speichern anderer HA-Optionen erhält die Ladeweise und die zuletzt
+    gespeicherte Uhrzeit. Optionsdialog und nativer Schalter zeigen die
+    wirksame Auswahl für „Nur Bedarf bis Solarstrom“. Wird sie dort aktiviert,
+    endet die Ladeweise ab fester Uhrzeit. Auch der Wechsel zum Festpreistarif
+    oder zur deaktivierten Tarifauswertung gibt die bisherigen Netzladezeitfenster
+    wieder frei. Die Uhrzeit bleibt für die nächste Auswahl gespeichert.
 
     Die Oberfläche zeigt bestätigte Ladeweise, Startzeit und Netzladeziel.
     Bei beiden Tarifarten bleibt die Ladeplanung bei fester Startzeit sichtbar:
@@ -849,8 +855,10 @@ requirement_fixed_time_grid_charge:
     ausdrücklich gespeicherte Sekunden ungleich null bleiben sichtbar.
     Der Hinweis verwendet ausschließlich die bestätigte Startzeit, keine
     ungespeicherten Entwürfe, und wird auch ins Englische übersetzt.
-    Eine frisch gemessene laufende Ladung zeigt vorrangig "Ladung läuft"
-    samt bestehender Restdauer. Dann steht die feste Startzeit unter der Überschrift.
+    Bestätigt eine nach dem quittierten Ladestart begonnene Messung die
+    laufende Ladung, zeigt die Ladeplanung bei beiden Tarifarten vorrangig
+    "Ladung läuft" samt Restdauer. Weitere Messzyklen aktualisieren den
+    Fortschritt desselben Auftrags. Dann steht die feste Startzeit unter der Überschrift.
     Die Leseansicht zeigt die Uhrzeit einmal. Inaktive verbrauchsbasierte Planung liefert
     bei dieser Ladeweise keine widersprüchlichen Bedarfs-/Fehlermeldungen.
     Das Startzeitfeld verwendet vollständige Texteingaben HH:MM oder HH:MM:SS;
@@ -968,6 +976,12 @@ requirement_timed_soc_charge:
     ausschließlich aus dem gespeicherten Tarif nach
     REQ-TIME-OF-USE-CHARGE-SOURCE; bei anderen Tarifarten gilt weiterhin
     das separate Netzladezeitfenster.
+
+    Bei einer laufenden zeitgesteuerten Netzladung gilt ein neu
+    übernommenes Netzladeziel auch während einer Gerätequittierung.
+    Liegt der gemessene SOC bereits am oder über dem neuen wirksamen Ziel,
+    verwirft die Steuerung den ausstehenden negativen Sollwert.
+    Einen bereits gesendeten Sollwert widerruft sie nach der Quittierung.
 
     Zeitgesteuertes Laden und die Max-SOC-Sperre sind Software-Logik (kein
     natives Geräteregister für die Aktivierung selbst) und teilen sich mit
@@ -4202,6 +4216,12 @@ requirement_vue_tariff_comparison:
     prüft die Form und Anzahl unabhängig von der Oberfläche. Revisionen
     verhindern das unbemerkte Überschreiben eines neueren Vergleichs. Bei
     Verbindungsfehlern bleibt der Entwurf im geöffneten Dashboard bearbeitbar.
+    Beim Verlassen des SAX-Panels werden ausstehende Änderungen über die
+    bestehende Verbindung gespeichert. Läuft bereits eine Speicherung, wartet
+    der letzte Entwurf auf deren bestätigte Revision. Ein Konflikt oder
+    Schreibfehler stoppt die Folgeübertragung. Wird derselbe Vergleich über
+    die bestehende Verbindung sofort wieder geöffnet, liest das Panel den
+    gespeicherten Stand nach Abschluss der ausstehenden Schreibvorgänge.
     „Zurücksetzen“ entfernt die gespeicherten Angebote und erhält den
     gemeinsamen Jahresverbrauch. Zeitfenster werden kompakt dargestellt und
     bleiben auf schmalen Bildschirmen bedienbar.
@@ -6186,7 +6206,9 @@ requirement_economics_accounting:
        Lade-/Entladezeitpunkt korrekt angewendet - über SaxTariffProvider.quote(),
        nicht über eine eigene Preislogik."
     - "Messintervalle über Preisfenster-, Sensor- und Optionswechsel werden
-       zeitanteilig bewertet. Verspätete Preisvorschauen füllen keine bereits
+       zeitanteilig bewertet. Bei durchgehend bekanntem Tarif bleiben die
+       gemessenen kWh auch bei schwankender Verarbeitungsdauer einzelner
+       Polls vollständig bepreist. Verspätete Preisvorschauen füllen keine bereits
        beobachteten Lücken. Reale Sekunden an Zeitumstellungstagen,
        Rückwärtszeit und begrenzte Historie sind in
        tests/test_economics_price_intervals.py geprüft; echte Coordinator-

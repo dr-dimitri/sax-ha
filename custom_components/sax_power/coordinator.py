@@ -55,7 +55,10 @@ from .application.fixed_time_charge import (
 )
 from .application.ports import ModbusClient
 from .application.tariff_charge import tariff_charge_state
-from .application.tariff_profiles import bridge_configuration_error
+from .application.tariff_profiles import (
+    bridge_charge_selected,
+    bridge_configuration_error,
+)
 from .application.timed_charge import TimedChargeState
 from .application.timed_discharge import (
     TimedDischargeState,
@@ -69,7 +72,6 @@ from .const import (
     CELL_CALIBRATION_INTERVAL,
     CHARGE_CONFLICT_ISSUES,
     CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED,
-    CONF_BRIDGE_CHARGE_ENABLED,
     CONF_BRIDGE_CHARGE_MIN_ENERGY_KWH,
     CONF_DASHBOARD_TARIFF_PROFILES,
     CONF_FIXED_TIME_CHARGE_ENABLED,
@@ -1041,11 +1043,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @property
     def bridge_charge_enabled(self) -> bool:
-        return (
-            self.options.get(CONF_BRIDGE_CHARGE_ENABLED) is True
-            and not self.fixed_time_charge_enabled
-            and not self.all_low_tariffs_charge_enabled
-        )
+        return bridge_charge_selected(self.options)
 
     @property
     def bridge_charge_min_energy_kwh(self) -> float:
@@ -4331,12 +4329,11 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Late ACKs cannot authorize an expired plan or changed tariff window."""
         if power < 0 and self._tariff_control_revision != self._tariff_source_revision:
             raise HomeAssistantError("Tarifquelle während der Netzladung geändert")
-        if (
-            power < 0
-            and self._timed_charge_source_config is not None
-            and self._timed_charge_source_config != self.tariff_provider.config
-        ):
-            raise HomeAssistantError("Tarifquelle während der Netzladung geändert")
+        if power < 0 and self._timed_charge_source_config is not None:
+            if self._timed_charge_source_config != self.tariff_provider.config:
+                raise HomeAssistantError("Tarifquelle während der Netzladung geändert")
+            if self._timed_charge_at_soc_limit():
+                raise HomeAssistantError("Wirksames Netzladeziel bereits erreicht")
         if power < 0 and (self._basic_read_failed or self._charge_soc_unavailable):
             raise HomeAssistantError(
                 "Negativer Ladesollwert ohne gültigen Basic-Mode-SOC gesperrt"
@@ -6085,7 +6082,11 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ):
             self._timed_charge_armed = False
             self._timed_charge_completed_target = None
-            if self.timed_charge_uses_tariff:
+            # A daily charge has no tariff window. Keep its acknowledged start
+            # so later HIGH samples can confirm it (REQ-FIXED-TIME-GRID-CHARGE).
+            if self.timed_charge_uses_tariff and not (
+                self.fixed_time_charge_enabled and self._fixed_time_charge_writing
+            ):
                 self._timed_charge_active = False
                 self._timed_charge_confirmation_cycles = 0
         self._timed_charge_window = timed_window_state

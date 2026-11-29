@@ -12,11 +12,13 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .application.tariff_profiles import bridge_charge_selected
 from .const import (
     ALL_MONTHS,
     CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED,
     CONF_BRIDGE_CHARGE_ENABLED,
     CONF_ECONOMICS_TARIFF_TYPE,
+    CONF_FIXED_TIME_CHARGE_ENABLED,
     CONF_PV_FORECAST_SENSOR,
     CONF_TIMED_CHARGE_ENABLED,
     DATA_COORDINATOR,
@@ -196,7 +198,7 @@ class SaxPowerBridgeChargeSwitch(SaxPowerConfigEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool:
-        return self._entry.options.get(CONF_BRIDGE_CHARGE_ENABLED) is True
+        return bridge_charge_selected(self._entry.options)
 
     @property
     def extra_state_attributes(self) -> dict[str, str | None]:
@@ -228,6 +230,8 @@ class SaxPowerBridgeChargeSwitch(SaxPowerConfigEntity, SwitchEntity):
         options = {**self._entry.options, CONF_BRIDGE_CHARGE_ENABLED: enabled}
         if enabled:
             options.pop(CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED, None)
+            if options.get(CONF_FIXED_TIME_CHARGE_ENABLED) is True:
+                options[CONF_FIXED_TIME_CHARGE_ENABLED] = False
         self.hass.config_entries.async_update_entry(self._entry, options=options)
         self.async_write_ha_state()
 

@@ -540,6 +540,29 @@ test("device storage acknowledges only the latest draft after a delayed write, r
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
+test("leaving the panel during a save persists the last edit with the acknowledged revision", async ({
+  page,
+}, testInfo) => {
+  const copy = labels[testInfo.project.name.endsWith("en") ? "en" : "de"];
+  const panel = page.locator("sax-power-vue-panel");
+  const consumption = panel.getByLabel(copy.consumption);
+  const release = page.locator("#release-action");
+  await page.locator("#hold-action").click();
+  await consumption.fill("3000");
+  await expect(release).toBeEnabled();
+  await consumption.fill("3500");
+  const detached = await panel.evaluateHandle((element) => {
+    element.remove();
+    return element;
+  });
+  await detached.evaluate((element) => document.body.append(element));
+  await expect(consumption).toBeVisible();
+  await release.click();
+  await expect(consumption).toHaveValue("3500");
+  await page.reload();
+  await expect(panel.getByLabel(labels.de.consumption)).toHaveValue("3500");
+});
+
 test("a storage conflict lets the user keep the draft or load the newer tariffs", async ({
   page,
 }, testInfo) => {

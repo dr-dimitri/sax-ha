@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from datetime import time as dt_time
+from time import monotonic
 from unittest.mock import AsyncMock, MagicMock, patch
 from zoneinfo import ZoneInfo
 
@@ -36,6 +37,7 @@ from custom_components.sax_power.const import (
     ISSUE_MAX_SOC_BELOW_MIN_SOC,
     ISSUE_NO_ACTIVE_MONTHS,
     REG_SUN_IC_CONTROL_MODE,
+    SUN_IC_CONTROL_MODE_SETPOINT,
     SUN_IC_CONTROL_MODE_SMARTMETER,
     economics_tou_window_key,
 )
@@ -176,6 +178,39 @@ async def test_completion_survives_restart_and_waits_for_next_daily_start(
     finally:
         await coordinator.async_shutdown()
         await restored.async_shutdown()
+
+
+@pytest.mark.parametrize("tariff", [TariffType.TIME_OF_USE, TariffType.DYNAMIC])
+async def test_daily_charge_shows_progress_after_a_fresh_sample(
+    hass: HomeAssistant, tariff: TariffType
+) -> None:
+    """REQ-FIXED-TIME-GRID-CHARGE: a new poll can confirm the daily charge."""
+    coordinator = _coordinator(hass, tariff=tariff)
+    coordinator._extended_available = True
+    coordinator._high_data = {
+        "storage_power_active": -2000,
+        "battery_capacity": 10000,
+        "battery_soc": 55,
+    }
+    try:
+        with _at("2026-10-21T02:00:00"):
+            await coordinator._async_enforce_grid_charge(coordinator.data)
+            coordinator._publish_charge_state(coordinator.data)
+            pending = coordinator.data["bridge_charge_plan_attributes"]
+            assert not pending["charging_active"]
+
+            coordinator._high_sample_time = monotonic()
+            coordinator._high_sample_started_at = coordinator._high_sample_time
+            coordinator._high_sample_control_mode = SUN_IC_CONTROL_MODE_SETPOINT
+            coordinator._high_sample_revision += 1
+            await coordinator._async_enforce_grid_charge(coordinator.data)
+            coordinator._publish_charge_state(coordinator.data)
+            progress = coordinator.data["bridge_charge_plan_attributes"]
+            assert progress["charging_active"]
+            assert progress["charging_power_w"] == 2000
+            assert progress["charging_remaining_seconds"] == 4500
+    finally:
+        await coordinator.async_shutdown()
 
 
 async def test_fixed_start_ignores_expensive_tariff_phase(hass: HomeAssistant) -> None:

@@ -8745,84 +8745,92 @@ var sm = { class: "field" }, cm = ["for"], lm = [
 			], 8, Mm))), 128))], 8, Am)
 		], 8, fm));
 	}
-}), Vm = "@page{size:A4;margin:12mm 13mm}:root{--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light}body{margin:0}.tariff-comparison-print-report{--report-text:#14252d;--report-muted:#405760;--report-accent:#15566b;--report-line:#c7d5db;--report-tint:#edf4f7;color:var(--report-text);overflow-wrap:anywhere;-webkit-print-color-adjust:exact;-moz-print-color-adjust:exact;print-color-adjust:exact;background:#fff;font:10pt/1.35 system-ui,sans-serif}.tariff-comparison-print-report h1,.tariff-comparison-print-report h2,.tariff-comparison-print-report h3,.tariff-comparison-print-report p,.tariff-comparison-print-report dl,.tariff-comparison-print-report dd{margin:0}.tariff-comparison-print-report h2,.tariff-comparison-print-report h3{break-after:avoid-page}.tariff-comparison-print-report h1{font-size:24pt;font-weight:700;line-height:1.15}.tariff-comparison-print-report h2,.tariff-comparison-print-report .report-overview caption{color:var(--report-accent);font-size:13pt;font-weight:700}.tariff-comparison-print-report h3{font-size:10.5pt;font-weight:650}.tariff-comparison-print-report .report-header{border-bottom:1pt solid var(--report-accent);break-inside:avoid;justify-content:space-between;align-items:start;gap:6mm;margin-bottom:4mm;padding-bottom:3mm;display:flex}.tariff-comparison-print-report .report-header .report-note{color:var(--report-muted);margin-top:1.5mm;font-size:9pt}.tariff-comparison-print-report .report-consumption{text-align:end}.tariff-comparison-print-report dt{color:var(--report-muted);font-size:8.5pt}.tariff-comparison-print-report .report-consumption dd{color:var(--report-accent);font-size:14pt;font-weight:650}.tariff-comparison-print-report table{border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums;width:100%}.tariff-comparison-print-report caption{text-align:start;padding-bottom:1.5mm;font-weight:650}.tariff-comparison-print-report thead{background:var(--report-tint);display:table-header-group}.tariff-comparison-print-report tr{break-inside:avoid}.tariff-comparison-print-report th,.tariff-comparison-print-report td{border-bottom:.5pt solid var(--report-line);text-align:end;vertical-align:top;padding:1.5mm 2mm}.tariff-comparison-print-report .report-overview th:first-child{text-align:start;width:22%}.tariff-comparison-print-report .report-overview thead th{font-size:8.5pt}.tariff-comparison-print-report .report-overview th:nth-child(2){width:18%}.tariff-comparison-print-report .report-overview th,.tariff-comparison-print-report .report-overview td{padding-inline:1.5mm}.tariff-comparison-print-report .report-overview tbody{font-size:9pt}.tariff-comparison-print-report .report-total{font-weight:700}.tariff-comparison-print-report .report-section{margin-top:3.5mm}.tariff-comparison-print-report .report-chart{break-inside:avoid-page;margin-top:1.5mm}.tariff-comparison-print-report .cost-chart>svg{width:100%;height:auto;max-height:49mm;display:block}.tariff-comparison-print-report svg text{fill:var(--report-muted);font:11px system-ui,sans-serif}.tariff-comparison-print-report .grid-line{stroke:var(--report-line)}.tariff-comparison-print-report .zero-line,.tariff-comparison-print-report .cursor-line{stroke:var(--report-muted)}.tariff-comparison-print-report .cursor-line{stroke-dasharray:3 4}.tariff-comparison-print-report .tariff-line{stroke-width:2.5px;stroke-linecap:round;vector-effect:non-scaling-stroke}.tariff-comparison-print-report .selected-costs{grid-template-columns:repeat(3,minmax(0,1fr));gap:1mm 4mm;margin:0;padding:0;font-size:8.5pt;list-style:none;display:grid}.tariff-comparison-print-report .selected-costs li{border-bottom:.5pt solid var(--report-line);break-inside:avoid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:1.5mm;display:grid}.tariff-comparison-print-report .selected-costs strong{font-variant-numeric:tabular-nums}.tariff-comparison-print-report .report-tariff{border-top:.5pt solid var(--report-line);break-inside:avoid-page;margin-top:2.5mm;padding-top:2mm}.tariff-comparison-print-report .report-fields{break-inside:avoid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2mm;margin-top:1.5mm;display:grid}.tariff-comparison-print-report .report-windows{margin-top:2mm;font-size:9pt}.tariff-comparison-print-report .report-windows th,.tariff-comparison-print-report .report-windows td{padding-block:1.2mm}.tariff-comparison-print-report .report-windows th:nth-child(-n+2),.tariff-comparison-print-report .report-windows td:nth-child(-n+2){text-align:start}@media screen{body{background:#e5eef1;padding:12px}.tariff-comparison-print-report{max-width:184mm;margin-inline:auto;padding:clamp(12px,3vw,12mm);box-shadow:0 2px 14px #172e3926}.tariff-print-action{color:#fff;cursor:pointer;background:#15566b;border:1px solid #15566b;border-radius:6px;min-height:44px;margin:0 auto 12px;padding:6px 18px;font:600 11pt system-ui,sans-serif;display:block}}@media print{.tariff-print-action{display:none}}", Hm = 200, Um = "sax_power/dashboard/tariff_comparison";
-function Wm(e) {
+}), Vm = "@page{size:A4;margin:12mm 13mm}:root{--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light}body{margin:0}.tariff-comparison-print-report{--report-text:#14252d;--report-muted:#405760;--report-accent:#15566b;--report-line:#c7d5db;--report-tint:#edf4f7;color:var(--report-text);overflow-wrap:anywhere;-webkit-print-color-adjust:exact;-moz-print-color-adjust:exact;print-color-adjust:exact;background:#fff;font:10pt/1.35 system-ui,sans-serif}.tariff-comparison-print-report h1,.tariff-comparison-print-report h2,.tariff-comparison-print-report h3,.tariff-comparison-print-report p,.tariff-comparison-print-report dl,.tariff-comparison-print-report dd{margin:0}.tariff-comparison-print-report h2,.tariff-comparison-print-report h3{break-after:avoid-page}.tariff-comparison-print-report h1{font-size:24pt;font-weight:700;line-height:1.15}.tariff-comparison-print-report h2,.tariff-comparison-print-report .report-overview caption{color:var(--report-accent);font-size:13pt;font-weight:700}.tariff-comparison-print-report h3{font-size:10.5pt;font-weight:650}.tariff-comparison-print-report .report-header{border-bottom:1pt solid var(--report-accent);break-inside:avoid;justify-content:space-between;align-items:start;gap:6mm;margin-bottom:4mm;padding-bottom:3mm;display:flex}.tariff-comparison-print-report .report-header .report-note{color:var(--report-muted);margin-top:1.5mm;font-size:9pt}.tariff-comparison-print-report .report-consumption{text-align:end}.tariff-comparison-print-report dt{color:var(--report-muted);font-size:8.5pt}.tariff-comparison-print-report .report-consumption dd{color:var(--report-accent);font-size:14pt;font-weight:650}.tariff-comparison-print-report table{border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums;width:100%}.tariff-comparison-print-report caption{text-align:start;padding-bottom:1.5mm;font-weight:650}.tariff-comparison-print-report thead{background:var(--report-tint);display:table-header-group}.tariff-comparison-print-report tr{break-inside:avoid}.tariff-comparison-print-report th,.tariff-comparison-print-report td{border-bottom:.5pt solid var(--report-line);text-align:end;vertical-align:top;padding:1.5mm 2mm}.tariff-comparison-print-report .report-overview th:first-child{text-align:start;width:22%}.tariff-comparison-print-report .report-overview thead th{font-size:8.5pt}.tariff-comparison-print-report .report-overview th:nth-child(2){width:18%}.tariff-comparison-print-report .report-overview th,.tariff-comparison-print-report .report-overview td{padding-inline:1.5mm}.tariff-comparison-print-report .report-overview tbody{font-size:9pt}.tariff-comparison-print-report .report-total{font-weight:700}.tariff-comparison-print-report .report-section{margin-top:3.5mm}.tariff-comparison-print-report .report-chart{break-inside:avoid-page;margin-top:1.5mm}.tariff-comparison-print-report .cost-chart>svg{width:100%;height:auto;max-height:49mm;display:block}.tariff-comparison-print-report svg text{fill:var(--report-muted);font:11px system-ui,sans-serif}.tariff-comparison-print-report .grid-line{stroke:var(--report-line)}.tariff-comparison-print-report .zero-line,.tariff-comparison-print-report .cursor-line{stroke:var(--report-muted)}.tariff-comparison-print-report .cursor-line{stroke-dasharray:3 4}.tariff-comparison-print-report .tariff-line{stroke-width:2.5px;stroke-linecap:round;vector-effect:non-scaling-stroke}.tariff-comparison-print-report .selected-costs{grid-template-columns:repeat(3,minmax(0,1fr));gap:1mm 4mm;margin:0;padding:0;font-size:8.5pt;list-style:none;display:grid}.tariff-comparison-print-report .selected-costs li{border-bottom:.5pt solid var(--report-line);break-inside:avoid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:1.5mm;display:grid}.tariff-comparison-print-report .selected-costs strong{font-variant-numeric:tabular-nums}.tariff-comparison-print-report .report-tariff{border-top:.5pt solid var(--report-line);break-inside:avoid-page;margin-top:2.5mm;padding-top:2mm}.tariff-comparison-print-report .report-fields{break-inside:avoid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2mm;margin-top:1.5mm;display:grid}.tariff-comparison-print-report .report-windows{margin-top:2mm;font-size:9pt}.tariff-comparison-print-report .report-windows th,.tariff-comparison-print-report .report-windows td{padding-block:1.2mm}.tariff-comparison-print-report .report-windows th:nth-child(-n+2),.tariff-comparison-print-report .report-windows td:nth-child(-n+2){text-align:start}@media screen{body{background:#e5eef1;padding:12px}.tariff-comparison-print-report{max-width:184mm;margin-inline:auto;padding:clamp(12px,3vw,12mm);box-shadow:0 2px 14px #172e3926}.tariff-print-action{color:#fff;cursor:pointer;background:#15566b;border:1px solid #15566b;border-radius:6px;min-height:44px;margin:0 auto 12px;padding:6px 18px;font:600 11pt system-ui,sans-serif;display:block}}@media print{.tariff-print-action{display:none}}", Hm = 200, Um = "sax_power/dashboard/tariff_comparison", Wm = /* @__PURE__ */ new WeakMap();
+function Gm(e) {
 	return typeof e == "object" && !!e;
 }
-function Gm(e) {
-	return Wm(e) && typeof e.start == "string" && typeof e.end == "string" && typeof e.price == "string" && typeof e.share == "string";
-}
 function Km(e) {
-	return Wm(e) && typeof e.name == "string" && typeof e.number == "number" && Number.isSafeInteger(e.number) && e.number > 0 && (e.type === "fixed" || e.type === "time-of-use") && (e.baseFeePeriod === "monthly" || e.baseFeePeriod === "yearly") && typeof e.price == "string" && typeof e.baseFee == "string" && typeof e.bonus == "string" && Array.isArray(e.windows) && e.windows.every(Gm);
+	return Gm(e) && typeof e.start == "string" && typeof e.end == "string" && typeof e.price == "string" && typeof e.share == "string";
 }
 function qm(e) {
-	if (!Wm(e) || typeof e.revision != "string" || typeof e.annual_consumption != "string" || !Array.isArray(e.tariffs) || !e.tariffs.every(Km)) throw Error("Invalid tariff comparison response");
+	return Gm(e) && typeof e.name == "string" && typeof e.number == "number" && Number.isSafeInteger(e.number) && e.number > 0 && (e.type === "fixed" || e.type === "time-of-use") && (e.baseFeePeriod === "monthly" || e.baseFeePeriod === "yearly") && typeof e.price == "string" && typeof e.baseFee == "string" && typeof e.bonus == "string" && Array.isArray(e.windows) && e.windows.every(Km);
+}
+function Jm(e) {
+	if (!Gm(e) || typeof e.revision != "string" || typeof e.annual_consumption != "string" || !Array.isArray(e.tariffs) || !e.tariffs.every(qm)) throw Error("Invalid tariff comparison response");
 	return {
 		revision: e.revision,
 		annualConsumption: e.annual_consumption,
 		tariffs: e.tariffs.slice(0, 4)
 	};
 }
-function Jm(e, t, n, r) {
-	let i = Z(() => !!(t && e()?.callWS)), a = /* @__PURE__ */ B(), o = Z(() => i.value && a.value !== !1 && e()?.connected !== !1), s = /* @__PURE__ */ B("ready"), c = Z(() => i.value ? o.value ? s.value : "offline" : "local"), l, u, d = 0, f = 0, p = !1, m = !1, h = !1, g;
-	function _() {
-		clearTimeout(g), g = void 0;
-	}
+function Ym(e, t, n, r) {
+	let i = Z(() => !!(t && e()?.callWS)), a = /* @__PURE__ */ B(), o = Z(() => i.value && a.value !== !1 && e()?.connected !== !1), s = /* @__PURE__ */ B("ready"), c = Z(() => i.value ? o.value ? s.value : "offline" : "local"), l, u, d = 0, f = 0, p = !1, m = !1, h = !1, g, _;
 	function v() {
-		!o.value || m || h || (u ? s.value = u : l === void 0 ? y("initial") : d === f ? s.value !== "saved" && (s.value = "ready") : (s.value = "pending", g = setTimeout(() => void b(), Hm)));
+		clearTimeout(_), _ = void 0;
 	}
-	async function y(n) {
-		_();
+	function y() {
+		if (!m) {
+			if (h) {
+				o.value && !u && l !== void 0 && d !== f ? x() : g?.();
+				return;
+			}
+			o.value && (u ? s.value = u : l === void 0 ? b("initial") : d === f ? s.value !== "saved" && (s.value = "ready") : (s.value = "pending", _ = setTimeout(() => void x(), Hm)));
+		}
+	}
+	async function b(n) {
+		v();
 		let i = d;
 		m = !0, s.value = "loading";
 		try {
-			let a = qm(await e().callWS({
+			let a = e(), s = Wm.get(a.connection ?? a);
+			if (s) {
+				let e = [...s].filter((e) => e.entryId === t);
+				if (e.length && await Promise.all(e.map((e) => e.done)), !o.value || h && d === f) return;
+			}
+			let c = Jm(await a.callWS({
 				type: `${Um}/get`,
 				entry_id: t
 			}));
-			if (h) return;
-			if (l = a.revision, u = void 0, n === "stored" ? d === i : n === "initial" && d === f) {
+			if (l = c.revision, u = void 0, n === "stored" ? d === i : n === "initial" && d === f) {
 				p = !0;
 				try {
-					r(a), f = d;
+					h || r(c), f = d;
 				} finally {
 					p = !1;
 				}
-			} else (n === "stored" || n === "initial" && (a.annualConsumption || a.tariffs.length)) && (u = "conflict");
+			} else (n === "stored" || n === "initial" && (c.annualConsumption || c.tariffs.length)) && (u = "conflict");
 		} catch {
 			o.value && !u && (u = "loadError");
 		} finally {
-			m = !1, v();
+			m = !1, y();
 		}
 	}
-	async function b() {
-		if (_(), !o.value || h) return;
+	async function x() {
+		if (v(), !o.value) return;
 		let r = d, i = n();
 		m = !0, s.value = "saving";
 		try {
-			let n = qm(await e().callWS({
+			l = Jm(await e().callWS({
 				type: `${Um}/save`,
 				entry_id: t,
 				revision: l,
 				annual_consumption: i.annualConsumption,
 				tariffs: i.tariffs
-			}));
-			if (h) return;
-			l = n.revision, f = r, s.value = "saved";
+			})).revision, f = r, s.value = "saved";
 		} catch (e) {
-			Wm(e) && e.code === "conflict" ? u = "conflict" : o.value && (u = "saveError");
+			Gm(e) && e.code === "conflict" ? u = "conflict" : o.value && (u = "saveError");
 		} finally {
-			m = !1, v();
+			m = !1, y();
 		}
 	}
-	function x() {
-		p || (d++, _(), v());
-	}
 	function S() {
-		o.value && !m && (u === "conflict" ? y("keepDraft") : (u = void 0, v()));
+		p || (d++, v(), y());
 	}
 	function C() {
-		o.value && !m && y("stored");
+		o.value && !m && (u === "conflict" ? b("keepDraft") : (u = void 0, y()));
+	}
+	function w() {
+		o.value && !m && b("stored");
 	}
 	return H(() => e()?.connection, (e, t, n) => {
 		if (a.value = e?.connected, !e) return;
@@ -8835,56 +8843,71 @@ function Jm(e, t, n, r) {
 			e.removeEventListener("ready", r), e.removeEventListener("disconnected", i);
 		});
 	}, { immediate: !0 }), H(o, (e) => {
-		_(), e && (u !== "conflict" && (u = void 0), v());
+		v(), e && (u !== "conflict" && (u = void 0), y());
 	}, { immediate: !0 }), Ce(() => {
-		g !== void 0 && b(), h = !0, _();
+		h = !0, v();
+		let n = e();
+		if (n && t && o.value && d !== f) {
+			let e = n.connection ?? n, r = Wm.get(e) ?? /* @__PURE__ */ new Set();
+			Wm.set(e, r);
+			let i = new Promise((e) => {
+				g = e;
+			}), a = {
+				entryId: t,
+				done: i
+			};
+			r.add(a), i.then(() => {
+				r.delete(a), r.size || Wm.delete(e);
+			});
+		}
+		y();
 	}), {
 		status: c,
-		changed: x,
-		retry: S,
-		acceptStored: C
+		changed: S,
+		retry: C,
+		acceptStored: w
 	};
 }
 //#endregion
 //#region src/views/TariffComparisonView.vue?vue&type=script&setup=true&lang.ts
-var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "aria-describedby"], Qm = [
+var Xm = { class: "toolbar" }, Zm = { class: "actions" }, Qm = ["disabled", "aria-describedby"], $m = [
 	"aria-expanded",
 	"aria-controls",
 	"disabled"
-], $m = ["disabled", "aria-busy"], eh = ["disabled"], th = {
+], eh = ["disabled", "aria-busy"], th = ["disabled"], nh = {
 	key: 0,
 	class: "hint"
-}, nh = {
+}, rh = {
 	key: 1,
 	class: "hint"
-}, rh = ["id"], ih = {
+}, ih = ["id"], ah = {
 	key: 3,
 	class: "storage"
-}, ah = ["role"], oh = {
+}, oh = ["role"], sh = {
 	key: 0,
 	class: "actions"
-}, sh = {
+}, ch = {
 	key: 4,
 	class: "error",
 	role: "alert"
-}, ch = ["id"], lh = {
+}, lh = ["id"], uh = {
 	key: 1,
 	class: "hint",
 	role: "status"
-}, uh = {
+}, dh = {
 	key: 7,
 	class: "tariffs"
-}, dh = ["aria-labelledby"], fh = { class: "card-header" }, ph = ["id"], mh = ["onClick"], hh = { class: "fields" }, gh = { class: "field" }, _h = ["for"], vh = ["id", "onUpdate:modelValue"], yh = { class: "field" }, bh = ["for"], xh = [
+}, fh = ["aria-labelledby"], ph = { class: "card-header" }, mh = ["id"], hh = ["onClick"], gh = { class: "fields" }, _h = { class: "field" }, vh = ["for"], yh = ["id", "onUpdate:modelValue"], bh = { class: "field" }, xh = ["for"], Sh = [
 	"id",
 	"onUpdate:modelValue",
 	"onChange"
-], Sh = { value: "fixed" }, Ch = { value: "time-of-use" }, wh = {
+], Ch = { value: "fixed" }, wh = { value: "time-of-use" }, Th = {
 	key: 0,
 	class: "field"
-}, Th = ["for"], Eh = ["id", "onUpdate:modelValue"], Dh = { value: "monthly" }, Oh = { value: "yearly" }, kh = { class: "hint" }, Ah = { class: "window-row" }, jh = { class: "fields window-fields" }, Mh = { class: "actions window-actions" }, Nh = ["aria-label", "onClick"], Ph = ["aria-label", "onClick"], Fh = {
+}, Eh = ["for"], Dh = ["id", "onUpdate:modelValue"], Oh = { value: "monthly" }, kh = { value: "yearly" }, Ah = { class: "hint" }, jh = { class: "window-row" }, Mh = { class: "fields window-fields" }, Nh = { class: "actions window-actions" }, Ph = ["aria-label", "onClick"], Fh = ["aria-label", "onClick"], Ih = {
 	key: 0,
 	class: "error"
-}, Ih = ["id", "onClick"], Lh = ["aria-labelledby"], Rh = ["id"], zh = { scope: "col" }, Bh = { key: 0 }, Vh = { scope: "row" }, Hh = /*#__PURE__*/ Po(/* @__PURE__ */ Wn({
+}, Lh = ["id", "onClick"], Rh = ["aria-labelledby"], zh = ["id"], Bh = { scope: "col" }, Vh = { key: 0 }, Hh = { scope: "row" }, Uh = /*#__PURE__*/ Po(/* @__PURE__ */ Wn({
 	__name: "TariffComparisonView",
 	props: {
 		language: { type: String },
@@ -9056,7 +9079,7 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 				}))
 			})), h.value = !1, v.value = void 0;
 		}
-		let b = Jm(() => t.hass, t.storageScope, () => ({
+		let b = Ym(() => t.hass, t.storageScope, () => ({
 			annualConsumption: f.value,
 			tariffs: p.value.map(({ id: e, windows: t, ...n }) => ({
 				...n,
@@ -9186,7 +9209,7 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 			ref: c,
 			class: "tariff-comparison-view"
 		}, [
-			q("div", Ym, [J(dm, {
+			q("div", Xm, [J(dm, {
 				id: D,
 				modelValue: f.value,
 				"onUpdate:modelValue": n[0] ||= (e) => f.value = e,
@@ -9197,7 +9220,7 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 				"modelValue",
 				"label",
 				"error"
-			]), q("div", Xm, [
+			]), q("div", Zm, [
 				q("button", {
 					ref_key: "addButton",
 					ref: l,
@@ -9206,7 +9229,7 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 					disabled: m.value,
 					"aria-describedby": m.value ? `${s}-limit` : void 0,
 					onClick: N
-				}, I(r.value.addTariff), 9, Zm),
+				}, I(r.value.addTariff), 9, Qm),
 				p.value.length ? (G(), K("button", {
 					key: 0,
 					type: "button",
@@ -9214,31 +9237,31 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 					"aria-controls": `${s}-cost-chart`,
 					disabled: !h.value && !T.value.length,
 					onClick: n[1] ||= (e) => h.value = !h.value
-				}, I(r.value.costChart), 9, Qm)) : X("", !0),
+				}, I(r.value.costChart), 9, $m)) : X("", !0),
 				p.value.length ? (G(), K("button", {
 					key: 1,
 					type: "button",
 					disabled: _.value || !w.value.length,
 					"aria-busy": _.value,
 					onClick: ae
-				}, I(_.value ? r.value.preparingPdf : r.value.exportPdf), 9, $m)) : X("", !0),
+				}, I(_.value ? r.value.preparingPdf : r.value.exportPdf), 9, eh)) : X("", !0),
 				q("button", {
 					type: "button",
 					disabled: !p.value.length,
 					onClick: ie
-				}, I(r.value.reset), 9, eh)
+				}, I(r.value.reset), 9, th)
 			])]),
-			p.value.length ? (G(), K("p", nh, I(r.value.pricesHint), 1)) : (G(), K("p", th, I(r.value.noTariffs), 1)),
+			p.value.length ? (G(), K("p", rh, I(r.value.pricesHint), 1)) : (G(), K("p", nh, I(r.value.noTariffs), 1)),
 			m.value ? (G(), K("p", {
 				key: 2,
 				id: `${s}-limit`,
 				class: "hint",
 				role: "status"
-			}, I(r.value.tariffLimit(V(4))), 9, rh)) : X("", !0),
-			V(x) !== "local" && V(x) !== "ready" ? (G(), K("div", ih, [q("p", {
+			}, I(r.value.tariffLimit(V(4))), 9, ih)) : X("", !0),
+			V(x) !== "local" && V(x) !== "ready" ? (G(), K("div", ah, [q("p", {
 				class: ue(S.value ? "error" : "hint"),
 				role: S.value ? "alert" : "status"
-			}, I(r.value.storage[V(x)]), 11, ah), S.value ? (G(), K("div", oh, [q("button", {
+			}, I(r.value.storage[V(x)]), 11, oh), S.value ? (G(), K("div", sh, [q("button", {
 				type: "button",
 				onClick: n[2] ||= (...e) => V(b).retry && V(b).retry(...e)
 			}, I(V(x) === "conflict" ? r.value.keepDraft : r.value.retry), 1), V(x) === "conflict" ? (G(), K("button", {
@@ -9246,7 +9269,7 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 				type: "button",
 				onClick: n[3] ||= (...e) => V(b).acceptStored && V(b).acceptStored(...e)
 			}, I(r.value.loadStored), 1)) : X("", !0)])) : X("", !0)])) : X("", !0),
-			v.value ? (G(), K("p", sh, I(r.value[v.value]), 1)) : X("", !0),
+			v.value ? (G(), K("p", ch, I(r.value[v.value]), 1)) : X("", !0),
 			_.value ? (G(), K("div", {
 				key: 5,
 				ref_key: "printContent",
@@ -9275,26 +9298,26 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 				"language",
 				"annual-consumption",
 				"tariffs"
-			])) : h.value ? (G(), K("p", lh, I(r.value.noValidTariffs), 1)) : X("", !0)], 8, ch)), [[ua, h.value]]) : X("", !0),
-			p.value.length ? (G(), K("div", uh, [(G(!0), K(W, null, U(C.value, ({ tariff: e, name: t, result: n }) => (G(), K("article", {
+			])) : h.value ? (G(), K("p", uh, I(r.value.noValidTariffs), 1)) : X("", !0)], 8, lh)), [[ua, h.value]]) : X("", !0),
+			p.value.length ? (G(), K("div", dh, [(G(!0), K(W, null, U(C.value, ({ tariff: e, name: t, result: n }) => (G(), K("article", {
 				key: e.id,
 				class: "tariff",
 				"aria-labelledby": `${e.id}-heading`
 			}, [
-				q("div", fh, [q("h2", { id: `${e.id}-heading` }, I(t), 9, ph), q("button", {
+				q("div", ph, [q("h2", { id: `${e.id}-heading` }, I(t), 9, mh), q("button", {
 					type: "button",
 					onClick: (t) => ne(e)
-				}, I(r.value.removeTariff), 9, mh)]),
-				q("div", hh, [
-					q("div", gh, [q("label", { for: `${e.id}-name` }, I(r.value.name), 9, _h), An(q("input", {
+				}, I(r.value.removeTariff), 9, hh)]),
+				q("div", gh, [
+					q("div", _h, [q("label", { for: `${e.id}-name` }, I(r.value.name), 9, vh), An(q("input", {
 						id: `${e.id}-name`,
 						"onUpdate:modelValue": (t) => e.name = t
-					}, null, 8, vh), [[Xa, e.name]])]),
-					q("div", yh, [q("label", { for: `${e.id}-type` }, I(r.value.type), 9, bh), An(q("select", {
+					}, null, 8, yh), [[Xa, e.name]])]),
+					q("div", bh, [q("label", { for: `${e.id}-type` }, I(r.value.type), 9, xh), An(q("select", {
 						id: `${e.id}-type`,
 						"onUpdate:modelValue": (t) => e.type = t,
 						onChange: (t) => te(e)
-					}, [q("option", Sh, I(r.value.fixed), 1), q("option", Ch, I(r.value.timeOfUse), 1)], 40, xh), [[eo, e.type]])]),
+					}, [q("option", Ch, I(r.value.fixed), 1), q("option", wh, I(r.value.timeOfUse), 1)], 40, Sh), [[eo, e.type]])]),
 					(G(), K(W, null, U(A, (t) => (G(), K(W, { key: t }, [J(dm, {
 						id: `${e.id}-${t}`,
 						modelValue: e[t],
@@ -9307,17 +9330,17 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 						"onUpdate:modelValue",
 						"label",
 						"error"
-					]), t === "baseFee" ? (G(), K("div", wh, [q("label", { for: `${e.id}-base-fee-period` }, I(r.value.baseFeePeriod), 9, Th), An(q("select", {
+					]), t === "baseFee" ? (G(), K("div", Th, [q("label", { for: `${e.id}-base-fee-period` }, I(r.value.baseFeePeriod), 9, Eh), An(q("select", {
 						id: `${e.id}-base-fee-period`,
 						"onUpdate:modelValue": (t) => e.baseFeePeriod = t
-					}, [q("option", Dh, I(r.value.monthly), 1), q("option", Oh, I(r.value.yearly), 1)], 8, Eh), [[eo, e.baseFeePeriod]])])) : X("", !0)], 64))), 64))
+					}, [q("option", Oh, I(r.value.monthly), 1), q("option", kh, I(r.value.yearly), 1)], 8, Dh), [[eo, e.baseFeePeriod]])])) : X("", !0)], 64))), 64))
 				]),
 				e.type === "time-of-use" ? (G(), K(W, { key: 0 }, [
-					q("p", kh, I(r.value.windowsHint), 1),
+					q("p", Ah, I(r.value.windowsHint), 1),
 					(G(!0), K(W, null, U(e.windows, (t, i) => (G(), K("fieldset", {
 						key: t.id,
 						class: "window"
-					}, [q("legend", null, I(r.value.window) + " " + I(i + 1), 1), q("div", Ah, [q("div", jh, [(G(), K(W, null, U(j, (e) => J(dm, {
+					}, [q("legend", null, I(r.value.window) + " " + I(i + 1), 1), q("div", jh, [q("div", Mh, [(G(), K(W, null, U(j, (e) => J(dm, {
 						id: `${t.id}-${e}`,
 						key: e,
 						modelValue: t[e],
@@ -9332,26 +9355,26 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 						"label",
 						"time",
 						"error"
-					])), 64))]), q("div", Mh, [q("button", {
+					])), 64))]), q("div", Nh, [q("button", {
 						type: "button",
 						"aria-label": r.value.copyWindow,
 						onClick: (n) => P(e, {
 							index: i + 1,
 							source: t
 						})
-					}, I(r.value.copy), 9, Nh), q("button", {
+					}, I(r.value.copy), 9, Ph), q("button", {
 						type: "button",
 						"aria-label": r.value.removeWindow,
 						onClick: (t) => re(e, i)
-					}, I(r.value.remove), 9, Ph)])])]))), 128)),
-					!n.valid && n.errors.windows ? (G(), K("p", Fh, I(r.value.errors[n.errors.windows]), 1)) : X("", !0),
+					}, I(r.value.remove), 9, Fh)])])]))), 128)),
+					!n.valid && n.errors.windows ? (G(), K("p", Ih, I(r.value.errors[n.errors.windows]), 1)) : X("", !0),
 					q("button", {
 						id: `${e.id}-add-window`,
 						type: "button",
 						onClick: (t) => P(e)
-					}, I(r.value.addWindow), 9, Ih)
+					}, I(r.value.addWindow), 9, Lh)
 				], 64)) : X("", !0)
-			], 8, dh))), 128))])) : X("", !0),
+			], 8, fh))), 128))])) : X("", !0),
 			p.value.length ? (G(), K("div", {
 				key: 8,
 				class: "comparison",
@@ -9359,58 +9382,58 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 				"aria-labelledby": `${s}-results`,
 				tabindex: "0"
 			}, [q("table", null, [
-				q("caption", { id: `${s}-results` }, I(r.value.comparison), 9, Rh),
-				q("thead", null, [q("tr", null, [q("th", zh, I(r.value.costItem), 1), (G(!0), K(W, null, U(C.value, ({ tariff: e, name: t, result: n }) => (G(), K("th", {
+				q("caption", { id: `${s}-results` }, I(r.value.comparison), 9, zh),
+				q("thead", null, [q("tr", null, [q("th", Bh, I(r.value.costItem), 1), (G(!0), K(W, null, U(C.value, ({ tariff: e, name: t, result: n }) => (G(), K("th", {
 					key: e.id,
 					scope: "col"
-				}, [Y(I(t) + " ", 1), n.valid ? X("", !0) : (G(), K("small", Bh, I(r.value.incomplete), 1))]))), 128))])]),
+				}, [Y(I(t) + " ", 1), n.valid ? X("", !0) : (G(), K("small", Vh, I(r.value.incomplete), 1))]))), 128))])]),
 				q("tbody", null, [(G(), K(W, null, U(k, (e) => q("tr", {
 					key: e,
 					class: ue({ total: e === "firstYearCost" || e === "annualCost" })
-				}, [q("th", Vh, I(r.value[e]), 1), (G(!0), K(W, null, U(C.value, ({ tariff: t, result: n }) => (G(), K("td", { key: t.id }, [n.valid ? e === "standardShare" ? (G(), K(W, { key: 1 }, [Y(I(t.type === "fixed" ? "—" : o.value.format(n.standardShare / 100)), 1)], 64)) : e === "firstYearBonus" ? (G(), K(W, { key: 2 }, [Y(I(a.value.format(n.bonus ? -n.bonus : 0)), 1)], 64)) : (G(), K(W, { key: 3 }, [Y(I(a.value.format(n[e])), 1)], 64)) : (G(), K(W, { key: 0 }, [Y("—")], 64))]))), 128))], 2)), 64))])
-			])], 8, Lh)) : X("", !0)
+				}, [q("th", Hh, I(r.value[e]), 1), (G(!0), K(W, null, U(C.value, ({ tariff: t, result: n }) => (G(), K("td", { key: t.id }, [n.valid ? e === "standardShare" ? (G(), K(W, { key: 1 }, [Y(I(t.type === "fixed" ? "—" : o.value.format(n.standardShare / 100)), 1)], 64)) : e === "firstYearBonus" ? (G(), K(W, { key: 2 }, [Y(I(a.value.format(n.bonus ? -n.bonus : 0)), 1)], 64)) : (G(), K(W, { key: 3 }, [Y(I(a.value.format(n[e])), 1)], 64)) : (G(), K(W, { key: 0 }, [Y("—")], 64))]))), 128))], 2)), 64))])
+			])], 8, Rh)) : X("", !0)
 		], 512));
 	}
-}), [["styles", [".tariff-comparison-view[data-v-410410ce]{gap:16px;margin-top:16px;display:grid}.storage[data-v-410410ce]{gap:4px;display:grid}.toolbar[data-v-410410ce],.actions[data-v-410410ce],.card-header[data-v-410410ce]{flex-wrap:wrap;align-items:start;gap:8px;display:flex}.toolbar[data-v-410410ce]{justify-content:space-between;align-items:end;gap:12px}.toolbar[data-v-410410ce]:has(.error){align-items:start}.tariffs[data-v-410410ce],.fields[data-v-410410ce]{grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));align-items:start;gap:12px;display:grid}.fields[data-v-410410ce]{grid-template-columns:repeat(2,minmax(0,1fr))}.card-header[data-v-410410ce]{justify-content:space-between;align-items:center}.card-header h2[data-v-410410ce]{margin:0}.tariff[data-v-410410ce],.window[data-v-410410ce]{border:1px solid var(--divider-color,#ddd);border-radius:8px;gap:12px;min-width:0;margin:0;padding:12px;display:grid}.tariff[data-v-410410ce]{padding:16px;container:comparison-tariff/inline-size}.window[data-v-410410ce]{padding:2px 8px 8px}.window-row[data-v-410410ce]{gap:6px;display:grid}.window-fields[data-v-410410ce],.window-actions[data-v-410410ce]{gap:6px}@supports (grid-template-rows:subgrid){.window-fields[data-v-410410ce]>.field{grid-template-rows:subgrid;grid-row:span 3}}.window-fields[data-v-410410ce] input{padding-inline:6px}.window-actions button[data-v-410410ce]{padding-inline:8px}.tariff button[data-v-410410ce]{justify-self:start}.field[data-v-410410ce]{gap:4px;min-width:0;display:grid}.field label[data-v-410410ce],[data-v-410410ce] .field label,legend[data-v-410410ce]{font-weight:500}.consumption[data-v-410410ce]{flex:0 220px}input[data-v-410410ce],[data-v-410410ce] .field input,select[data-v-410410ce],button[data-v-410410ce]{border:1px solid var(--divider-color,#aaa);max-width:100%;min-height:44px;color:inherit;background:var(--card-background-color,#fff);font:inherit;border-radius:6px;padding:6px 10px}input[data-v-410410ce],[data-v-410410ce] .field input,select[data-v-410410ce]{border-color:var(--input-idle-line-color,var(--secondary-text-color,#666));width:100%;min-width:0}button[data-v-410410ce]{cursor:pointer}button.primary[data-v-410410ce]{border-color:var(--primary-color,#03a9f4);background:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff);font-weight:600}button[data-v-410410ce]:disabled{cursor:default;opacity:.6}.hint[data-v-410410ce],.error[data-v-410410ce],[data-v-410410ce] .field .error{margin:0;line-height:1.5}.hint[data-v-410410ce],small[data-v-410410ce]{color:var(--secondary-text-color,#666)}.error[data-v-410410ce],[data-v-410410ce] .field .error{color:var(--error-color,#a23a2d)}[data-v-410410ce] .field input[aria-invalid=true]{border-color:var(--error-color,#a23a2d)}.comparison[data-v-410410ce]{max-width:100%;overflow-x:auto}table[data-v-410410ce]{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}caption[data-v-410410ce]{text-align:start;padding:8px 0;font-size:18px;font-weight:500}th[data-v-410410ce],td[data-v-410410ce]{border-bottom:1px solid var(--divider-color,#ddd);text-align:end;padding:8px 12px}th[data-v-410410ce]:first-child{text-align:start;min-width:8rem}thead th[data-v-410410ce]{min-width:8rem}td[data-v-410410ce]{white-space:nowrap}small[data-v-410410ce]{font-weight:400;display:block}.total[data-v-410410ce]{background:var(--secondary-background-color,#f4f4f4);font-weight:600}@container comparison-tariff (width>=26rem){.window-fields[data-v-410410ce]{grid-template-columns:repeat(4,minmax(0,1fr))}}@container comparison-tariff (width>=35rem){.window-row[data-v-410410ce]{grid-template-columns:minmax(0,1fr) auto;align-items:end}}@container sax-content (width<=430px){.fields[data-v-410410ce]:not(.window-fields){grid-template-columns:minmax(0,1fr)}th[data-v-410410ce],td[data-v-410410ce]{padding-inline:8px}thead th[data-v-410410ce]{min-width:5.5rem}th[data-v-410410ce]:first-child{min-width:8.5rem}}"]], ["__scopeId", "data-v-410410ce"]]), Uh = { class: "savings-view" }, Wh = { class: "savings-overview" }, Gh = ["aria-labelledby"], Kh = ["id"], qh = ["aria-labelledby"], Jh = ["id"], Yh = {
+}), [["styles", [".tariff-comparison-view[data-v-410410ce]{gap:16px;margin-top:16px;display:grid}.storage[data-v-410410ce]{gap:4px;display:grid}.toolbar[data-v-410410ce],.actions[data-v-410410ce],.card-header[data-v-410410ce]{flex-wrap:wrap;align-items:start;gap:8px;display:flex}.toolbar[data-v-410410ce]{justify-content:space-between;align-items:end;gap:12px}.toolbar[data-v-410410ce]:has(.error){align-items:start}.tariffs[data-v-410410ce],.fields[data-v-410410ce]{grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));align-items:start;gap:12px;display:grid}.fields[data-v-410410ce]{grid-template-columns:repeat(2,minmax(0,1fr))}.card-header[data-v-410410ce]{justify-content:space-between;align-items:center}.card-header h2[data-v-410410ce]{margin:0}.tariff[data-v-410410ce],.window[data-v-410410ce]{border:1px solid var(--divider-color,#ddd);border-radius:8px;gap:12px;min-width:0;margin:0;padding:12px;display:grid}.tariff[data-v-410410ce]{padding:16px;container:comparison-tariff/inline-size}.window[data-v-410410ce]{padding:2px 8px 8px}.window-row[data-v-410410ce]{gap:6px;display:grid}.window-fields[data-v-410410ce],.window-actions[data-v-410410ce]{gap:6px}@supports (grid-template-rows:subgrid){.window-fields[data-v-410410ce]>.field{grid-template-rows:subgrid;grid-row:span 3}}.window-fields[data-v-410410ce] input{padding-inline:6px}.window-actions button[data-v-410410ce]{padding-inline:8px}.tariff button[data-v-410410ce]{justify-self:start}.field[data-v-410410ce]{gap:4px;min-width:0;display:grid}.field label[data-v-410410ce],[data-v-410410ce] .field label,legend[data-v-410410ce]{font-weight:500}.consumption[data-v-410410ce]{flex:0 220px}input[data-v-410410ce],[data-v-410410ce] .field input,select[data-v-410410ce],button[data-v-410410ce]{border:1px solid var(--divider-color,#aaa);max-width:100%;min-height:44px;color:inherit;background:var(--card-background-color,#fff);font:inherit;border-radius:6px;padding:6px 10px}input[data-v-410410ce],[data-v-410410ce] .field input,select[data-v-410410ce]{border-color:var(--input-idle-line-color,var(--secondary-text-color,#666));width:100%;min-width:0}button[data-v-410410ce]{cursor:pointer}button.primary[data-v-410410ce]{border-color:var(--primary-color,#03a9f4);background:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff);font-weight:600}button[data-v-410410ce]:disabled{cursor:default;opacity:.6}.hint[data-v-410410ce],.error[data-v-410410ce],[data-v-410410ce] .field .error{margin:0;line-height:1.5}.hint[data-v-410410ce],small[data-v-410410ce]{color:var(--secondary-text-color,#666)}.error[data-v-410410ce],[data-v-410410ce] .field .error{color:var(--error-color,#a23a2d)}[data-v-410410ce] .field input[aria-invalid=true]{border-color:var(--error-color,#a23a2d)}.comparison[data-v-410410ce]{max-width:100%;overflow-x:auto}table[data-v-410410ce]{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}caption[data-v-410410ce]{text-align:start;padding:8px 0;font-size:18px;font-weight:500}th[data-v-410410ce],td[data-v-410410ce]{border-bottom:1px solid var(--divider-color,#ddd);text-align:end;padding:8px 12px}th[data-v-410410ce]:first-child{text-align:start;min-width:8rem}thead th[data-v-410410ce]{min-width:8rem}td[data-v-410410ce]{white-space:nowrap}small[data-v-410410ce]{font-weight:400;display:block}.total[data-v-410410ce]{background:var(--secondary-background-color,#f4f4f4);font-weight:600}@container comparison-tariff (width>=26rem){.window-fields[data-v-410410ce]{grid-template-columns:repeat(4,minmax(0,1fr))}}@container comparison-tariff (width>=35rem){.window-row[data-v-410410ce]{grid-template-columns:minmax(0,1fr) auto;align-items:end}}@container sax-content (width<=430px){.fields[data-v-410410ce]:not(.window-fields){grid-template-columns:minmax(0,1fr)}th[data-v-410410ce],td[data-v-410410ce]{padding-inline:8px}thead th[data-v-410410ce]{min-width:5.5rem}th[data-v-410410ce]:first-child{min-width:8.5rem}}"]], ["__scopeId", "data-v-410410ce"]]), Wh = { class: "savings-view" }, Gh = { class: "savings-overview" }, Kh = ["aria-labelledby"], qh = ["id"], Jh = ["aria-labelledby"], Yh = ["id"], Xh = {
 	key: 0,
 	class: "savings-progress"
-}, Xh = ["id"], Zh = { class: "savings-large" }, Qh = [
+}, Zh = ["id"], Qh = { class: "savings-large" }, $h = [
 	"role",
 	"aria-labelledby",
 	"aria-valuemin",
 	"aria-valuemax",
 	"aria-valuenow"
-], $h = {
+], eg = {
 	key: 1,
 	class: "savings-rows"
-}, eg = { key: 0 }, tg = { key: 1 }, ng = { key: 2 }, rg = { key: 3 }, ig = ["aria-label"], ag = { class: "savings-large" }, og = ["aria-labelledby"], sg = ["id"], cg = ["for"], lg = ["id", "max"], ug = ["for"], dg = ["id", "min"], fg = { type: "submit" }, pg = ["disabled"], mg = {
+}, tg = { key: 0 }, ng = { key: 1 }, rg = { key: 2 }, ig = { key: 3 }, ag = ["aria-label"], og = { class: "savings-large" }, sg = ["aria-labelledby"], cg = ["id"], lg = ["for"], ug = ["id", "max"], dg = ["for"], fg = ["id", "min"], pg = { type: "submit" }, mg = ["disabled"], hg = {
 	key: 0,
 	role: "status"
-}, hg = {
+}, gg = {
 	key: 1,
 	role: "alert"
-}, gg = { class: "savings-selected-dates" }, _g = { class: "savings-large" }, vg = ["id"], yg = { class: "savings-chart-hint" }, bg = [
+}, _g = { class: "savings-selected-dates" }, vg = { class: "savings-large" }, yg = ["id"], bg = { class: "savings-chart-hint" }, xg = [
 	"viewBox",
 	"aria-labelledby",
 	"aria-describedby"
-], xg = ["id"], Sg = [
+], Sg = ["id"], Cg = [
 	"x1",
 	"x2",
 	"y1",
 	"y2"
-], Cg = ["x"], wg = ["x"], Tg = ["x"], Eg = ["x"], Dg = [
+], wg = ["x"], Tg = ["x"], Eg = ["x"], Dg = ["x"], Og = [
 	"x",
 	"y",
 	"width",
 	"height"
-], Og = { class: "savings-chart-table" }, kg = { class: "savings-table-scroll" }, Ag = { class: "savings-table" }, jg = {
+], kg = { class: "savings-chart-table" }, Ag = { class: "savings-table-scroll" }, jg = { class: "savings-table" }, Mg = {
 	key: 1,
 	class: "savings-empty"
-}, Mg = { class: "savings-card savings-explanation" }, Ng = {
+}, Ng = { class: "savings-card savings-explanation" }, Pg = {
 	key: 1,
 	class: "savings-card savings-status",
 	role: "status"
-}, Pg = /*#__PURE__*/ Po(/* @__PURE__ */ Wn({
+}, Fg = /*#__PURE__*/ Po(/* @__PURE__ */ Wn({
 	__name: "SavingsView",
 	props: {
 		hass: { type: Object },
@@ -9558,20 +9581,20 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 			day: "2-digit",
 			month: "short"
 		}) ?? e;
-		return (t, i) => (G(), K("div", Uh, [
-			q("div", Wh, [o.value?.available && o.value.state?.state === "off" ? (G(), K("section", {
+		return (t, i) => (G(), K("div", Wh, [
+			q("div", Gh, [o.value?.available && o.value.state?.state === "off" ? (G(), K("section", {
 				key: 0,
 				class: "savings-card savings-payback",
 				"aria-labelledby": `${V(r)}-investment`
-			}, [q("h2", { id: `${V(r)}-investment` }, I(a.value.payback), 9, Kh), q("p", null, I(a.value.investment), 1)], 8, Gh)) : o.value?.available && o.value.state?.state === "on" && (s.value || c.value || l.value || u.value || d.value) ? (G(), K("section", {
+			}, [q("h2", { id: `${V(r)}-investment` }, I(a.value.payback), 9, qh), q("p", null, I(a.value.investment), 1)], 8, Kh)) : o.value?.available && o.value.state?.state === "on" && (s.value || c.value || l.value || u.value || d.value) ? (G(), K("section", {
 				key: 1,
 				class: "savings-card savings-payback",
 				"aria-labelledby": `${V(r)}-payback`
 			}, [
-				q("h2", { id: `${V(r)}-payback` }, I(a.value.payback), 9, Jh),
-				s.value ? (G(), K("div", Yh, [
-					q("h3", { id: `${V(r)}-progress` }, I(s.value.name), 9, Xh),
-					q("p", Zh, I(f.value === null ? a.value.unavailable : `${V(So)(f.value, e.hass)} %`), 1),
+				q("h2", { id: `${V(r)}-payback` }, I(a.value.payback), 9, Yh),
+				s.value ? (G(), K("div", Xh, [
+					q("h3", { id: `${V(r)}-progress` }, I(s.value.name), 9, Zh),
+					q("p", Qh, I(f.value === null ? a.value.unavailable : `${V(So)(f.value, e.hass)} %`), 1),
 					q("div", {
 						class: "savings-progress__track",
 						role: p.value === null ? void 0 : "meter",
@@ -9582,22 +9605,22 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 					}, [p.value === null ? X("", !0) : (G(), K("span", {
 						key: 0,
 						style: oe({ width: `${p.value}%` })
-					}, null, 4))], 8, Qh)
+					}, null, 4))], 8, $h)
 				])) : X("", !0),
-				c.value || l.value || u.value || d.value ? (G(), K("dl", $h, [
-					c.value ? (G(), K("div", eg, [q("dt", null, I(c.value.name), 1), q("dd", null, I(m(c.value.available ? c.value.state?.state : null)), 1)])) : X("", !0),
-					l.value ? (G(), K("div", tg, [q("dt", null, I(a.value.prior), 1), q("dd", null, I(m(l.value.available ? l.value.state?.attributes.prior_result_eur ?? l.value.state?.attributes.prior_result_eur_formatted : null)), 1)])) : X("", !0),
-					u.value ? (G(), K("div", ng, [q("dt", null, I(a.value.net), 1), q("dd", null, I(m(u.value.available ? u.value.state?.state : null)), 1)])) : X("", !0),
-					d.value ? (G(), K("div", rg, [q("dt", null, I(a.value.started), 1), q("dd", null, I(h(d.value.available ? d.value.state?.attributes.economics_started_at : null)), 1)])) : X("", !0)
+				c.value || l.value || u.value || d.value ? (G(), K("dl", eg, [
+					c.value ? (G(), K("div", tg, [q("dt", null, I(c.value.name), 1), q("dd", null, I(m(c.value.available ? c.value.state?.state : null)), 1)])) : X("", !0),
+					l.value ? (G(), K("div", ng, [q("dt", null, I(a.value.prior), 1), q("dd", null, I(m(l.value.available ? l.value.state?.attributes.prior_result_eur ?? l.value.state?.attributes.prior_result_eur_formatted : null)), 1)])) : X("", !0),
+					u.value ? (G(), K("div", rg, [q("dt", null, I(a.value.net), 1), q("dd", null, I(m(u.value.available ? u.value.state?.state : null)), 1)])) : X("", !0),
+					d.value ? (G(), K("div", ig, [q("dt", null, I(a.value.started), 1), q("dd", null, I(h(d.value.available ? d.value.state?.attributes.economics_started_at : null)), 1)])) : X("", !0)
 				])) : X("", !0)
-			], 8, qh)) : X("", !0), u.value ? (G(), K("section", {
+			], 8, Jh)) : X("", !0), u.value ? (G(), K("section", {
 				key: 2,
 				class: "savings-periods",
 				"aria-label": a.value.periods
 			}, [(G(), K(W, null, U(C, (e) => q("article", {
 				key: e,
 				class: "savings-card"
-			}, [q("h2", null, I(a.value[e]), 1), q("p", ag, I(V(v).loading.value ? "…" : m(V(v).data.value?.periods[e].change)), 1)])), 64))], 8, ig)) : X("", !0)]),
+			}, [q("h2", null, I(a.value[e]), 1), q("p", og, I(V(v).loading.value ? "…" : m(V(v).data.value?.periods[e].change)), 1)])), 64))], 8, ag)) : X("", !0)]),
 			J(vu, {
 				hass: e.hass,
 				class: "savings-tariff"
@@ -9607,7 +9630,7 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 				class: "savings-card savings-range",
 				"aria-labelledby": `${V(r)}-range`
 			}, [
-				q("h2", { id: `${V(r)}-range` }, I(a.value.range), 9, sg),
+				q("h2", { id: `${V(r)}-range` }, I(a.value.range), 9, cg),
 				q("form", {
 					class: "savings-dates",
 					onSubmit: i[3] ||= so((e) => V(v).select(y.value, b.value), ["prevent"])
@@ -9618,27 +9641,27 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 						type: "date",
 						required: "",
 						max: b.value || void 0
-					}, null, 8, lg), [[Xa, y.value]])], 8, cg),
+					}, null, 8, ug), [[Xa, y.value]])], 8, lg),
 					q("label", { for: `${V(r)}-to` }, [Y(I(a.value.to), 1), An(q("input", {
 						id: `${V(r)}-to`,
 						"onUpdate:modelValue": i[1] ||= (e) => b.value = e,
 						type: "date",
 						required: "",
 						min: y.value || void 0
-					}, null, 8, dg), [[Xa, b.value]])], 8, ug),
-					q("button", fg, I(a.value.apply), 1),
+					}, null, 8, fg), [[Xa, b.value]])], 8, dg),
+					q("button", pg, I(a.value.apply), 1),
 					q("button", {
 						type: "button",
 						disabled: V(v).loading.value,
 						onClick: i[2] ||= (...e) => V(v).refresh && V(v).refresh(...e)
-					}, I(a.value.refresh), 9, pg)
+					}, I(a.value.refresh), 9, mg)
 				], 32),
-				V(v).loading.value ? (G(), K("p", mg, I(a.value.loading), 1)) : S.value ? (G(), K("p", hg, I(S.value), 1)) : V(v).data.value ? (G(), K(W, { key: 2 }, [
-					q("p", gg, I(g(V(v).data.value.selected.start_date)) + " – " + I(g(V(v).data.value.selected.end_date)), 1),
+				V(v).loading.value ? (G(), K("p", hg, I(a.value.loading), 1)) : S.value ? (G(), K("p", gg, I(S.value), 1)) : V(v).data.value ? (G(), K(W, { key: 2 }, [
+					q("p", _g, I(g(V(v).data.value.selected.start_date)) + " – " + I(g(V(v).data.value.selected.end_date)), 1),
 					q("h3", null, I(a.value.selected), 1),
-					q("p", _g, I(m(V(v).data.value.selected.change)), 1),
-					q("h3", { id: `${V(r)}-chart` }, I(a.value.chart), 9, vg),
-					q("p", yg, I(a.value.chartHint), 1),
+					q("p", vg, I(m(V(v).data.value.selected.change)), 1),
+					q("h3", { id: `${V(r)}-chart` }, I(a.value.chart), 9, yg),
+					q("p", bg, I(a.value.chartHint), 1),
 					O.value ? (G(), K(W, { key: 0 }, [(G(), K("svg", {
 						ref_key: "chartElement",
 						ref: T,
@@ -9648,24 +9671,24 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 						"aria-labelledby": `${V(r)}-chart`,
 						"aria-describedby": `${V(r)}-chart-description`
 					}, [
-						q("desc", { id: `${V(r)}-chart-description` }, I(a.value.net) + ": " + I(m(V(v).data.value.selected.change)) + ". " + I(a.value.table) + ". ", 9, xg),
+						q("desc", { id: `${V(r)}-chart-description` }, I(a.value.net) + ": " + I(m(V(v).data.value.selected.change)) + ". " + I(a.value.table) + ". ", 9, Sg),
 						q("line", {
 							x1: D.value.left - 2,
 							x2: D.value.right + 2,
 							y1: D.value.zero,
 							y2: D.value.zero,
 							class: "savings-chart__axis"
-						}, null, 8, Sg),
+						}, null, 8, Cg),
 						q("text", {
 							x: D.value.left - 8,
 							y: "24",
 							"text-anchor": "end"
-						}, I(D.value.highLabel), 9, Cg),
+						}, I(D.value.highLabel), 9, wg),
 						q("text", {
 							x: D.value.left - 8,
 							y: "204",
 							"text-anchor": "end"
-						}, I(D.value.lowLabel), 9, wg),
+						}, I(D.value.lowLabel), 9, Tg),
 						i[4] ||= q("text", {
 							x: "10",
 							y: "226"
@@ -9674,13 +9697,13 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 							key: 0,
 							x: D.value.left,
 							y: "226"
-						}, I(k(D.value.start)), 9, Tg)) : X("", !0),
+						}, I(k(D.value.start)), 9, Eg)) : X("", !0),
 						w.value.length > 1 ? (G(), K("text", {
 							key: 1,
 							x: D.value.right,
 							y: "226",
 							"text-anchor": "end"
-						}, I(k(D.value.end)), 9, Eg)) : X("", !0),
+						}, I(k(D.value.end)), 9, Dg)) : X("", !0),
 						(G(!0), K(W, null, U(D.value.bars, (e, t) => (G(), K("rect", {
 							key: t,
 							x: e.x,
@@ -9688,8 +9711,8 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 							width: e.width,
 							height: e.height,
 							class: ue(["savings-chart__bar", { "savings-chart__bar--negative": (e.value ?? 0) < 0 }])
-						}, [q("title", null, I(e.label) + ": " + I(m(e.value)), 1)], 10, Dg))), 128))
-					], 8, bg)), q("details", Og, [q("summary", null, I(a.value.table), 1), q("div", kg, [q("table", Ag, [q("thead", null, [q("tr", null, [
+						}, [q("title", null, I(e.label) + ": " + I(m(e.value)), 1)], 10, Og))), 128))
+					], 8, xg)), q("details", kg, [q("summary", null, I(a.value.table), 1), q("div", Ag, [q("table", jg, [q("thead", null, [q("tr", null, [
 						q("th", null, I(a.value.from), 1),
 						q("th", null, I(a.value.to), 1),
 						q("th", null, I(a.value.net), 1)
@@ -9698,41 +9721,41 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 						q("td", null, I(h(e.end)), 1),
 						q("td", null, I(m(e.value)), 1)
 					]))), 128))])])])])], 64)) : X("", !0),
-					!O.value || V(v).data.value.selected.change === null ? (G(), K("p", jg, I(V(v).data.value.selected.change === null ? a.value.noData : a.value.noChartData), 1)) : X("", !0)
+					!O.value || V(v).data.value.selected.change === null ? (G(), K("p", Mg, I(V(v).data.value.selected.change === null ? a.value.noData : a.value.noChartData), 1)) : X("", !0)
 				], 64)) : X("", !0)
-			], 8, og)) : X("", !0),
-			q("details", Mg, [
+			], 8, sg)) : X("", !0),
+			q("details", Ng, [
 				q("summary", null, I(a.value.explain), 1),
 				q("p", null, I(a.value.netHint), 1),
 				q("p", null, I(a.value.calendarHint), 1),
 				q("p", null, I(a.value.rangeHint), 1)
 			]),
-			_.value && V(n)?.ready.value ? (G(), K("p", Ng, I(_.value), 1)) : X("", !0)
+			_.value && V(n)?.ready.value ? (G(), K("p", Pg, I(_.value), 1)) : X("", !0)
 		]));
 	}
-}), [["styles", [".savings-view{gap:20px;min-width:0;margin-top:24px;display:grid}.savings-overview{display:contents}.savings-card{border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--divider-color,#e0e0e0));border-radius:var(--ha-card-border-radius,12px);background:var(--ha-card-background,var(--card-background-color,#fff));min-width:0;box-shadow:var(--ha-card-box-shadow,none);color:var(--primary-text-color,#212121);padding:24px}.savings-card h2{margin:0 0 20px;font-size:18px;font-weight:500;line-height:1.5}.savings-card h3{margin:20px 0 8px;font-size:16px;font-weight:500}.savings-card p{overflow-wrap:anywhere;line-height:1.6}.savings-card p:last-child{margin-bottom:0}.savings-large{font-variant-numeric:tabular-nums;margin:0 0 12px;font-size:28px;font-weight:500}.savings-progress__track{background:var(--divider-color,#e0e0e0);border-radius:8px;height:16px;overflow:hidden}.savings-progress__track span{background:var(--info-color,#039be5);height:100%;display:block}.savings-rows{margin:20px 0 0}.savings-rows>div{border-bottom:1px solid var(--divider-color,#e0e0e0);justify-content:space-between;gap:16px;padding:12px 0;line-height:1.5;display:flex}.savings-rows>div:last-child{border-bottom:0;padding-bottom:0}.savings-rows dd{text-align:right;font-variant-numeric:tabular-nums;margin:0}.savings-periods{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px;display:grid}.savings-periods h2{font-size:16px}.savings-table-scroll{overflow-x:auto}.savings-table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%;line-height:1.5}.savings-table th,.savings-table td{text-align:left;border-bottom:1px solid var(--divider-color,#e0e0e0);padding:10px 8px}.savings-table th:last-child,.savings-table td:last-child{text-align:right}.savings-dates{flex-wrap:wrap;align-items:end;gap:16px;display:flex}.savings-dates label{flex:180px;gap:8px;min-width:0;display:grid}.savings-dates input,.savings-dates button{box-sizing:border-box;font:inherit;border:1px solid var(--divider-color,#bdbdbd);background:var(--ha-card-background,var(--card-background-color,#fff));min-height:44px;color:var(--primary-text-color,#212121);border-radius:6px;padding:10px 12px}.savings-dates input{--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light dark;width:100%}@media (prefers-color-scheme:dark){.savings-dates input{--lightningcss-light: ;--lightningcss-dark:initial}}.savings-dates button{cursor:pointer;color:var(--primary-color,#0288d1)}.savings-dates button:disabled{opacity:.6;cursor:default}.savings-dates :focus-visible,.savings-card summary:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:3px}.savings-selected-dates,.savings-empty{color:var(--secondary-text-color,#666)}.savings-chart{width:100%;height:auto;display:block;overflow:visible}.savings-chart text{fill:var(--secondary-text-color,#666);font-size:12px}.savings-chart__axis{stroke:var(--primary-text-color,#212121);stroke-width:1px}.savings-chart__bar{fill:var(--info-color,#039be5)}.savings-chart__bar--negative{fill:var(--error-color,#db4437)}.savings-card summary{cursor:pointer;min-height:24px;font-weight:500;line-height:1.6}.savings-chart-table{margin-top:16px}.savings-status{margin:0;line-height:1.6}@container sax-content (width>=860px){.savings-view{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px;margin-top:16px}.savings-view>*{grid-column:1/-1}.savings-overview{gap:16px;min-width:0;display:grid}.savings-overview:empty{display:none}.savings-view:has(>.savings-overview>section):has(>.savings-tariff)>:is(.savings-overview,.savings-tariff){grid-column:auto}.savings-card{padding:18px}.savings-card h2{margin-bottom:12px;font-size:16px}.savings-card h3{margin-top:16px;font-size:14px}.savings-card p{margin-top:10px;line-height:1.5}.savings-progress h3{margin-top:0}.savings-card .savings-large{margin-top:0;margin-bottom:8px;font-size:24px}.savings-rows{margin-top:12px}.savings-rows>div{gap:12px;padding:8px 0}.savings-rows dt{min-width:0}.savings-rows dd{flex-shrink:0;max-width:58%}.savings-periods{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.savings-view:has(>.savings-tariff) .savings-periods{grid-template-columns:repeat(2,minmax(0,1fr))}.savings-periods .savings-card{padding:14px 16px}.savings-periods h2{margin-bottom:6px;font-size:14px}.savings-periods .savings-large{margin-bottom:0;font-size:22px}.savings-table th,.savings-table td{padding:7px 8px}.savings-dates{gap:12px}.savings-dates label{flex:0 220px;gap:6px}.savings-range .savings-selected-dates{margin-bottom:8px}.savings-range .savings-chart-hint{margin-top:0;margin-bottom:8px}.savings-chart-table{margin-top:12px}}@media (max-width:600px){.savings-view{gap:16px}.savings-card{padding:20px}.savings-rows>div{flex-wrap:wrap;gap:4px 16px}.savings-rows dd{margin-left:auto}}"]]]), Fg = ["lang"], Ig = { class: "header" }, Lg = ["aria-label"], Rg = ["aria-label"], zg = [
+}), [["styles", [".savings-view{gap:20px;min-width:0;margin-top:24px;display:grid}.savings-overview{display:contents}.savings-card{border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--divider-color,#e0e0e0));border-radius:var(--ha-card-border-radius,12px);background:var(--ha-card-background,var(--card-background-color,#fff));min-width:0;box-shadow:var(--ha-card-box-shadow,none);color:var(--primary-text-color,#212121);padding:24px}.savings-card h2{margin:0 0 20px;font-size:18px;font-weight:500;line-height:1.5}.savings-card h3{margin:20px 0 8px;font-size:16px;font-weight:500}.savings-card p{overflow-wrap:anywhere;line-height:1.6}.savings-card p:last-child{margin-bottom:0}.savings-large{font-variant-numeric:tabular-nums;margin:0 0 12px;font-size:28px;font-weight:500}.savings-progress__track{background:var(--divider-color,#e0e0e0);border-radius:8px;height:16px;overflow:hidden}.savings-progress__track span{background:var(--info-color,#039be5);height:100%;display:block}.savings-rows{margin:20px 0 0}.savings-rows>div{border-bottom:1px solid var(--divider-color,#e0e0e0);justify-content:space-between;gap:16px;padding:12px 0;line-height:1.5;display:flex}.savings-rows>div:last-child{border-bottom:0;padding-bottom:0}.savings-rows dd{text-align:right;font-variant-numeric:tabular-nums;margin:0}.savings-periods{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px;display:grid}.savings-periods h2{font-size:16px}.savings-table-scroll{overflow-x:auto}.savings-table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%;line-height:1.5}.savings-table th,.savings-table td{text-align:left;border-bottom:1px solid var(--divider-color,#e0e0e0);padding:10px 8px}.savings-table th:last-child,.savings-table td:last-child{text-align:right}.savings-dates{flex-wrap:wrap;align-items:end;gap:16px;display:flex}.savings-dates label{flex:180px;gap:8px;min-width:0;display:grid}.savings-dates input,.savings-dates button{box-sizing:border-box;font:inherit;border:1px solid var(--divider-color,#bdbdbd);background:var(--ha-card-background,var(--card-background-color,#fff));min-height:44px;color:var(--primary-text-color,#212121);border-radius:6px;padding:10px 12px}.savings-dates input{--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light dark;width:100%}@media (prefers-color-scheme:dark){.savings-dates input{--lightningcss-light: ;--lightningcss-dark:initial}}.savings-dates button{cursor:pointer;color:var(--primary-color,#0288d1)}.savings-dates button:disabled{opacity:.6;cursor:default}.savings-dates :focus-visible,.savings-card summary:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:3px}.savings-selected-dates,.savings-empty{color:var(--secondary-text-color,#666)}.savings-chart{width:100%;height:auto;display:block;overflow:visible}.savings-chart text{fill:var(--secondary-text-color,#666);font-size:12px}.savings-chart__axis{stroke:var(--primary-text-color,#212121);stroke-width:1px}.savings-chart__bar{fill:var(--info-color,#039be5)}.savings-chart__bar--negative{fill:var(--error-color,#db4437)}.savings-card summary{cursor:pointer;min-height:24px;font-weight:500;line-height:1.6}.savings-chart-table{margin-top:16px}.savings-status{margin:0;line-height:1.6}@container sax-content (width>=860px){.savings-view{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px;margin-top:16px}.savings-view>*{grid-column:1/-1}.savings-overview{gap:16px;min-width:0;display:grid}.savings-overview:empty{display:none}.savings-view:has(>.savings-overview>section):has(>.savings-tariff)>:is(.savings-overview,.savings-tariff){grid-column:auto}.savings-card{padding:18px}.savings-card h2{margin-bottom:12px;font-size:16px}.savings-card h3{margin-top:16px;font-size:14px}.savings-card p{margin-top:10px;line-height:1.5}.savings-progress h3{margin-top:0}.savings-card .savings-large{margin-top:0;margin-bottom:8px;font-size:24px}.savings-rows{margin-top:12px}.savings-rows>div{gap:12px;padding:8px 0}.savings-rows dt{min-width:0}.savings-rows dd{flex-shrink:0;max-width:58%}.savings-periods{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.savings-view:has(>.savings-tariff) .savings-periods{grid-template-columns:repeat(2,minmax(0,1fr))}.savings-periods .savings-card{padding:14px 16px}.savings-periods h2{margin-bottom:6px;font-size:14px}.savings-periods .savings-large{margin-bottom:0;font-size:22px}.savings-table th,.savings-table td{padding:7px 8px}.savings-dates{gap:12px}.savings-dates label{flex:0 220px;gap:6px}.savings-range .savings-selected-dates{margin-bottom:8px}.savings-range .savings-chart-hint{margin-top:0;margin-bottom:8px}.savings-chart-table{margin-top:12px}}@media (max-width:600px){.savings-view{gap:16px}.savings-card{padding:20px}.savings-rows>div{flex-wrap:wrap;gap:4px 16px}.savings-rows dd{margin-left:auto}}"]]]), Ig = ["lang"], Lg = { class: "header" }, Rg = ["aria-label"], zg = ["aria-label"], Bg = [
 	"href",
 	"aria-current",
 	"onClick"
-], Bg = {
+], Vg = {
 	key: 0,
 	class: "status",
 	role: "alert"
-}, Vg = {
+}, Hg = {
 	key: 1,
 	class: "introduction"
-}, Hg = {
+}, Ug = {
 	key: 0,
 	class: "status",
 	role: "status"
-}, Ug = {
+}, Wg = {
 	key: 1,
 	class: "status",
 	role: "status"
-}, Wg = {
+}, Gg = {
 	key: 6,
 	class: "status"
-}, Gg = ["href"], Kg = /* @__PURE__ */ Ba(/* @__PURE__ */ Po(/* @__PURE__ */ Wn({
+}, Kg = ["href"], qg = /* @__PURE__ */ Ba(/* @__PURE__ */ Po(/* @__PURE__ */ Wn({
 	__name: "Panel.ce",
 	props: {
 		hass: { type: Object },
@@ -9787,7 +9810,7 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 			class: ue(["dashboard", { narrow: e.narrow }]),
 			lang: i.value
 		}, [
-			q("header", Ig, [o.value ? (G(), K("button", {
+			q("header", Lg, [o.value ? (G(), K("button", {
 				key: 0,
 				class: "menu-button",
 				type: "button",
@@ -9796,7 +9819,7 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 			}, [...n[1] ||= [q("svg", {
 				viewBox: "0 0 24 24",
 				"aria-hidden": "true"
-			}, [q("path", { d: "M4 6h16M4 12h16M4 18h16" })], -1)]], 8, Lg)) : X("", !0), n[2] ||= q("div", { class: "brand" }, [q("svg", {
+			}, [q("path", { d: "M4 6h16M4 12h16M4 18h16" })], -1)]], 8, Rg)) : X("", !0), n[2] ||= q("div", { class: "brand" }, [q("svg", {
 				class: "brand-icon",
 				viewBox: "0 0 24 24",
 				"aria-hidden": "true"
@@ -9809,10 +9832,10 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 				href: `${s.value}/${e.path}`,
 				"aria-current": d.value === e.path ? "page" : void 0,
 				onClick: (t) => g(t, `${s.value}/${e.path}`)
-			}, I(e[i.value]), 9, zg))), 128))], 8, Rg),
+			}, I(e[i.value]), 9, Bg))), 128))], 8, zg),
 			q("main", null, [
-				V(r).error.value && !f.value ? (G(), K("p", Bg, I(V(r).error.value), 1)) : X("", !0),
-				d.value !== "stromtarif" && !f.value ? (G(), K("p", Vg, I(a.value.introduction), 1)) : X("", !0),
+				V(r).error.value && !f.value ? (G(), K("p", Vg, I(V(r).error.value), 1)) : X("", !0),
+				d.value !== "stromtarif" && !f.value ? (G(), K("p", Hg, I(a.value.introduction), 1)) : X("", !0),
 				(G(), K("section", {
 					key: e.panel?.config?.entry_id,
 					class: ue(["section", { "section--tariff": d.value === "stromtarif" }]),
@@ -9824,7 +9847,7 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 						ref: m,
 						tabindex: "-1"
 					}, I(p.value?.[i.value] ?? a.value.notFound), 513),
-					(G(), vi($n, null, [f.value ? (G(), vi(Hh, {
+					(G(), vi($n, null, [f.value ? (G(), vi(Uh, {
 						key: 0,
 						language: i.value,
 						hass: e.hass,
@@ -9840,19 +9863,19 @@ var Ym = { class: "toolbar" }, Xm = { class: "actions" }, Zm = ["disabled", "ari
 					}, null, 8, ["hass"])) : d.value === "stromtarif" ? (G(), vi(Cp, {
 						key: 4,
 						hass: e.hass
-					}, null, 8, ["hass"])) : d.value === "ersparnis" ? (G(), vi(Pg, {
+					}, null, 8, ["hass"])) : d.value === "ersparnis" ? (G(), vi(Fg, {
 						key: 5,
 						hass: e.hass,
 						"entry-id": e.panel?.config?.entry_id
-					}, null, 8, ["hass", "entry-id"])) : (G(), K("div", Wg, [q("p", null, I(a.value.notFoundDescription), 1), q("a", {
+					}, null, 8, ["hass", "entry-id"])) : (G(), K("div", Gg, [q("p", null, I(a.value.notFoundDescription), 1), q("a", {
 						href: `${s.value}/allgemein`,
 						onClick: n[0] ||= (e) => g(e, `${s.value}/allgemein`)
-					}, I(a.value.returnToOverview), 9, Gg)])) : (G(), K("p", Ug, I(a.value.missingEntry), 1)) : (G(), K("p", Hg, I(a.value.loading), 1))], 64))
+					}, I(a.value.returnToOverview), 9, Kg)])) : (G(), K("p", Wg, I(a.value.missingEntry), 1)) : (G(), K("p", Ug, I(a.value.loading), 1))], 64))
 				], 2))
 			])
-		], 10, Fg));
+		], 10, Ig));
 	}
 }), [["styles", [":host{height:100%;color:var(--primary-text-color,#212121);background:var(--primary-background-color,#fafafa);font-family:var(--paper-font-body1_-_font-family,Roboto, sans-serif);font-size:14px;display:block}*{box-sizing:border-box}.dashboard{min-height:100%;container:sax-panel/inline-size}.header{background:var(--app-header-background-color,var(--primary-color,#03a9f4));min-height:64px;color:var(--app-header-text-color,#fff);align-items:center;gap:14px;padding:8px 24px;display:flex}.brand{align-items:center;gap:10px;font-size:20px;font-weight:500;display:flex}.header svg{fill:none;stroke:currentColor;stroke-width:1.7px;stroke-linecap:round;stroke-linejoin:round}.brand-icon{width:30px;height:30px}.menu-button{width:44px;height:44px;color:inherit;cursor:pointer;background:0 0;border:0;border-radius:50%;place-items:center;margin-left:-10px;display:grid}.menu-button svg{width:24px;height:24px}.navigation{border-bottom:1px solid var(--divider-color,#e0e0e0);background:var(--card-background-color,#fff);padding:0 16px;display:flex;overflow-x:auto}.navigation a{min-height:56px;color:var(--secondary-text-color,#666);white-space:nowrap;border-bottom:3px solid #0000;align-items:center;padding:12px 16px;text-decoration:none;display:flex}.navigation a[aria-current=page]{border-color:var(--primary-color,#03a9f4);color:var(--primary-text-color,#212121);font-weight:600}a{color:var(--primary-text-color,#212121);text-underline-offset:3px}a:focus-visible,button:focus-visible{outline-offset:-4px;outline:2px solid}main{max-width:1120px;margin:0 auto;padding:28px 24px 48px}.introduction{color:var(--secondary-text-color,#666);margin:0 0 24px;line-height:1.6}.section{overflow-wrap:anywhere;border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--divider-color,#e0e0e0));border-radius:var(--ha-card-border-radius,12px);background:var(--ha-card-background,var(--card-background-color,#fff));box-shadow:var(--ha-card-box-shadow,none);padding:28px;container:sax-content/inline-size}.section.section--tariff{box-shadow:none;background:0 0;border:0;padding:0}h1{margin:0;font-size:24px;font-weight:500;line-height:1.35}h1:focus{outline:none}h2{margin:0 0 12px;font-size:18px;font-weight:500;line-height:1.5}.status{margin-top:24px;line-height:1.7}.narrow .header{padding-left:16px;padding-right:16px}.narrow main{padding:16px 12px 32px}@container sax-panel (width>=940px){.header{min-height:56px;padding:6px 20px}.navigation a{min-height:48px;padding:8px 14px}main{max-width:1360px;padding:16px 20px 20px}.introduction{margin-bottom:12px}.section{padding:20px}h1{font-size:22px}}@media (max-width:600px){.header{gap:8px;padding:8px 16px}.brand{gap:6px;font-size:18px}.brand-icon{display:none}.navigation{padding:0 4px}main{padding:16px 12px 32px}.introduction{margin-bottom:16px}.section{padding:20px}h1{font-size:22px}}"]]]));
-customElements.get("sax-power-vue-panel") || customElements.define("sax-power-vue-panel", Kg);
+customElements.get("sax-power-vue-panel") || customElements.define("sax-power-vue-panel", qg);
 //#endregion
-export { Kg as SaxPowerVuePanel };
+export { qg as SaxPowerVuePanel };

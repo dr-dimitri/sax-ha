@@ -88,6 +88,7 @@ class SaxTariffProvider:
         self.last_result: QuoteResult = DISABLED_RESULT
         self._unsub: list[CALLBACK_TYPE] = []
         self._price_history: deque[tuple[datetime, _TariffSnapshot]] = deque(maxlen=256)
+        self._last_observation_at: datetime | None = None
 
     # -- Konfiguration aus dem Options Flow --------------------------------
     @property
@@ -183,8 +184,12 @@ class SaxTariffProvider:
     def _observe(self, moment: datetime) -> None:
         snapshot = self._snapshot()
         instant = moment.astimezone(UTC)
-        if self._price_history and instant < self._price_history[-1][0]:
+        if (
+            self._last_observation_at is not None
+            and instant < self._last_observation_at
+        ):
             self._price_history.clear()
+        self._last_observation_at = instant
         if not self._price_history or self._price_history[-1][1] != snapshot:
             self._price_history.append((instant, snapshot))
 
@@ -281,17 +286,17 @@ class SaxTariffProvider:
         """
         self._observe(moment)
         end = moment.astimezone(UTC)
-        latest = self._price_history[-1]
         if not math.isfinite(observed_seconds) or observed_seconds <= 0:
-            self._price_history.clear()
-            self._price_history.append((end, latest[1]))
             return ()
         try:
             start = end - timedelta(seconds=observed_seconds)
         except OverflowError:
-            self._price_history.clear()
-            self._price_history.append((end, latest[1]))
             return ()
+        # HIGH sample intervals use monotonic time. Poll processing jitter can
+        # place their reconstructed wall-clock start just before the previous
+        # poll ended. Keep the observed validity of prices across that boundary.
+        while len(self._price_history) > 1 and self._price_history[1][0] <= start:
+            self._price_history.popleft()
         history = list(self._price_history)
         result: list[EconomicsPriceSegment] = []
         first = min(end, history[0][0])
@@ -304,8 +309,6 @@ class SaxTariffProvider:
             right = min(end, history[index + 1][0]) if index + 1 < len(history) else end
             if right > left:
                 result.extend(self._snapshot_segments(snapshot, left, right))
-        self._price_history.clear()
-        self._price_history.append((end, latest[1]))
         return tuple(result)
 
     def _snapshot_segments(

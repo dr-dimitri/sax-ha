@@ -4,17 +4,18 @@ import { normalizeTime, timeSeconds } from "./time";
 import type { ChargingMethod, TariffConfiguration } from "./types";
 
 export function useFixedTimeCharging(dashboard: SaxDashboard | undefined) {
-  function displayStart(value: string | null | undefined): string {
+  function displayStart(): string {
+    const value = confirmed.value?.start;
     return value && /^\d{2}:\d{2}:00$/.test(value)
       ? value.slice(0, 5)
-      : (value ?? "02:00");
+      : (value ?? (active.value ? "" : "02:00"));
   }
   const confirmed = computed(
     () => dashboard?.tariff.value?.fixed_time_charging,
   );
   const active = computed(() => confirmed.value?.enabled === true);
   const selected = ref(active.value);
-  const start = ref(displayStart(confirmed.value?.start));
+  const start = ref(displayStart());
   const edited = ref(false);
   const pending = ref(false);
   const error = ref<"invalid" | "failed" | "conflict" | null>(null);
@@ -29,7 +30,7 @@ export function useFixedTimeCharging(dashboard: SaxDashboard | undefined) {
     (value) => {
       if (!edited.value) {
         selected.value = value?.enabled === true;
-        start.value = displayStart(value?.start);
+        start.value = displayStart();
       }
     },
     { immediate: true },
@@ -38,7 +39,7 @@ export function useFixedTimeCharging(dashboard: SaxDashboard | undefined) {
     if (pending.value) return false;
     edited.value = false;
     selected.value = active.value;
-    start.value = displayStart(confirmed.value?.start);
+    start.value = displayStart();
     error.value = null;
     return true;
   }
@@ -89,7 +90,7 @@ export function useFixedTimeCharging(dashboard: SaxDashboard | undefined) {
       });
       edited.value = false;
       selected.value = active.value;
-      start.value = displayStart(confirmed.value?.start);
+      start.value = displayStart();
       return true;
     } catch (cause) {
       error.value =

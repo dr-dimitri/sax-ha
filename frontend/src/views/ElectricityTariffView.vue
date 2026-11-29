@@ -287,13 +287,14 @@ const masterEntity = computed(() =>
       : "timed_charge_enabled",
   ),
 );
-const automatic = computed(() =>
-  typeof profile.value?.automation_enabled === "boolean"
-    ? profile.value.automation_enabled
-    : masterEntity.value?.available
-      ? masterEntity.value.state?.state === "on"
-      : null,
-);
+const automatic = computed(() => {
+  if (!connected.value || !dashboard?.tariff.value) return null;
+  const confirmed = dashboard.tariff.value.automation_enabled;
+  if (confirmed !== undefined) return confirmed;
+  const state =
+    masterEntity.value?.available && masterEntity.value.state?.state;
+  return state === "on" ? true : state === "off" ? false : null;
+});
 const series = ref<TariffPriceSeries | null>(null);
 const seriesLoading = ref(false);
 const day = ref<"today" | "tomorrow">("today");
@@ -374,8 +375,102 @@ const sourceState = computed(() => {
           .entity_id;
   return sensor ? props.hass?.states[sensor] : undefined;
 });
+const priceStatusEntity = computed(() =>
+  dashboard?.entity("sensor", "price_charge_status_text"),
+);
+const priceStatus = computed(() =>
+  priceStatusEntity.value?.available
+    ? priceStatusEntity.value.state?.state
+    : null,
+);
+const priceStrategy = computed(() => {
+  const entity = dashboard?.entity("select", "price_charge_strategy");
+  return entity?.available ? entity.state?.state : null;
+});
+const dynamicStatusText = computed(() => {
+  const de = german.value;
+  if (priceStrategy.value === "off")
+    return de
+      ? "Als Ladeweise ist „Keine automatische Ladung“ ausgewählt."
+      : "The charging method is set to “No automatic charging”.";
+  switch (priceStatus.value) {
+    case "Aus":
+    case "Ladeplanung wird aktualisiert":
+      if (
+        priceStatus.value === "Aus" &&
+        !["smart", "relative", "absolute"].includes(priceStrategy.value ?? "")
+      )
+        return null;
+      return de
+        ? "Warte auf den aktuellen Ladeplan."
+        : "Waiting for the current charging plan.";
+    case "Keine Preisdaten":
+      return de
+        ? "Für die Ladeplanung fehlen Strompreise."
+        : "The charging plan needs electricity prices.";
+    case "Akkustand nicht verfügbar":
+      return de
+        ? "Der aktuelle Akkustand fehlt. Die Netzladung wartet auf einen neuen Messwert."
+        : "The current battery level is unavailable. Grid charging is waiting for a new reading.";
+    case "Ladung vom Speicher nicht bestätigt":
+      return de
+        ? "Der Speicher hat den Ladeauftrag noch nicht bestätigt."
+        : "The battery has yet to confirm the charging command.";
+    case "Steuerbefehl vom Speicher nicht bestätigt":
+      return de
+        ? "Der Speicher hat den letzten Steuerbefehl noch nicht bestätigt."
+        : "The battery has yet to confirm the last control command.";
+    case "Warten auf Preisabfall":
+      return de
+        ? "Die Automatik wartet auf ein günstiges Ladefenster."
+        : "Waiting for a low-price charging period.";
+    case "Lade aus Netz": {
+      const active = dashboard?.entity("sensor", "price_charge_active_text");
+      if (active?.available && active.state?.state === "Aktiv")
+        return de
+          ? "Der Speicher hat die Netzladung im aktuellen Preisfenster bestätigt."
+          : "The battery has confirmed grid charging for the current price period.";
+      return de
+        ? "Der Ladeplan sieht für das aktuelle Preisfenster eine Netzladung vor."
+        : "The plan schedules grid charging for the current price period.";
+    }
+    case "PV-Prognose deckt Bedarf":
+      return de
+        ? "Der erwartete Solarertrag deckt den Ladebedarf."
+        : "The solar forecast covers the expected charging need.";
+    case "Pausiert (PV-Überschuss)":
+      return de
+        ? "Die Netzladung pausiert, weil überschüssiger Solarstrom verfügbar ist."
+        : "Grid charging is paused while surplus solar power is available.";
+    case "Pausiert (Max. SOC)":
+      return de
+        ? "Die Netzladung pausiert an der eingestellten Ladegrenze."
+        : "Grid charging is paused at the configured battery charge limit.";
+    case "Pausiert (Netzladung aktiv)":
+      return de
+        ? "Ein anderer Netzladeauftrag hat Vorrang."
+        : "Another grid charging command takes priority.";
+    case "Pausiert (Netzdienliches Laden aktiv)":
+      return de
+        ? "Das Zeitfenster für netzdienliches Laden hat Vorrang."
+        : "The grid-serving charging window takes priority.";
+    case "Pausiert (Preisband)":
+      return de
+        ? "Bei diesem Strompreis pausiert die Automatik das Laden und Entladen."
+        : "At this electricity price, the controller pauses both charging and discharging.";
+    default:
+      return null;
+  }
+});
+const showPricePlanDetails = computed(
+  () =>
+    dynamicStatusText.value !== null &&
+    priceStrategy.value !== "off" &&
+    priceStatus.value !== "Aus" &&
+    priceStatus.value !== "Ladeplanung wird aktualisiert",
+);
 const plannedPv = computed(() => {
-  const entity = dashboard?.entity("sensor", "price_charge_status_text");
+  const entity = priceStatusEntity.value;
   const attributes = entity?.state?.attributes;
   const source = profile.value?.profiles?.dynamic.pv_sensor;
   if (
@@ -1329,7 +1424,10 @@ async function applyCharging(): Promise<void> {
             {{ text.entityPending }}
           </p>
         </div>
-        <div v-if="fixedTimeEnabled" class="electricity-charge-status">
+        <div
+          v-if="fixedTimeEnabled && automatic"
+          class="electricity-charge-status"
+        >
           <EntityValue domain="sensor" entity-key="timed_charge_active_text" />
         </div>
         <section
@@ -1337,7 +1435,7 @@ async function applyCharging(): Promise<void> {
           class="electricity-plan"
           :aria-label="text.details"
         >
-          <h3 v-if="active !== 'time_of_use' && !fixedTimeEnabled">
+          <h3 v-if="automatic && active === 'dynamic' && !fixedTimeEnabled">
             {{ text.details }}
           </h3>
           <dl
@@ -1350,24 +1448,37 @@ async function applyCharging(): Promise<void> {
             </div>
           </dl>
           <ChargePlan
-            v-if="active === 'time_of_use' || fixedTimeEnabled"
+            v-if="
+              automatic !== true || active === 'time_of_use' || fixedTimeEnabled
+            "
             :hass="hass"
-            :automatic="automatic === true"
-          /><template v-else
-            ><EntityValue
-              domain="sensor"
-              entity-key="price_charge_active_text"
-            /><EntityValue
-              domain="sensor"
-              entity-key="price_charge_status_text"
-            /><EntityValue
+            :automatic="automatic"
+          />
+          <template v-else>
+            <p class="electricity-dynamic-status" role="status">
+              {{
+                dynamicStatusText ??
+                (german
+                  ? "Der aktuelle Ladestatus ist unbekannt."
+                  : "The current charging status is unknown.")
+              }}
+            </p>
+            <EntityValue
+              v-if="
+                showPricePlanDetails &&
+                dashboard?.entity('sensor', 'price_charge_next_start')
+                  ?.available
+              "
               domain="sensor"
               entity-key="price_charge_next_start"
             />
-            <p v-if="plannedPv !== null" class="electricity-planned-pv">
+            <p
+              v-if="showPricePlanDetails && plannedPv !== null"
+              class="electricity-planned-pv"
+            >
               {{ text.plannedPv }}: <strong>{{ plannedPv }} kWh</strong>
-            </p></template
-          >
+            </p>
+          </template>
         </section>
       </section>
     </div>

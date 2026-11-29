@@ -28,6 +28,7 @@ async function mount(
   type: "time_of_use" | "dynamic",
   options: {
     active?: boolean;
+    start?: string | null;
     allLowTariffs?: boolean;
     basePrice?: number | null;
     feedInPrice?: number | null;
@@ -70,7 +71,12 @@ async function mount(
     all_low_tariffs_enabled: !!options.allLowTariffs,
     fixed_time_charging: {
       enabled: !!options.active,
-      start: options.active ? "02:00:00" : null,
+      start:
+        options.start !== undefined
+          ? options.start
+          : options.active
+            ? "02:00:00"
+            : null,
     },
   };
   const callWS = vi.fn(async (request: Readonly<Record<string, unknown>>) => {
@@ -229,6 +235,18 @@ describe("all low-tariff windows", () => {
 });
 for (const type of ["time_of_use", "dynamic"] as const)
   describe(`REQ-FIXED-TIME-GRID-CHARGE ${type}`, () => {
+    it("requires a time when the existing scheduled method has none", async () => {
+      const fixture = await mount(type, { active: true, start: null });
+      expect(fixed(fixture.root).getAttribute("aria-pressed")).toBe("true");
+      expect(input(fixture.root).value).toBe("");
+      expect(await fixture.submit()).toBe(false);
+      expect(fixture.callWS).not.toHaveBeenCalled();
+      await fill(fixture.root, "01:45");
+      expect(await fixture.submit()).toBe(true);
+      expect(fixture.dashboard.tariff.value?.fixed_time_charging?.start).toBe(
+        "01:45:00",
+      );
+    });
     it("requires explicit apply with the visible time and uses the grid SOC target", async () => {
       const fixture = await mount(type);
       fixed(fixture.root).click();

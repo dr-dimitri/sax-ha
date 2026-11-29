@@ -1170,6 +1170,48 @@ it("REQ-VUE-TARIFF-EDITOR waits for matching telemetry before marking cheap peri
   expect(plan.querySelector(".tariff-plan__pending-status")).toBeNull();
 });
 
+it("REQ-VUE-TARIFF-EDITOR waits for the moved price window before reporting profitability", async () => {
+  const windows = [
+    { start: "06:00:00", end: "12:00:00", price_eur_kwh: 0.18 },
+    { start: "12:00:00", end: "18:00:00", price_eur_kwh: -0.015 },
+  ];
+  const profile: Partial<TariffProfile> = {
+    storage_charging: {
+      use_efficiency: true,
+      efficiency_percent: 75,
+      only_profitable: true,
+    },
+    storage_prices: [
+      { import_ct_kwh: -1.5, stored_ct_kwh: -2, profitable: true },
+    ],
+  };
+  const fixture = await mount({ compact: true, windows, profile });
+  const plan = fixture.plans()[0]!;
+  const status = () =>
+    plan.querySelector(".tariff-plan__period-status")?.textContent;
+  await click(plan, "Bearbeiten");
+  await click(plan, "Abbrechen");
+  expect(status()).toContain("Preisbedingung erfüllt.");
+  await click(plan, "Bearbeiten");
+  const secondWindow = plan.querySelectorAll(".tariff-plan__window")[1]!;
+  await fill(secondWindow, '[name$="_end"]', "17:00");
+  const updated = [windows[0]!, { ...windows[1]!, end: "17:00:00" }];
+  fixture.callWS.mockImplementationOnce(
+    async (request) =>
+      ({
+        ...profile,
+        ...request.profile!,
+        tariff_type: "time_of_use",
+        revision: "revision-2",
+        can_edit: true,
+      }) as TariffProfile,
+  );
+  await click(plan, "Übernehmen");
+  expect(status()).toContain("fehlt der aktuelle Preisvergleich");
+  await fixture.update("-1.5", tariffAttributes(updated));
+  expect(status()).toContain("Preisbedingung erfüllt.");
+});
+
 it("REQ-VUE-TARIFF-EDITOR opens additional PV setup when the server requires it and keeps the price draft", async () => {
   const fixture = await mount({ compact: true });
   const plan = fixture.plans()[0]!;

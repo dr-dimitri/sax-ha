@@ -105,6 +105,26 @@ async def test_fixed_time_default_and_saved_time_round_trip(
     ]
 
 
+@pytest.mark.parametrize("stored_start", [None, "24:00", "02", "02:30:00+01:00"])
+async def test_fixed_time_selection_survives_missing_or_invalid_time(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    coordinator: SaxPowerCoordinator,
+    stored_start: str | None,
+) -> None:
+    """REQ-FIXED-TIME-GRID-CHARGE: the schedule needs repair, not a new method."""
+    entry = _prepare(hass, coordinator, "time_of_use")
+    options = {**entry.options, CONF_FIXED_TIME_CHARGE_ENABLED: True}
+    if stored_start is not None:
+        options[CONF_FIXED_TIME_CHARGE_START] = stored_start
+    hass.config_entries.async_update_entry(entry, options=options)
+    coordinator.options = options
+    result = await _get(await hass_ws_client(hass), entry)
+    assert result["fixed_time_charging"] == {"enabled": True, "start": None}
+    assert coordinator.fixed_time_charge_enabled
+    assert coordinator.fixed_time_charge_start is None
+
+
 @pytest.mark.parametrize(
     "submitted",
     [

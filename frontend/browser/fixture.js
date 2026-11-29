@@ -31,6 +31,7 @@ let fixedTimeCharging = { enabled: false, start: null };
 let allLowTariffs = false;
 const query = new URLSearchParams(location.search);
 const bridgePlan = query.has("bridge-plan");
+const dynamicPlan = query.has("dynamic-plan");
 const dischargeForecast = bridgePlan || query.has("discharge-forecast");
 
 const general = [
@@ -176,7 +177,7 @@ function example({ domain, key, entity_id }) {
     grid_serving_pause_status: "Inaktiv",
     grid_serving_forecast_threshold: "10",
     price_charge_active_text: "Inaktiv",
-    price_charge_status_text: "Warte auf Preisfenster",
+    price_charge_status_text: "Warten auf Preisabfall",
     price_charge_next_start: "2026-09-13T20:00:00Z",
     price_charge_current_price: "-4",
     economics_investment_configured: "on",
@@ -209,6 +210,10 @@ function example({ domain, key, entity_id }) {
     attributes = { min: 0, max: 100, step: 0.1, unit_of_measurement: "kWh" };
   if (key === "next_cell_calibration") attributes.device_class = "date";
   if (key === "price_charge_next_start") attributes.device_class = "timestamp";
+  if (dynamicPlan && key === "price_charge_status_text") {
+    attributes.pv_prognose_sensor = "sensor.pv_forecast";
+    attributes.pv_prognose_kwh = 8.7;
+  }
   if (key === "price_charge_current_price")
     attributes.unit_of_measurement = "ct/kWh";
   if (key === "grid_serving_forecast")
@@ -285,7 +290,7 @@ const tariffProfiles = {
     price_sensor: "sensor.demo_dynamic_price",
     price_attribute: null,
     price_unit: "ct_kwh",
-    pv_sensor: null,
+    pv_sensor: dynamicPlan ? "sensor.pv_forecast" : null,
     pv_factor: 70,
   },
 };
@@ -328,6 +333,7 @@ const savedTariff = sessionStorage.getItem("sax-demo-tariff");
 if (savedTariff && Object.hasOwn(tariffModes, savedTariff))
   setTariffMode(savedTariff);
 if (bridgePlan) setTariffMode("timed");
+if (dynamicPlan) setTariffMode("dynamic");
 const connection = {
   get connected() {
     return connected;

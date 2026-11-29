@@ -33,6 +33,8 @@ async function mount(
     pv?: boolean;
     threshold?: string;
     maxSoc?: string;
+    storage?: TariffProfile["storage_charging"];
+    allLowTariffs?: boolean;
   } = {},
 ) {
   const sample = chargingSample(options.language ?? "de");
@@ -85,6 +87,8 @@ async function mount(
     can_edit: !options.readonly,
     can_configure: !options.readonly,
     automation_enabled: false,
+    storage_charging: options.storage,
+    all_low_tariffs_enabled: options.allLowTariffs,
     profiles: {
       time_of_use: {
         base_price_ct_kwh: 32,
@@ -180,6 +184,66 @@ afterEach(() => {
 });
 
 describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () => {
+  it("opens older profitability settings with both checkboxes off and requires a new selection", async () => {
+    const fixture = await mount({
+      storage: {
+        use_efficiency: false,
+        efficiency_percent: 75,
+        only_profitable: true,
+      },
+    });
+    const [losses, profitable] =
+      fixture.root.querySelectorAll<HTMLInputElement>(
+        ".tou-storage-settings input[type=checkbox]",
+      );
+    expect(profitable!.disabled).toBe(true);
+    expect(profitable!.checked).toBe(false);
+    losses!.click();
+    await flush();
+    expect(profitable!.disabled).toBe(false);
+    expect(profitable!.checked).toBe(false);
+    profitable!.click();
+    await flush();
+    losses!.click();
+    await flush();
+    expect(profitable!.disabled).toBe(true);
+    expect(profitable!.checked).toBe(false);
+  });
+
+  it("saves a method change and edits to storage losses together against the original revision", async () => {
+    const fixture = await mount({
+      allLowTariffs: true,
+      storage: {
+        use_efficiency: true,
+        efficiency_percent: 85,
+        only_profitable: true,
+      },
+    });
+    const configure = vi.spyOn(fixture.dashboard, "configureTariff");
+    fixture.root
+      .querySelector<HTMLInputElement>(".tou-storage-settings input")!
+      .click();
+    await flush();
+    method(fixture.root, "fixed").click();
+    await flush();
+    expect(method(fixture.root, "fixed").getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(configure).not.toHaveBeenCalled();
+    expect(await fixture.submit()).toBe(true);
+    expect(configure).toHaveBeenCalledExactlyOnceWith({
+      revision: "1",
+      tariff_type: "time_of_use",
+      charging_method: "fixed",
+      storage_charging: {
+        use_efficiency: false,
+        efficiency_percent: 85,
+        only_profitable: false,
+      },
+    });
+    expect(fixture.callService).not.toHaveBeenCalled();
+  });
+
   it.each(["de", "en"])(
     "summarizes start, grid target and global SOC in order before opening settings in %s",
     async (language) => {

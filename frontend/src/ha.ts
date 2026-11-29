@@ -298,10 +298,12 @@ export function useSaxDashboard(
     JSON.stringify([getEntryId(), domain, key]);
   let generation = 0;
 
-  function reset(invalidateActions = true): void {
-    if (invalidateActions) generation += 1;
+  function reset(invalidateSession = true): void {
+    if (invalidateSession) {
+      generation += 1;
+      tariff.value = null;
+    }
     ready.value = false;
-    tariff.value = null;
     metadata.value = [];
     for (const [id, action] of actions) {
       if (!action.pending) actions.delete(id);
@@ -331,9 +333,9 @@ export function useSaxDashboard(
         }
       }
 
-      function invalidate(invalidateActions = true): void {
+      function invalidate(invalidateSession = true): void {
         subscriptionGeneration += 1;
-        reset(invalidateActions);
+        reset(invalidateSession);
         if (unsubscribe) release(unsubscribe);
         unsubscribe = undefined;
       }

@@ -850,11 +850,14 @@ requirement_fixed_time_grid_charge:
     wieder frei. Die Uhrzeit bleibt für die nächste Auswahl gespeichert.
 
     Die Oberfläche zeigt bestätigte Ladeweise, Startzeit und Netzladeziel.
-    Bei beiden Tarifarten bleibt die Ladeplanung bei fester Startzeit sichtbar:
+    Bei beiden Tarifarten bleibt die Ladeplanung bei eingeschalteter Automatik
+    und fester Startzeit sichtbar:
     Nach "Ladeplanung:" steht "Feste Startzeit HH:MM Uhr" in Blau;
     ausdrücklich gespeicherte Sekunden ungleich null bleiben sichtbar.
     Der Hinweis verwendet ausschließlich die bestätigte Startzeit, keine
     ungespeicherten Entwürfe, und wird auch ins Englische übersetzt.
+    Fehlt bei gewählter fester Ladeweise eine gültige Uhrzeit, zeigt der Plan
+    diesen Grund. Das Startzeitfeld bleibt bis zur manuellen Eingabe leer.
     Bestätigt eine nach dem quittierten Ladestart begonnene Messung die
     laufende Ladung, zeigt die Ladeplanung bei beiden Tarifarten vorrangig
     "Ladung läuft" samt Restdauer. Weitere Messzyklen aktualisieren den
@@ -2926,9 +2929,12 @@ requirement_dynamic_price_charge:
        neue Snapshots während Write/Readback sowie Shutdown, FINAL_WRITE und
        die Trennung alter und neu geladener Store-Besitzer."
     - "Der Status-Sensor benennt den jeweils wirksamen Grund: Aus, Keine
-       Preisdaten, Warten auf Preisabfall, Lade aus Netz, PV-Prognose deckt
-       Bedarf, Pausiert (PV-Überschuss), Pausiert (Max. SOC), Pausiert
-       (Netzladung aktiv), Pausiert (Preisband). Seine
+       Preisdaten, Ladeplanung wird aktualisiert, Warten auf Preisabfall,
+       Lade aus Netz, PV-Prognose deckt
+       Bedarf, Akkustand nicht verfügbar, Ladung vom Speicher nicht bestätigt,
+       Steuerbefehl vom Speicher nicht bestätigt, Pausiert (PV-Überschuss),
+       Pausiert (Max. SOC), Pausiert (Netzladung aktiv), Pausiert
+       (Netzdienliches Laden aktiv), Pausiert (Preisband). Seine
        Attribute führen Strategie, aktuellen Preis, wirksame Preisgrenze,
        Neutralpreis, benötigte Stunden, eingerechnete PV-Prognose, die
        konfigurierten Quell-Sensoren, Start/Ende des festen Planungszyklus,
@@ -3739,6 +3745,13 @@ requirement_vue_electricity_tariff:
     Im zeitvariablen Tarif heißt die Auswahl „Ladeart“. Unter „Automatische
     Netzladung“ bietet der Editor „Speicherwirkungsgrad berücksichtigen“ mit
     anfangs 88 % und „Nur wenn rentabel“. Beide Optionen sind anfangs aus.
+    „Nur wenn rentabel“ ist nur bei eingeschalteter Berücksichtigung der
+    Speicherverluste auswählbar. Ausschalten des Wirkungsgrads entfernt das
+    Häkchen bereits im Entwurf. Übernehmen speichert beides zusammen, auch
+    bei einer anschließend im selben Entwurf gewählten anderen Ladeart.
+    Abbrechen erhält die bestätigten Einstellungen. Beim Lesen früherer
+    Profile mit ausgeschaltetem Wirkungsgrad bleibt die Rentabilitätsprüfung
+    aus. Neue widersprüchliche Kombinationen lehnt der Tarif-WebSocket ab.
     Der Preis nach Speicherladung je entnommener kWh ist der Netzpreis geteilt
     durch den aktivierten Wirkungsgrad (sonst 100 %). „Preise & Zeiten“ zeigt
     ihn zum aktuellen Preis, je Preisfenster und zum Standardpreis.
@@ -3746,7 +3759,8 @@ requirement_vue_electricity_tariff:
     nur Zeiten frei, deren ungerundeter Speicherpreis strikt unter dem
     Standardpreis liegt. Gleichstand, ein höherer oder fehlender Vergleichspreis
     sperren die Ladung auch ab fester Uhrzeit und bei laufenden Aufträgen.
-    Die Ladeplanung erklärt den aktuellen Vergleich. Ohne Rentabilitätsprüfung
+    Die Ladeplanung erklärt den aktuellen Vergleich, sobald die gemeldeten
+    Preise und Zeitfenster zum bestätigten Profil passen. Ohne Rentabilitätsprüfung
     verwendet die Steuerung die bisherigen Ladebedingungen. Der Wirkungsgrad
     kann dann weiterhin zur Preisanzeige verwendet werden. Beide Einstellungen
     gehören zum zeitvariablen Tarifprofil und werden beim Tarifwechsel erhalten.
@@ -3837,10 +3851,17 @@ requirement_vue_electricity_tariff:
     als aktuelle Messung ausgegeben. Der Planungsbereich einschließlich der
     PV-Zeile bleibt bei zeitvariablem und dynamischem Tarif ohne Einklappung
     dauerhaft sichtbar. Die bisherige zweite Aktivierung in ChargePlan entfällt.
-    Bei ausgeschalteter verbrauchsabhängiger Ladeplanung entfallen der
-    Ausschalthinweis und die Anleitung zur Aktivierung unter Netzladung in DE
-    und EN. Eine gültige aktuelle Entladeprognose bleibt sichtbar; ohne
-    Beschreibung wird kein leerer Absatz ausgegeben.
+    Nach bestätigtem Ausschalten des Netzlade-Hauptschalters zeigt die
+    Ladeplanung in beiden Tarifarten „Automatische Netzladung ist ausgeschaltet.“
+    bzw. „Automatic grid charging is off.“. Bis zur Antwort gilt der letzte
+    bestätigte Zustand. Bei unbekanntem Schalterzustand kennzeichnet der
+    Plan diesen als unbekannt. In beiden Fällen entfallen Ladeaufträge,
+    Startzeiten, Bedarfsentscheidungen und Rentabilitätsaussagen aus dem
+    letzten Plan. Eine gültige eigenständige Entladeprognose kann beim
+    zeitvariablen Tarif weiter angezeigt werden. Die Ertragsprognose und
+    Tarifpreise sind unabhängig von der Automatik. Bei eingeschaltetem
+    Hauptschalter zählt die bestätigte Ladeweise. Das Ausschalten nur
+    der verbrauchsabhängigen Planung erzeugt keinen Hauptschalter-Aus-Hinweis.
     Im zeitvariablen Tarif ergänzt die Überschrift den bestätigten Bedarf:
     "Ladeplanung: Keine Ladung nötig" oder "Ladeplanung: Ladung voraussichtlich
     nötig". Nur der Zusatz nach dem Doppelpunkt ist grün bei fehlendem Bedarf
@@ -3851,6 +3872,8 @@ requirement_vue_electricity_tariff:
     "Start im Niedertarif bei unter X % Akkustand" in DE und
     entsprechend in EN. Bei 0 % lautet die Bedingung "bei 0 % Akkustand".
     Die angezeigte Startschwelle stammt aus der bestätigten, verfügbaren Einstellung.
+    Nach dem Wechsel zum festen Netzladeziel entfallen Bedarf, Abschluss und
+    Startzeiten der zuvor gewählten verbrauchsbasierten Planung.
     Bei gemessenen 0 % und geplantem Start hat der vom Backend gemeldete
     Niedertarifbeginn mit Datum und Uhrzeit Vorrang. Im offenen Tarif nennt die
     Anzeige die erteilte Freigabe, bis der tatsächliche Ladefluss bestätigt ist.
@@ -3890,6 +3913,11 @@ requirement_vue_electricity_tariff:
     werden. Frühere Laufzeiten, Verbrauchsprognosen und Abschlussergebnisse
     ersetzen die aktuelle Bewertung nicht. Alle Zusätze
     werden auch ins Englische übersetzt und reagieren auf HA-Zustandswechsel.
+    Der dynamische Ladeplan erklärt den gemeldeten Warte- oder Pausengrund
+    und unterscheidet vorgesehene Netzladung vom bestätigten Ladeauftrag.
+    Meldet der Sensor nach dem Einschalten bei gewählter Preisstrategie noch
+    „Aus“, wartet die Anzeige auf den aktuellen Plan. Bis dahin, bei unbekanntem
+    Status und bei ausgeschalteter Preisstrategie entfallen Start und angerechnete PV-Energie.
     Im dynamischen Tarif stammt die angerechnete PV-Energie ausschließlich aus
     price_charge_status_text.pv_prognose_kwh und nur bei passender
     pv_prognose_sensor-Quelle zum gespeicherten Tarifprofil. 0 kWh ist erlaubt,

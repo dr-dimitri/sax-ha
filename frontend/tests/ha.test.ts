@@ -552,6 +552,22 @@ describe("SAX entity binding (REQ-VUE-ENTITY-BINDING)", () => {
     });
   });
 
+  it("keeps confirmed charging settings across a language change and clears them on entry replacement", async () => {
+    const { dashboard, hass, connection, entryId } = setup();
+    const profile = {
+      tariff_type: "time_of_use",
+      automation_enabled: true,
+      revision: "1",
+    };
+    hass.value = { ...hass.value!, callWS: vi.fn().mockResolvedValue(profile) };
+    await dashboard.loadTariff();
+    hass.value = { ...hass.value, language: "en" };
+    connection.emit([metadata()]);
+    expect(dashboard.tariff.value).toEqual(profile);
+    entryId.value = "entry-2";
+    expect(dashboard.tariff.value).toBeNull();
+  });
+
   it("invalidates stale streams on entry/language/connection replacement and disposes listeners", async () => {
     const { dashboard, hass, entryId, connection, scope } = setup();
     await flush();

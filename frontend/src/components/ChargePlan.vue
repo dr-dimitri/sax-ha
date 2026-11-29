@@ -10,7 +10,10 @@ import {
 import type { HomeAssistant } from "../types";
 import { timeSeconds } from "../time";
 
-const props = defineProps<{ hass?: HomeAssistant; automatic?: boolean }>();
+const props = defineProps<{
+  hass?: HomeAssistant;
+  automatic: boolean | null;
+}>();
 const dashboard = inject(SAX_DASHBOARD_KEY);
 const id = useId();
 const { status: storageStatus } = useStoragePrices(dashboard);
@@ -26,7 +29,29 @@ const allLowTariffs = computed(() => {
 const control = computed(() =>
   dashboard?.entity("switch", "bridge_charge_enabled"),
 );
-const attributes = computed(() => plan.value?.state?.attributes ?? {});
+const fixedTimeEnabled = computed(
+  () => dashboard?.tariff.value?.fixed_time_charging?.enabled === true,
+);
+const fixedTargetSelected = computed(
+  () =>
+    dashboard?.tariff.value?.tariff_type === "time_of_use" &&
+    !fixedTimeEnabled.value &&
+    !allLowTariffs.value &&
+    control.value?.available &&
+    control.value.state?.state === "off",
+);
+// The method switch can arrive before the sensor publishes the new method's plan.
+const previousMethodPlan = computed(() => {
+  const state = plan.value?.available ? plan.value.state : null;
+  return (
+    fixedTargetSelected.value &&
+    state &&
+    (state.state !== "off" || state.attributes.enabled === true)
+  );
+});
+const attributes = computed<Record<string, unknown>>(() =>
+  previousMethodPlan.value ? {} : (plan.value?.state?.attributes ?? {}),
+);
 const fixedTimeStart = computed(() => {
   const fixed = dashboard?.tariff.value?.fixed_time_charging;
   if (!fixed?.enabled || !fixed.start || timeSeconds(fixed.start) === null)
@@ -69,8 +94,12 @@ const text = computed(() =>
   german.value
     ? {
         title: "Ladeplanung",
+        automaticOff: "Automatische Netzladung ist ausgeschaltet.",
+        automaticUnknown:
+          "Der Status der automatischen Netzladung ist unbekannt.",
+        missingStart: "Für die feste Startzeit fehlt eine gültige Uhrzeit.",
         allLowTariffs:
-          "Ladestart in jedem Zeitfenster unter dem Standardpreis, sofern Netzladeziel und Schutzgrenzen es zulassen.",
+          "Der Speicher kann in jedem Zeitfenster mit einem Preis unter dem Standardpreis laden. Ladeziel und Schutzgrenzen gelten weiterhin.",
         noCharge: "Keine Ladung nötig",
         chargeNeeded: "Ladung voraussichtlich nötig",
         charging: "Ladung läuft",
@@ -80,7 +109,7 @@ const text = computed(() =>
         postChargeWaiting:
           "Nach Ladeende wird der Bedarf mit neuen Verbrauchsdaten geprüft.",
         incomplete: "Ladezeiten noch unvollständig.",
-        waiting: "Gültige Planungsdaten fehlen.",
+        waiting: "Für die Ladeplanung fehlen aktuelle Daten.",
         paused: "Netzladung pausiert.",
         complete: "Netzladung beendet.",
         completionPending:
@@ -95,8 +124,11 @@ const text = computed(() =>
       }
     : {
         title: "Charging plan",
+        automaticOff: "Automatic grid charging is off.",
+        automaticUnknown: "The status of automatic grid charging is unknown.",
+        missingStart: "The scheduled start needs a valid time.",
         allLowTariffs:
-          "Charging starts in every window below the standard price, subject to the grid charge target and protection limits.",
+          "The battery can charge in any period when the price is below the standard price. The charge target and protection limits still apply.",
         noCharge: "No charging needed",
         chargeNeeded: "Charging likely needed",
         charging: "Charging in progress",
@@ -106,7 +138,7 @@ const text = computed(() =>
         postChargeWaiting:
           "Demand after charging is assessed from fresh consumption readings.",
         incomplete: "Charging times are incomplete.",
-        waiting: "Valid planning data is missing.",
+        waiting: "The charging plan needs up-to-date readings.",
         paused: "Grid charging paused.",
         complete: "Grid charging ended.",
         completionPending:
@@ -120,24 +152,17 @@ const text = computed(() =>
         emptyBattery: "Battery at 0%.",
       },
 );
-const status = computed(() =>
-  plan.value?.available ? plan.value.state?.state : "unavailable",
-);
+const status = computed(() => {
+  if (previousMethodPlan.value) return "off";
+  return plan.value?.available ? plan.value.state?.state : "unavailable";
+});
 const chargingActive = computed(
   () =>
     ["charging", "off"].includes(status.value ?? "") &&
     attributes.value.charging_active === true,
 );
 const fixedTargetLabel = computed(() => {
-  const tariff = dashboard?.tariff.value;
-  if (
-    !props.automatic ||
-    tariff?.tariff_type !== "time_of_use" ||
-    tariff.fixed_time_charging?.enabled ||
-    status.value !== "off" ||
-    !control.value?.available ||
-    control.value.state?.state !== "off"
-  )
+  if (!props.automatic || !fixedTargetSelected.value || status.value !== "off")
     return null;
   const entity = dashboard?.entity("number", "timed_charge_min_soc");
   const threshold = entity?.available ? finiteValue(entity.state?.state) : null;
@@ -176,7 +201,7 @@ const reasons = computed<Record<string, string>>(() =>
         calibration: "Batteriekalibrierung hat Vorrang.",
         pv_surplus: "PV-Überschuss vorhanden.",
         manual_charge: "Manuelle Ladung hat Vorrang.",
-        soc_limit: "SOC-Grenze erreicht.",
+        soc_limit: "Der Speicher hat seine Ladegrenze erreicht.",
       }
     : {
         pv_start_missing:
@@ -187,7 +212,7 @@ const reasons = computed<Record<string, string>>(() =>
         calibration: "Battery calibration takes priority.",
         pv_surplus: "Surplus solar power available.",
         manual_charge: "Manual charging takes priority.",
-        soc_limit: "Battery charge limit reached.",
+        soc_limit: "The battery has reached its charge limit.",
       },
 );
 const reason = computed(() => {
@@ -291,6 +316,11 @@ const postChargeForecast = computed(() => {
     ? (value as Record<string, unknown>)
     : null;
 });
+const measuredForecast = computed(() => {
+  if (!discharge.value?.available) return null;
+  const state = discharge.value.state;
+  return forecastDescription(state?.attributes ?? {}, state?.state);
+});
 const currentForecast = computed(() => {
   if (chargingActive.value) return null;
   if (postChargeStatus.value !== null) {
@@ -305,9 +335,7 @@ const currentForecast = computed(() => {
       attributes.value.empty_battery_start_due === true)
   )
     return null;
-  if (!discharge.value?.available) return null;
-  const state = discharge.value.state;
-  return forecastDescription(state?.attributes ?? {}, state?.state);
+  return measuredForecast.value;
 });
 const completed = computed(
   () =>
@@ -318,6 +346,7 @@ const completed = computed(
 const demand = computed(() => {
   if (chargingActive.value) return "charging";
   if (fixedTimeStart.value) return "fixed-time";
+  if (fixedTimeEnabled.value) return "unknown";
   if (fixedTargetLabel.value) return "fixed-target";
   if (postChargeStatus.value !== null)
     return postChargeStatus.value === "not_needed"
@@ -379,6 +408,7 @@ const demandLabel = computed(() => {
     case "needed":
       return text.value.chargeNeeded;
     default:
+      if (fixedTimeEnabled.value) return text.value.missingStart;
       if (status.value === "off") return null;
       if (
         !["paused", "complete", "insufficient", "waiting_for_data"].includes(
@@ -657,7 +687,26 @@ const orderDetails = computed(() => {
 
 <template>
   <section
-    v-if="allLowTariffs && (automatic || storageStatus)"
+    v-if="automatic !== true"
+    class="charge-plan"
+    :aria-labelledby="`${id}-charge-plan`"
+  >
+    <h3 :id="`${id}-charge-plan`">{{ text.title }}</h3>
+    <p role="status">
+      {{ automatic === false ? text.automaticOff : text.automaticUnknown }}
+    </p>
+    <p
+      v-if="
+        dashboard?.tariff.value?.tariff_type === 'time_of_use' &&
+        measuredForecast
+      "
+      class="charge-plan__description charge-plan__forecast"
+    >
+      {{ measuredForecast.description }}
+    </p>
+  </section>
+  <section
+    v-else-if="allLowTariffs"
     class="charge-plan"
     :aria-labelledby="`${id}-charge-plan`"
   >
@@ -681,8 +730,7 @@ const orderDetails = computed(() => {
   </section>
   <section
     v-else-if="
-      !allLowTariffs &&
-      (plan || control || currentForecast || fixedTimeStart) &&
+      (plan || control || currentForecast || fixedTimeEnabled) &&
       (demandLabel || description || configurationHint || storageStatus)
     "
     class="charge-plan"
@@ -699,9 +747,14 @@ const orderDetails = computed(() => {
       >
     </h2>
     <p v-if="storageStatus">{{ storageStatus }}</p>
-    <template v-if="!fixedTimeStart || chargingActive">
+    <template v-if="fixedTimeEnabled">
       <p v-if="chargingActive && fixedTimeLabel">{{ fixedTimeLabel }}</p>
-      <p v-if="configurationHint && !fixedTimeStart">
+      <p v-if="chargingActive" class="charge-plan__description">
+        {{ chargingDescription }}
+      </p>
+    </template>
+    <template v-else>
+      <p v-if="configurationHint">
         {{ configurationHint }}
       </p>
       <p
@@ -729,7 +782,8 @@ const orderDetails = computed(() => {
   box-shadow: var(--ha-card-box-shadow, none);
   color: var(--primary-text-color, #212121);
 }
-.charge-plan h2 {
+.charge-plan h2,
+.charge-plan h3 {
   margin: 0 0 20px;
   font-size: 18px;
   font-weight: 500;
@@ -778,7 +832,8 @@ const orderDetails = computed(() => {
   .charge-plan {
     padding: 18px;
   }
-  .charge-plan h2 {
+  .charge-plan h2,
+  .charge-plan h3 {
     margin-bottom: 12px;
     font-size: 16px;
   }

@@ -16,8 +16,11 @@ from custom_components.sax_power.config_flow import STEP_OPTIONS_SCHEMA
 from custom_components.sax_power.const import (
     CONF_BRIDGE_CHARGE_ENABLED,
     CONF_ECONOMICS_FEED_IN_PRICE,
+    CONF_ECONOMICS_FIXED_IMPORT_PRICE,
     CONF_ECONOMICS_TARIFF_TYPE,
     CONF_ECONOMICS_TOU_BASE_PRICE,
+    CONF_FIXED_TIME_CHARGE_ENABLED,
+    CONF_FIXED_TIME_CHARGE_START,
     CONF_GRID_SERVING_PV_FORECAST_SENSOR,
     CONF_PRICE_SENSOR,
     CONF_PV_FORECAST_FACTOR,
@@ -74,6 +77,104 @@ async def test_unchanged_options_keep_bridge_disabled_without_a_pv_assumption(
     assert entry.options[CONF_BRIDGE_CHARGE_ENABLED] is False
     assert CONF_PV_FORECAST_SENSOR not in entry.options
     assert entry.options[CONF_ECONOMICS_TARIFF_TYPE] == TariffType.DISABLED.value
+
+
+@pytest.mark.parametrize("activate_bridge", [False, True])
+async def test_options_preserve_daily_start_and_exclusive_charging_method(
+    hass: HomeAssistant, activate_bridge: bool
+) -> None:
+    """REQ-FIXED-TIME-GRID-CHARGE: Only selecting a new method ends fixed time."""
+    entry = _entry(
+        hass,
+        {
+            CONF_ECONOMICS_TARIFF_TYPE: TariffType.TIME_OF_USE.value,
+            CONF_PV_FORECAST_SENSOR: "sensor.pv_forecast",
+            CONF_FIXED_TIME_CHARGE_ENABLED: True,
+            CONF_FIXED_TIME_CHARGE_START: "02:15:30",
+            # An inactive TOU preset may return when changing tariffs.
+            CONF_BRIDGE_CHARGE_ENABLED: True,
+        },
+    )
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    form = _suggested(result["data_schema"])
+    assert form[CONF_BRIDGE_CHARGE_ENABLED] is False
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_FIXED_TIME_CHARGE_START: "03:45:30"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            **form,
+            CONF_BRIDGE_CHARGE_ENABLED: activate_bridge,
+            CONF_PV_FORECAST_FACTOR: 73,
+        },
+    )
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_FIXED_TIME_CHARGE_START] == "03:45:30"
+    assert entry.options[CONF_FIXED_TIME_CHARGE_ENABLED] is (not activate_bridge)
+    assert entry.options[CONF_BRIDGE_CHARGE_ENABLED] is activate_bridge
+
+
+@pytest.mark.parametrize("bridge_at_open", [False, True])
+async def test_unchanged_options_keep_method_selected_after_opening_the_dialog(
+    hass: HomeAssistant, bridge_at_open: bool
+) -> None:
+    """REQ-FIXED-TIME-GRID-CHARGE: An unchanged checkbox keeps the latest method."""
+    entry = _entry(
+        hass,
+        {
+            CONF_ECONOMICS_TARIFF_TYPE: TariffType.TIME_OF_USE.value,
+            CONF_PV_FORECAST_SENSOR: "sensor.pv_forecast",
+            CONF_BRIDGE_CHARGE_ENABLED: bridge_at_open,
+            CONF_FIXED_TIME_CHARGE_ENABLED: not bridge_at_open,
+            CONF_FIXED_TIME_CHARGE_START: "03:45:30",
+        },
+    )
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    form = _suggested(result["data_schema"])
+    assert form[CONF_BRIDGE_CHARGE_ENABLED] is bridge_at_open
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            **entry.options,
+            CONF_FIXED_TIME_CHARGE_ENABLED: bridge_at_open,
+            CONF_BRIDGE_CHARGE_ENABLED: not bridge_at_open,
+        },
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**form, CONF_PV_FORECAST_FACTOR: 73}
+    )
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_FIXED_TIME_CHARGE_START] == "03:45:30"
+    assert entry.options[CONF_FIXED_TIME_CHARGE_ENABLED] is bridge_at_open
+    assert entry.options[CONF_BRIDGE_CHARGE_ENABLED] is (not bridge_at_open)
+
+
+@pytest.mark.parametrize("tariff", [TariffType.FIXED, TariffType.DISABLED])
+async def test_switching_to_legacy_tariff_releases_fixed_time(
+    hass: HomeAssistant, tariff: TariffType
+) -> None:
+    """REQ-FIXED-TIME-GRID-CHARGE: Legacy time windows regain control."""
+    entry = _entry(
+        hass,
+        {
+            CONF_ECONOMICS_TARIFF_TYPE: TariffType.TIME_OF_USE.value,
+            CONF_FIXED_TIME_CHARGE_ENABLED: True,
+            CONF_FIXED_TIME_CHARGE_START: "02:15:30",
+        },
+    )
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_ECONOMICS_TARIFF_TYPE: tariff.value}
+    )
+    if tariff is TariffType.FIXED:
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            {CONF_ECONOMICS_FIXED_IMPORT_PRICE: 30, CONF_ECONOMICS_FEED_IN_PRICE: 8},
+        )
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_FIXED_TIME_CHARGE_ENABLED] is False
+    assert entry.options[CONF_FIXED_TIME_CHARGE_START] == "02:15:30"
 
 
 async def test_enabling_requires_explicit_pv_start_and_preserves_edits_after_error(

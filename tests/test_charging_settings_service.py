@@ -27,7 +27,9 @@ from custom_components.sax_power.const import (
     DATA_COORDINATOR,
     DOMAIN,
     REG_SUN_IC_CONTROL_MODE,
+    REG_SUN_IC_POWER_SETPOINT_PCT,
     SUN_IC_CONTROL_MODE_SETPOINT,
+    SUN_IC_CONTROL_MODE_SMARTMETER,
 )
 from custom_components.sax_power.coordinator import SaxPowerCoordinator
 from tests.ha import MockConfigEntry, MockUser
@@ -329,10 +331,18 @@ async def test_unknown_batch_service_field_fails_schema_before_mutation(
     assert coordinator.control_config() == before
 
 
+@pytest.mark.parametrize("method", ["legacy", "tariff", "fixed_time"])
+@pytest.mark.parametrize("max_soc", [40, 70])
+@pytest.mark.parametrize(
+    "held_register", [REG_SUN_IC_CONTROL_MODE, REG_SUN_IC_POWER_SETPOINT_PCT]
+)
 async def test_later_batch_during_device_ack_is_applied_by_same_worker(
     hass: HomeAssistant,
     charging_service: tuple[str, dict[str, er.RegistryEntry]],
     coordinator: SaxPowerCoordinator,
+    method: str,
+    max_soc: int,
+    held_register: int,
 ) -> None:
     """REQ-VUE-ENTITY-BINDING: Device acknowledgement cannot delay the next draft."""
     device_id, _ = charging_service
@@ -341,12 +351,20 @@ async def test_later_batch_during_device_ack_is_applied_by_same_worker(
     coordinator._timed_charge_end = dt_time(6)
     coordinator._timed_charge_min_soc = 80
     coordinator._timed_charge_armed = True
+    if method != "legacy":
+        coordinator.options = {
+            "economics_tariff_type": "time_of_use",
+            "economics_tou_base_price_eur_kwh": 0.3,
+            "economics_feed_in_price_eur_kwh": 0.08,
+            "fixed_time_charge_enabled": method == "fixed_time",
+            "fixed_time_charge_start": "00:00:00",
+        }
     started = asyncio.Event()
     finish = asyncio.Event()
     success = coordinator.client.write_register.return_value
 
     async def write(*, address: int, value: int, device_id: int) -> Any:
-        if address == REG_SUN_IC_CONTROL_MODE and value == SUN_IC_CONTROL_MODE_SETPOINT:
+        if address == held_register and not started.is_set():
             started.set()
             await finish.wait()
         return success
@@ -371,7 +389,7 @@ async def test_later_batch_during_device_ack_is_applied_by_same_worker(
                     "set_charging_settings",
                     {
                         "device_id": device_id,
-                        "max_soc": 40,
+                        "max_soc": max_soc,
                         "timed_charge_min_soc": 20,
                         "timed_charge_max_soc": 30,
                     },
@@ -380,7 +398,7 @@ async def test_later_batch_during_device_ack_is_applied_by_same_worker(
                 0.2,
             )
             assert coordinator._month_control_task is worker
-            assert coordinator.max_soc == 40
+            assert coordinator.max_soc == max_soc
             assert coordinator.timed_charge_max_soc == 30
             assert coordinator._timed_charge_active is False
         finally:
@@ -388,6 +406,18 @@ async def test_later_batch_during_device_ack_is_applied_by_same_worker(
         await worker
     assert coordinator._timed_charge_active is False
     assert coordinator.control_config().timed_charge_max_soc == 30
+    writes = [
+        (call.kwargs["address"], call.kwargs["value"])
+        for call in coordinator.client.write_register.await_args_list
+    ]
+    rollback = 1 if held_register == REG_SUN_IC_CONTROL_MODE else 2
+    assert writes[0] == (REG_SUN_IC_CONTROL_MODE, SUN_IC_CONTROL_MODE_SETPOINT)
+    assert writes[rollback] == (REG_SUN_IC_CONTROL_MODE, SUN_IC_CONTROL_MODE_SMARTMETER)
+    assert all(
+        value == 0
+        for register, value in writes[rollback:]
+        if register == REG_SUN_IC_POWER_SETPOINT_PCT
+    )
 
 
 async def test_failed_device_write_preserves_accepted_batch(

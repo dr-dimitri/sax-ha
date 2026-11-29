@@ -46,13 +46,18 @@ TARIFF_PROFILE_KEYS: dict[str, tuple[str, ...]] = {
 }
 
 
+def bridge_charge_selected(options: Mapping[str, Any]) -> bool:
+    """An inactive TOU preset can coexist with the global fixed start time."""
+    return (
+        options.get(CONF_BRIDGE_CHARGE_ENABLED) is True
+        and options.get(CONF_FIXED_TIME_CHARGE_ENABLED) is not True
+        and options.get(CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED) is not True
+    )
+
+
 def bridge_configuration_error(options: Mapping[str, Any]) -> str | None:
     """REQ-BRIDGE-CHARGE: an enabled bridge must retain its configured source."""
-    if (
-        options.get(CONF_BRIDGE_CHARGE_ENABLED) is not True
-        or options.get(CONF_FIXED_TIME_CHARGE_ENABLED) is True
-        or options.get(CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED) is True
-    ):
+    if not bridge_charge_selected(options):
         return None
     if not options.get(CONF_PV_FORECAST_SENSOR):
         return "bridge_pv_start_required"

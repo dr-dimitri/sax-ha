@@ -41,7 +41,10 @@ from .application.bridge_inputs import (
     require_bridge_charge_soc_buffer,
 )
 from .application.economics import parse_price
-from .application.tariff_profiles import tariff_profiles_from_options
+from .application.tariff_profiles import (
+    bridge_charge_selected,
+    tariff_profiles_from_options,
+)
 from .binary_sensor import BINARY_SENSOR_DESCRIPTIONS
 from .const import (
     ALL_MONTHS,
@@ -58,6 +61,8 @@ from .const import (
     CONF_ECONOMICS_PRIOR_RESULT,
     CONF_ECONOMICS_TARIFF_TYPE,
     CONF_ECONOMICS_TOU_BASE_PRICE,
+    CONF_FIXED_TIME_CHARGE_ENABLED,
+    CONF_FIXED_TIME_CHARGE_START,
     CONF_GRID_SERVING_PV_FORECAST_SENSOR,
     CONF_METER_POSITIVE_IMPORT,
     CONF_PRICE_ATTRIBUTE,
@@ -772,6 +777,10 @@ class SaxPowerOptionsFlow(OptionsFlow):
     _base_options: dict[str, Any]
 
     @cached_property
+    def _initial_bridge_selected(self) -> bool:
+        return bridge_charge_selected(self.config_entry.options)
+
+    @cached_property
     def _initial_bridge_settings(self) -> dict[str, float]:
         """Remember the values first seen by this options flow."""
         options = self.config_entry.options
@@ -793,6 +802,18 @@ class SaxPowerOptionsFlow(OptionsFlow):
             if self.cur_step is None:
                 user_input = STEP_OPTIONS_SCHEMA(user_input)
             tariff_type = TariffType(user_input[CONF_ECONOMICS_TARIFF_TYPE])
+            current = self.config_entry.options
+            if (
+                tariff_type is TariffType.TIME_OF_USE
+                and current.get(CONF_ECONOMICS_TARIFF_TYPE) == tariff_type
+                and user_input.get(CONF_BRIDGE_CHARGE_ENABLED)
+                == self._initial_bridge_selected
+            ):
+                # An unchanged checkbox must respect a newer method selected in HA.
+                user_input = {
+                    **user_input,
+                    CONF_BRIDGE_CHARGE_ENABLED: bridge_charge_selected(current),
+                }
             if user_input.get(CONF_BRIDGE_CHARGE_ENABLED) and not user_input.get(
                 CONF_PV_FORECAST_SENSOR
             ):
@@ -962,10 +983,22 @@ class SaxPowerOptionsFlow(OptionsFlow):
     def _save_options(self, options: dict[str, Any]) -> ConfigFlowResult:
         current = self.config_entry.options
         preserved = {
-            key: current[key] for key in BRIDGE_CHARGE_SETTING_KEYS if key in current
+            key: current[key]
+            for key in (
+                *BRIDGE_CHARGE_SETTING_KEYS,
+                CONF_FIXED_TIME_CHARGE_ENABLED,
+                CONF_FIXED_TIME_CHARGE_START,
+            )
+            if key in current
         }
+        tariff_type = options[CONF_ECONOMICS_TARIFF_TYPE]
+        if current.get(CONF_FIXED_TIME_CHARGE_ENABLED) is True and (
+            options.get(CONF_BRIDGE_CHARGE_ENABLED) is True
+            or tariff_type not in (TariffType.TIME_OF_USE, TariffType.DYNAMIC)
+        ):
+            preserved[CONF_FIXED_TIME_CHARGE_ENABLED] = False
         if (
-            options.get(CONF_ECONOMICS_TARIFF_TYPE) == TariffType.TIME_OF_USE
+            tariff_type == TariffType.TIME_OF_USE
             and options.get(CONF_BRIDGE_CHARGE_ENABLED) is not True
             and tariff_profiles_from_options(current)[TariffType.TIME_OF_USE].get(
                 CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED
@@ -991,6 +1024,7 @@ class SaxPowerOptionsFlow(OptionsFlow):
         stored = dict(self.config_entry.options)
         if schema is STEP_OPTIONS_SCHEMA:
             stored.update(self._initial_bridge_settings)
+            stored[CONF_BRIDGE_CHARGE_ENABLED] = self._initial_bridge_selected
         if schema is STEP_ECONOMICS_DYNAMIC_SCHEMA:
             profile = tariff_profiles_from_options(self.config_entry.options)[
                 TariffType.DYNAMIC

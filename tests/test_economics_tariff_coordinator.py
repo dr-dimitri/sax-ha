@@ -147,3 +147,21 @@ async def test_live_options_listener_splits_new_tariff_without_repricing_old_cos
     freezer.move_to(start + timedelta(seconds=12))
     _tick(coordinator, 1012, power=3600, meter=0)
     assert coordinator._economics_avoided_grid_cost_eur == pytest.approx(0.002)
+
+
+async def test_processing_jitter_keeps_observed_tariff_fully_priced(
+    coordinator: SaxPowerCoordinator, freezer: Any
+) -> None:
+    """Fresh two-second HIGH intervals remain covered after a delayed poll."""
+    start = datetime(2026, 9, 13, 12, tzinfo=_ZONE)
+    freezer.move_to(start)
+    coordinator.tariff_provider.async_setup()
+    _tick(coordinator, 1000, power=0, meter=0)
+    freezer.move_to(start + timedelta(seconds=2, milliseconds=10))
+    _tick(coordinator, 1002, power=-3600, meter=3600)
+    freezer.move_to(start + timedelta(seconds=4))
+    _tick(coordinator, 1004, power=-3600, meter=3600)
+
+    assert coordinator._economics_unpriced_charge_kwh == 0
+    assert coordinator._economics_unvalued_inventory_kwh == 0
+    assert coordinator._economics_grid_charge_cost_eur == pytest.approx(0.004 * 0.30)

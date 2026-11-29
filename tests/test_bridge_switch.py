@@ -14,6 +14,8 @@ from custom_components.sax_power.const import (
     CONF_BRIDGE_CHARGE_ENABLED,
     CONF_ECONOMICS_TARIFF_TYPE,
     CONF_ECONOMICS_TOU_BASE_PRICE,
+    CONF_FIXED_TIME_CHARGE_ENABLED,
+    CONF_FIXED_TIME_CHARGE_START,
     CONF_PV_FORECAST_SENSOR,
     DATA_COORDINATOR,
     DOMAIN,
@@ -74,6 +76,9 @@ async def test_switch_and_options_share_live_state_without_reload(
         CONF_ECONOMICS_TARIFF_TYPE: "time_of_use",
         CONF_ECONOMICS_TOU_BASE_PRICE: 0.30,
         CONF_PV_FORECAST_SENSOR: "sensor.pv_forecast",
+        CONF_FIXED_TIME_CHARGE_ENABLED: True,
+        CONF_FIXED_TIME_CHARGE_START: "03:15:00",
+        CONF_BRIDGE_CHARGE_ENABLED: True,
     }
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -115,6 +120,7 @@ async def test_switch_and_options_share_live_state_without_reload(
             assert dict(entry.options) == {
                 **options,
                 CONF_BRIDGE_CHARGE_ENABLED: enabled,
+                CONF_FIXED_TIME_CHARGE_ENABLED: False,
             }
             assert coordinator.bridge_charge_enabled is enabled
             assert hass.states.get(entity_id).state == ("on" if enabled else "off")
@@ -123,7 +129,7 @@ async def test_switch_and_options_share_live_state_without_reload(
 
         # Optionsänderungen müssen auch ohne nächsten Geräte-Poll sichtbar sein.
         hass.config_entries.async_update_entry(
-            entry, options={**options, CONF_BRIDGE_CHARGE_ENABLED: True}
+            entry, options={**entry.options, CONF_BRIDGE_CHARGE_ENABLED: True}
         )
         await hass.async_block_till_done()
         assert hass.states.get(entity_id).state == "on"
@@ -140,7 +146,7 @@ async def test_switch_and_options_share_live_state_without_reload(
 
         # Neustart übernimmt die Config-Entry-Option, keinen separaten Restore-Wert.
         hass.config_entries.async_update_entry(
-            entry, options={**options, CONF_BRIDGE_CHARGE_ENABLED: True}
+            entry, options={**entry.options, CONF_BRIDGE_CHARGE_ENABLED: True}
         )
         await hass.async_block_till_done()
         assert await hass.config_entries.async_reload(entry.entry_id)

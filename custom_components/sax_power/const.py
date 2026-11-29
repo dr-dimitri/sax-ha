@@ -590,7 +590,11 @@ DEFAULT_PRICE_SLOT_MINUTES = 60
 # Klartexte statt übersetzbarer Enum-Zustände - identisch zum bestehenden
 # Muster der übrigen *_text-Sensoren (STORAGE_STATE_LABELS oben).
 PRICE_STATUS_OFF = "Aus"
+PRICE_STATUS_UPDATING = "Ladeplanung wird aktualisiert"
 PRICE_STATUS_NO_PRICE_DATA = "Keine Preisdaten"
+PRICE_STATUS_NO_SOC = "Akkustand nicht verfügbar"
+PRICE_STATUS_UNCONFIRMED = "Ladung vom Speicher nicht bestätigt"
+PRICE_STATUS_CONTROL_UNCONFIRMED = "Steuerbefehl vom Speicher nicht bestätigt"
 PRICE_STATUS_WAITING = "Warten auf Preisabfall"
 PRICE_STATUS_CHARGING = "Lade aus Netz"
 PRICE_STATUS_PV_FORECAST_COVERS = "PV-Prognose deckt Bedarf"

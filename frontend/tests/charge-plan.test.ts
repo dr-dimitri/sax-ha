@@ -44,10 +44,20 @@ async function flush() {
   await nextTick();
   await nextTick();
 }
-async function mount(language = "de", withControl = false, automatic = false) {
+async function mount(language = "de", withControl = false, threshold?: number) {
+  const automatic = shallowRef<boolean | null>(true);
   let profile: TariffProfile | null = null;
   let dashboard!: ReturnType<typeof useSaxDashboard>;
   const switchId = "switch.renamed_planning";
+  const thresholdId = "number.renamed_start_threshold";
+  const thresholdMetadata = {
+    domain: "number" as const,
+    key: "timed_charge_min_soc",
+    entity_id: thresholdId,
+    name: "Startschwelle",
+    states: {},
+    can_control: true,
+  };
   const switchMetadata = {
     domain: "switch" as const,
     key: "bridge_charge_enabled",
@@ -75,6 +85,7 @@ async function mount(language = "de", withControl = false, automatic = false) {
           metadata,
           forecastMetadata,
           ...(withControl ? [switchMetadata] : []),
+          thresholdMetadata,
         ],
       });
       return () => {};
@@ -92,6 +103,11 @@ async function mount(language = "de", withControl = false, automatic = false) {
     language,
     connection,
     states: {
+      [thresholdId]: {
+        entity_id: thresholdId,
+        state: threshold === undefined ? "unavailable" : String(threshold),
+        attributes: {},
+      },
       ...(withControl
         ? { [switchId]: { entity_id: switchId, state: "off", attributes: {} } }
         : {}),
@@ -120,7 +136,8 @@ async function mount(language = "de", withControl = false, automatic = false) {
         () => "entry-1",
       );
       provide(SAX_DASHBOARD_KEY, dashboard);
-      return () => h(ChargePlan, { hass: hass.value, automatic });
+      return () =>
+        h(ChargePlan, { hass: hass.value, automatic: automatic.value });
     },
   });
   apps.push(app);
@@ -131,6 +148,10 @@ async function mount(language = "de", withControl = false, automatic = false) {
     hass,
     callService,
     callWS,
+    async automation(confirmed: boolean | null) {
+      automatic.value = confirmed;
+      await flush();
+    },
     async tariff(
       fixed: FixedTimeCharging,
       type = "time_of_use",
@@ -159,6 +180,7 @@ async function mount(language = "de", withControl = false, automatic = false) {
           metadata,
           forecastMetadata,
           { ...switchMetadata, can_control: canControl },
+          thresholdMetadata,
         ],
       });
       hass.value = {
@@ -178,6 +200,7 @@ async function mount(language = "de", withControl = false, automatic = false) {
       hass.value = {
         ...hass.value,
         states: {
+          ...hass.value.states,
           [entityId]: { entity_id: entityId, state, attributes },
         },
       };
@@ -216,8 +239,140 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+it.each(["de", "en-GB"])(
+  "gives the confirmed master switch priority over retained plans for every charging method (%s)",
+  async (language) => {
+    const fixture = await mount(language, true);
+    const german = language === "de";
+    const off = german
+      ? "Automatische Netzladung ist ausgeschaltet."
+      : "Automatic grid charging is off.";
+    const unknown = german
+      ? "Der Status der automatischen Netzladung ist unbekannt."
+      : "The status of automatic grid charging is unknown.";
+    const liveForecast = "2026-09-14T00:30:00Z";
+    for (const [type, fixed, allLow, bridge] of [
+      ["time_of_use", false, false, true],
+      ["time_of_use", false, false, false],
+      ["time_of_use", false, true, false],
+      ["time_of_use", true, false, false],
+      ["dynamic", true, false, false],
+      ["dynamic", false, false, false],
+    ] as const) {
+      await fixture.tariff({ enabled: fixed, start: "17:15:00" }, type, allLow);
+      await fixture.control(bridge ? "on" : "off");
+      await fixture.automation(false);
+      for (const state of ["planned", "charging", "complete"]) {
+        await fixture.update(state, {
+          ...charging,
+          completed_at: planned.charge_end,
+          post_charge_status: "needed",
+        });
+        await fixture.forecast(liveForecast);
+        expect(fixture.root.querySelector('[role="status"]')?.textContent).toBe(
+          off,
+        );
+        expect(
+          fixture.root.querySelector(
+            ".charge-plan__demand, .charge-plan__target",
+          ),
+        ).toBeNull();
+        expect(fixture.root.textContent).not.toMatch(
+          /456 W|1[.,]450 W|17:15|00:40/,
+        );
+        const forecast = fixture.root.querySelector(".charge-plan__forecast");
+        if (type === "time_of_use")
+          expect(forecast?.textContent).toContain("800 W");
+        else expect(forecast).toBeNull();
+      }
+      await fixture.automation(null);
+      expect(fixture.root.querySelector('[role="status"]')?.textContent).toBe(
+        unknown,
+      );
+      expect(fixture.root.textContent).not.toContain(off);
+      await fixture.forecast("unavailable");
+      expect(fixture.root.querySelector(".charge-plan__forecast")).toBeNull();
+      expect(fixture.root.textContent).not.toContain("456 W");
+      await fixture.automation(true);
+      expect(fixture.root.textContent).not.toContain(unknown);
+    }
+  },
+);
+
+it.each(["de", "en-GB"])(
+  "keeps old consumption-plan details out of the daily charging method, including incomplete start times (%s)",
+  async (language) => {
+    const fixture = await mount(language);
+    for (const type of ["time_of_use", "dynamic"]) {
+      await fixture.tariff({ enabled: true, start: null }, type);
+      await fixture.update("planned", { ...planned, charge_energy_kwh: 5 });
+      expect(fixture.root.textContent).toContain(
+        language === "de" ? "gültige Uhrzeit" : "valid time",
+      );
+      expect(fixture.root.textContent).not.toMatch(/456 W|5[.,]00 kWh|00:40/);
+      await fixture.tariff({ enabled: true, start: "01:30" }, type);
+      await fixture.update("charging", { ...charging, shortfall_kwh: 4 });
+      expect(fixture.root.textContent).toContain("01:30");
+      expect(fixture.root.textContent).toMatch(/1[.,]450 W/);
+      expect(fixture.root.textContent).not.toMatch(/4[.,]00 kWh|00:40/);
+    }
+  },
+);
+
+it("discards the previous demand plan as soon as fixed-target charging is confirmed", async () => {
+  const fixture = await mount("de", true, 10);
+  await fixture.tariff({ enabled: false, start: null });
+  await fixture.control("on");
+  await fixture.update("planned", { ...planned, enabled: true });
+  expect(fixture.root.textContent).toContain("Ladung voraussichtlich nötig");
+
+  await fixture.forecast("2026-09-14T00:30:00Z");
+  await fixture.control("off");
+  const threshold = "Start im Niedertarif bei unter 10 % Akkustand";
+  expect(fixture.root.textContent).toContain(threshold);
+  for (const state of [
+    "planned",
+    "insufficient",
+    "complete",
+    "charging",
+    "off",
+  ]) {
+    await fixture.update(state, {
+      ...charging,
+      enabled: true,
+      empty_battery_start: planned.charge_start,
+      completed_at: planned.charge_end,
+      post_charge_status: "needed",
+      shortfall_kwh: 4,
+    });
+    expect(fixture.root.textContent).toContain(threshold);
+    expect(fixture.root.textContent).toContain("800 W");
+    expect(fixture.root.textContent).not.toMatch(
+      /Akku bei 0 %|Ladung läuft|456 W|1\.450 W|Netzladung beendet|00:40|Fehlmenge/,
+    );
+    expect(fixture.root.querySelector(".charge-plan__target")).toBeNull();
+  }
+
+  await fixture.update("off", {
+    enabled: false,
+    empty_battery_start: planned.charge_start,
+  });
+  expect(fixture.root.textContent).toContain("Akku bei 0 % – Ladestart");
+  expect(fixture.root.textContent).not.toContain("800 W");
+  await fixture.update("off", {
+    enabled: false,
+    empty_battery_start_due: true,
+  });
+  expect(fixture.root.textContent).toContain(
+    "Netzladung im Niedertarif freigegeben",
+  );
+  await fixture.update("off", { ...charging, enabled: false });
+  expect(fixture.root.textContent).toContain("Ladung läuft");
+  expect(fixture.root.textContent).toContain("1.450 W Ladeleistung");
+});
+
 it("shows confirmed charging flow only after device feedback in all-low mode", async () => {
-  const fixture = await mount("de", false, true);
+  const fixture = await mount();
   await fixture.tariff({ enabled: false, start: null }, "time_of_use", true);
   await fixture.update("off", { ...charging, charging_active: false });
   expect(fixture.root.textContent).toContain("unter dem Standardpreis");
@@ -420,7 +575,9 @@ describe("REQ-FIXED-TIME-GRID-CHARGE: confirmed start in the planning heading", 
       expect(
         fixture.root.querySelector(".charge-plan__demand--fixed-time"),
       ).toBeNull();
-      expect(fixture.root.querySelector(".charge-plan")).toBeNull();
+      expect(fixture.root.textContent).toContain(
+        "Für die feste Startzeit fehlt eine gültige Uhrzeit.",
+      );
     },
   );
 });
@@ -843,6 +1000,7 @@ describe("consumption-based charging plan", () => {
         [14.9, 15],
         [15, 15],
       ]) {
+        await fixture.forecast("unavailable");
         await fixture.update("planned", {
           ...planned,
           observation_minutes: minutes,
@@ -871,6 +1029,7 @@ describe("consumption-based charging plan", () => {
     async (language) => {
       const fixture = await mount(language);
       for (const minutes of [0.99, 15.01, 60, null]) {
+        await fixture.forecast("unavailable");
         await fixture.update("planned", {
           ...planned,
           observation_minutes: minutes,
@@ -954,8 +1113,8 @@ describe("consumption-based charging plan", () => {
       await update("waiting_for_data", { reason: "private_new_reason" });
       expect(root.textContent).toContain(
         language === "de"
-          ? "Gültige Planungsdaten fehlen"
-          : "Valid planning data is missing",
+          ? "Für die Ladeplanung fehlen aktuelle Daten"
+          : "The charging plan needs up-to-date readings",
       );
       expect(root.textContent).not.toContain("private_new_reason");
     },
@@ -968,7 +1127,7 @@ describe("consumption-based charging plan", () => {
     for (const [state, expected] of [
       ["paused", "Netzladung pausiert"],
       ["complete", "Netzladung beendet"],
-      ["waiting_for_data", "Gültige Planungsdaten fehlen"],
+      ["waiting_for_data", "Für die Ladeplanung fehlen aktuelle Daten"],
     ]) {
       await update(state);
       expect(root.textContent).toContain(expected);

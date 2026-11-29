@@ -75,10 +75,32 @@ test("automatic grid charging acknowledges clicks immediately while HA confirms 
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
+  await page.goto("/sax-power-vue/stromtarif?dynamic-plan");
+  if (english) await page.locator("#language").click();
+  if (testInfo.project.name.includes("dark"))
+    await page.locator("#theme").click();
   const panel = page.locator("sax-power-vue-panel");
   const master = panel.locator(".electricity-master input");
   const target = panel.locator(".electricity-master");
   const status = panel.locator(".electricity-master-status");
+  const plan = panel.locator(".electricity-plan");
+  const disabledPlan = plan.getByText(
+    english
+      ? "Automatic grid charging is off."
+      : "Automatische Netzladung ist ausgeschaltet.",
+    { exact: true },
+  );
+  const liveStatus = plan.getByText(
+    english
+      ? "Waiting for a low-price charging period."
+      : "Die Automatik wartet auf ein günstiges Ladefenster.",
+    { exact: true },
+  );
+  const nextStart = plan.getByText(english ? "Next start" : "Nächster Start", {
+    exact: true,
+  });
+  const plannedPv = plan.locator(".electricity-planned-pv");
+  await expect(plannedPv).toContainText(english ? "8.7 kWh" : "8,7 kWh");
   const actions = page.locator("#actions");
   await panel.locator(".electricity-price-details > summary").click();
   await expect(master).toHaveAccessibleName(
@@ -93,6 +115,8 @@ test("automatic grid charging acknowledges clicks immediately while HA confirms 
     await master.click({ clickCount: 2 });
     await expect(master).toBeChecked({ checked: !desired });
     await expect(master).toBeDisabled();
+    await expect(liveStatus).toBeVisible({ visible: !desired });
+    await expect(disabledPlan).toBeVisible({ visible: desired });
     await expect(target).toHaveAttribute("aria-busy", "true");
     await expect(status).toHaveText(
       english
@@ -130,6 +154,14 @@ test("automatic grid charging acknowledges clicks immediately while HA confirms 
     await page.locator("#release-action").click();
     await expect(master).toBeChecked({ checked: desired });
     await expect(master).toBeEnabled();
+    await expect(liveStatus).toBeVisible({ visible: desired });
+    await expect(disabledPlan).toBeVisible({ visible: !desired });
+    await expect(nextStart).toBeVisible({ visible: desired });
+    await expect(plannedPv).toBeVisible({ visible: desired });
+    if (!desired)
+      await expect(
+        plan.locator(".entity-value, .electricity-planned-pv"),
+      ).toHaveCount(0);
     await expect(target).toHaveAttribute("aria-busy", "false");
     await expect(status).not.toContainText(english ? "Turning" : "übernommen");
     await expect(actions).toContainText(`"automation_enabled":${desired}`);
@@ -150,6 +182,7 @@ test("automatic grid charging acknowledges clicks immediately while HA confirms 
   ).toBeVisible();
   await expect(master).toBeChecked();
   await expect(master).toBeEnabled();
+  await expect(liveStatus).toBeVisible();
   await expect(target).toHaveAttribute("aria-busy", "false");
   await expect(status).not.toContainText(english ? "Turning" : "übernommen");
   await expect(actions).toHaveText(confirmedAction);

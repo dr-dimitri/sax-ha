@@ -25,6 +25,7 @@ from homeassistant.core import State
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
+from pymodbus.exceptions import ModbusException
 
 from custom_components.sax_power.application.calibration import CalibrationState
 from custom_components.sax_power.const import (
@@ -39,7 +40,9 @@ from custom_components.sax_power.const import (
     ISSUE_TIMED_CHARGE_CONFLICT,
     MAX_SOC,
     PRICE_STATUS_CHARGING,
+    PRICE_STATUS_CONTROL_UNCONFIRMED,
     PRICE_STATUS_NO_PRICE_DATA,
+    PRICE_STATUS_NO_SOC,
     PRICE_STATUS_OFF,
     PRICE_STATUS_PAUSED_GRID_SERVING,
     PRICE_STATUS_PAUSED_MAX_SOC,
@@ -47,6 +50,8 @@ from custom_components.sax_power.const import (
     PRICE_STATUS_PAUSED_PV_SURPLUS,
     PRICE_STATUS_PAUSED_TIMED_CHARGE,
     PRICE_STATUS_PV_FORECAST_COVERS,
+    PRICE_STATUS_UNCONFIRMED,
+    PRICE_STATUS_UPDATING,
     PRICE_STATUS_WAITING,
     PRICE_STRATEGY_ABSOLUTE,
     PRICE_STRATEGY_OFF,
@@ -708,6 +713,24 @@ def test_compute_plan_smart_skips_grid_charge_when_pv_forecast_covers_demand() -
     assert plan.needed_hours == 0
 
 
+@pytest.mark.parametrize("forecast", [None, 0, 3])
+def test_smart_reached_target_does_not_credit_the_forecast(
+    forecast: float | None,
+) -> None:
+    plan = compute_plan(
+        _now(),
+        _slots(0.1),
+        _ctx(
+            strategy=PRICE_STRATEGY_SMART,
+            current_soc=80,
+            target_soc=80,
+            pv_forecast_kwh=forecast,
+        ),
+    )
+    assert plan.status == PRICE_STATUS_PAUSED_MAX_SOC
+    assert not plan.charge_now and not plan.slots
+
+
 def test_compute_plan_smart_derives_hours_from_remaining_demand() -> None:
     """4 kWh Bedarf minus 1.6 kWh nutzbare Prognose = 2.4 kWh; bei 3 kW
     Ladeleistung also 0.8 h -> ein einziger (der günstigste) Slot."""
@@ -1168,14 +1191,26 @@ async def test_price_charge_idle_returns_to_zero_feed_in_mode(hass) -> None:
     assert coordinator.price_charge_status == PRICE_STATUS_WAITING
 
 
-async def test_price_charge_paused_by_max_soc_lock(hass) -> None:
+@pytest.mark.parametrize(
+    "status",
+    [
+        PRICE_STATUS_CHARGING,
+        PRICE_STATUS_PV_FORECAST_COVERS,
+        PRICE_STATUS_NO_PRICE_DATA,
+    ],
+)
+async def test_price_charge_paused_by_max_soc_lock(hass, status: str) -> None:
     """ "Max. SOC" ist der einzige Ziel-SOC und beendet die Netzladung, sobald
     er erreicht ist."""
     coordinator = _make_coordinator(hass)
     coordinator.data = {"soc": 95, "ic_max_power_reference": 4600, "ic_timeout": 300}
     await _enable_price_charge(coordinator)
     await coordinator.async_set_max_soc(90)
-    coordinator.price_planner.plan = _charging_plan()
+    coordinator.price_planner.plan = (
+        _charging_plan()
+        if status == PRICE_STATUS_CHARGING
+        else PricePlan(status=status)
+    )
 
     try:
         await coordinator._async_enforce_grid_charge({"soc": 95, "smartmeter_power": 0})
@@ -1184,6 +1219,136 @@ async def test_price_charge_paused_by_max_soc_lock(hass) -> None:
         assert coordinator.price_charge_status == PRICE_STATUS_PAUSED_MAX_SOC
     finally:
         await coordinator.async_stop_sun_charge()
+
+
+async def test_price_status_tracks_device_confirmation_and_missing_soc(hass) -> None:
+    """REQ-DYNAMIC-PRICE-CHARGE: a cached price slot cannot confirm a charge."""
+    coordinator = _make_coordinator(hass)
+    await _enable_price_charge(coordinator)
+    coordinator.price_planner.plan = _charging_plan()
+    coordinator._async_read_basic = AsyncMock(return_value={"soc": 50})
+    coordinator._async_read_extended = AsyncMock(
+        return_value={
+            "ic_max_power_reference": 4600,
+            "ic_control_mode": SUN_IC_CONTROL_MODE_SMARTMETER,
+        }
+    )
+    try:
+        await coordinator.async_refresh()
+        assert coordinator.data["price_charge_status"] == PRICE_STATUS_CHARGING
+        coordinator.client.write_register.side_effect = ModbusException("no response")
+        await coordinator.async_refresh()
+        assert coordinator.last_update_success
+        assert not coordinator.data["price_charge_active"]
+        assert coordinator.data["price_charge_status"] == PRICE_STATUS_UNCONFIRMED
+        coordinator.client.write_register.side_effect = None
+        await coordinator.async_refresh()
+        assert coordinator.data["price_charge_status"] == PRICE_STATUS_CHARGING
+        coordinator._async_read_basic.return_value = {"soc": None}
+        await coordinator.async_refresh()
+        assert not coordinator.data["price_charge_active"]
+        assert coordinator.data["price_charge_status"] == PRICE_STATUS_NO_SOC
+        await coordinator.async_set_price_charge_strategy(PRICE_STRATEGY_OFF)
+        assert coordinator.data["price_charge_status"] == PRICE_STATUS_OFF
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize(
+    "source", ["charge-limit", "held-charge-limit", "manual-charge"]
+)
+async def test_failed_higher_priority_command_is_not_a_price_charge(
+    hass, source: str
+) -> None:
+    coordinator = _make_coordinator(hass)
+    await _enable_price_charge(coordinator)
+    coordinator.price_planner.plan = _charging_plan()
+    if source == "manual-charge":
+        coordinator._grid_charge_power = -1000
+    coordinator._async_read_basic = AsyncMock(
+        return_value={"soc": 50 if source == "manual-charge" else 90}
+    )
+    coordinator._async_read_extended = AsyncMock(
+        return_value={
+            "ic_max_power_reference": 4600,
+            "ic_control_mode": SUN_IC_CONTROL_MODE_SMARTMETER,
+        }
+    )
+    try:
+        if source == "held-charge-limit":
+            await coordinator.async_refresh()
+            assert coordinator.max_soc_clamped
+            coordinator._async_read_basic.return_value = {"soc": 79}
+        coordinator.client.write_register.side_effect = ModbusException("no response")
+        await coordinator.async_refresh()
+        assert coordinator.last_update_success
+        assert not coordinator.data["price_charge_active"]
+        assert (
+            coordinator.data["price_charge_status"] == PRICE_STATUS_CONTROL_UNCONFIRMED
+        )
+    finally:
+        await coordinator.async_shutdown(reset_device=False)
+
+
+@pytest.mark.parametrize("evaluate_while_off", [False, True])
+async def test_reenabled_price_status_waits_for_the_current_control_decision(
+    hass, evaluate_while_off: bool
+) -> None:
+    """REQ-DYNAMIC-PRICE-CHARGE: old orders and pauses cannot survive OFF → ON."""
+    coordinator = _make_coordinator(hass)
+    coordinator.data = {"soc": 50, "ic_max_power_reference": 4600}
+    await _enable_price_charge(coordinator)
+    coordinator.price_planner.plan = _charging_plan()
+    try:
+        await coordinator._async_enforce_grid_charge(coordinator.data)
+        assert coordinator.price_charge_status == PRICE_STATUS_CHARGING
+        if evaluate_while_off:
+            coordinator.data["soc"] = 95
+            await coordinator.async_set_price_charge_enabled(False)
+            coordinator.data["soc"] = 50
+        async with coordinator._charge_control_lock:
+            if not evaluate_while_off:
+                await coordinator.async_set_price_charge_enabled(
+                    False, defer_device_update=True
+                )
+            assert coordinator.data["price_charge_status"] == PRICE_STATUS_OFF
+            await coordinator.async_set_price_charge_enabled(
+                True, defer_device_update=True
+            )
+            assert coordinator.price_charge_status == PRICE_STATUS_UPDATING
+            assert coordinator.data["price_charge_status"] == PRICE_STATUS_UPDATING
+        await coordinator._month_control_task
+        assert coordinator.data["price_charge_status"] == PRICE_STATUS_NO_PRICE_DATA
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_late_device_ack_cannot_republish_pause_after_reenabling(hass) -> None:
+    coordinator = _make_coordinator(hass)
+    coordinator.data = {"soc": 50, "ic_max_power_reference": 4600}
+    await _enable_price_charge(coordinator)
+    coordinator.price_planner.plan = _charging_plan()
+    ack = coordinator.client.write_register.return_value
+
+    async def toggle_during_ack(**request: int) -> MagicMock:
+        if request["address"] == REG_SUN_IC_POWER_SETPOINT_PCT:
+            coordinator.client.write_register.side_effect = None
+            await coordinator.async_set_price_charge_enabled(
+                False, defer_device_update=True
+            )
+            await coordinator.async_set_price_charge_enabled(
+                True, defer_device_update=True
+            )
+        return ack
+
+    coordinator.client.write_register.side_effect = toggle_during_ack
+    try:
+        await coordinator._async_enforce_grid_charge({"soc": 95})
+        assert coordinator.price_charge_status == PRICE_STATUS_UPDATING
+        await coordinator._month_control_task
+        assert coordinator.price_charge_status == PRICE_STATUS_NO_PRICE_DATA
+    finally:
+        await coordinator.async_shutdown()
 
 
 async def test_price_charge_max_soc_hold_remains_bound_to_selected_slot(

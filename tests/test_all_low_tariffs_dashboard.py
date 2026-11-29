@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime
 from unittest.mock import patch
 
 import pytest
@@ -14,6 +15,7 @@ from custom_components.sax_power.const import (
     CONF_ECONOMICS_TOU_BASE_PRICE,
     CONF_FIXED_TIME_CHARGE_ENABLED,
     CONF_FIXED_TIME_CHARGE_START,
+    CONF_TOU_STORAGE_CHARGING,
 )
 from custom_components.sax_power.coordinator import SaxPowerCoordinator
 from tests.ha import WebSocketGenerator
@@ -206,6 +208,7 @@ async def test_storage_charging_round_trip_validation_and_tariff_isolation(
             dict(storage, efficiency_percent=0),
             dict(storage, efficiency_percent=True),
             dict(storage, only_profitable=1),
+            dict(storage, use_efficiency=False),
             dict(storage, efficiency_percent=100.1),
         ):
             assert not (
@@ -243,6 +246,41 @@ async def test_storage_charging_round_trip_validation_and_tariff_isolation(
         assert restored["storage_prices"][1]["profitable"]
         coordinator.client.write_register.assert_not_awaited()
     await coordinator._month_control_task
+
+
+@pytest.mark.parametrize("percent", [75, 0])
+async def test_stored_profitability_without_efficiency(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    coordinator: SaxPowerCoordinator,
+    percent: int,
+) -> None:
+    """REQ-VUE-ELECTRICITY-TARIFF: only a valid old switch pair can be normalized."""
+    entry = _prepare(hass, coordinator, "time_of_use")
+    stored = {
+        "use_efficiency": False,
+        "efficiency_percent": percent,
+        "only_profitable": True,
+    }
+    options = {**entry.options, CONF_TOU_STORAGE_CHARGING: stored}
+    hass.config_entries.async_update_entry(entry, options=options)
+    coordinator.options = options
+    now = datetime(2026, 11, 29, 12, tzinfo=UTC)
+    tariff = await _get(await hass_ws_client(hass), entry)
+    quote = coordinator.tariff_provider.quote(now)
+    attributes = coordinator._tariff_plan_attributes(quote, now, 0.08)
+    if percent:
+        expected = dict(stored, only_profitable=False)
+        assert tariff["storage_charging"] == attributes["storage_charging"] == expected
+        assert tariff["storage_prices"][0]["stored_ct_kwh"] == 32
+        assert coordinator._fixed_time_price_permitted(now)
+        assert quote.price_eur_kwh == 0.32
+    else:
+        assert "storage_charging" not in tariff
+        assert "storage_charging" not in attributes
+        assert "storage_prices" not in tariff
+        assert not coordinator._fixed_time_price_permitted(now)
+        assert quote.price_eur_kwh is None
 
 
 async def test_display_only_storage_losses_preserve_charge_configuration(

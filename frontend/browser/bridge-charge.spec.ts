@@ -1,6 +1,48 @@
 import { expect, test, type Locator, type TestInfo } from "@playwright/test";
 import type { HomeAssistant, TariffProfile } from "../src/types";
 
+test("the charging plan follows the confirmed master switch while the bridge sensor still reports its previous plan", async ({
+  page,
+}, testInfo) => {
+  const english = testInfo.project.name.endsWith("en");
+  await page.goto("/sax-power-vue/stromtarif?bridge-plan");
+  if (english) await page.locator("#language").click();
+  const panel = page.locator("sax-power-vue-panel");
+  const master = panel.locator(".electricity-activation").getByRole("switch");
+  const plan = panel.locator(".electricity-plan");
+  const disabled = plan.getByText(
+    english
+      ? "Automatic grid charging is off."
+      : "Automatische Netzladung ist ausgeschaltet.",
+    { exact: true },
+  );
+  const scheduled = plan.locator(".charge-plan__demand--needed");
+  await expect(master).toBeChecked();
+  await expect(scheduled).toBeVisible();
+  for (const enabled of [false, true]) {
+    await page.locator("#hold-action").click();
+    await master.click();
+    await expect(master).toBeDisabled();
+    await expect(master).toBeChecked({ checked: !enabled });
+    await expect(scheduled).toBeVisible({ visible: !enabled });
+    await expect(disabled).toBeVisible({ visible: enabled });
+    await page.locator("#release-action").click();
+    await expect(master).toBeChecked({ checked: enabled });
+    await expect(scheduled).toBeVisible({ visible: enabled });
+    await expect(disabled).toBeVisible({ visible: !enabled });
+    if (!enabled) {
+      await expect(plan).not.toContainText(
+        english ? "Grid charge planned" : "Netzladung im Niedertarif",
+      );
+      await expect(plan.locator(".charge-plan__target")).toHaveCount(0);
+      await expect(plan.locator(".charge-plan__forecast")).toContainText(
+        "800 W",
+      );
+      await expect(plan.locator(".electricity-pv-summary")).toBeVisible();
+    }
+  }
+});
+
 test("confirmed charging decisions update only the colored heading suffix", async ({
   page,
 }, testInfo) => {

@@ -15,15 +15,19 @@ const numbers = ref<InstanceType<typeof ChargingNumberFields>>();
 const dashboard = inject(SAX_DASHBOARD_KEY);
 const fixedTime = useFixedTimeCharging(dashboard);
 const timeInput = ref<InstanceType<typeof FixedTimeChargingInput>>();
-const allLowTariffsDraft = ref(false);
+type Method = "fixed" | "bridge";
+const methodDraft = ref<Method | "all_low_tariffs" | null>(null);
 const defaultStorage: StorageCharging = {
   use_efficiency: false,
   efficiency_percent: 88,
   only_profitable: false,
 };
-const confirmedStorage = computed(
-  () => dashboard?.tariff.value?.storage_charging ?? defaultStorage,
-);
+const confirmedStorage = computed(() => {
+  const saved = dashboard?.tariff.value?.storage_charging ?? defaultStorage;
+  return !saved.use_efficiency && saved.only_profitable
+    ? { ...saved, only_profitable: false }
+    : saved;
+});
 const storageDraft = ref<StorageCharging>({ ...confirmedStorage.value });
 const storageRevision = ref<string>();
 const efficiencyInput = ref<HTMLInputElement>();
@@ -39,6 +43,12 @@ watch(confirmedStorage, () => {
 function editStorage() {
   storageRevision.value ??= dashboard?.tariff.value?.revision;
   invalidEfficiency.value = false;
+}
+
+function setUseEfficiency(event: Event) {
+  const enabled = (event.target as HTMLInputElement).checked;
+  storageDraft.value.use_efficiency = enabled;
+  if (!enabled) storageDraft.value.only_profitable = false;
 }
 
 const pending = computed(
@@ -77,19 +87,16 @@ async function submit(): Promise<boolean> {
     const settings = numbers.value?.prepare() ?? null;
     if (settings === null) return false;
     if (
-      !(await fixedTime.configure(
-        editorMethod.value === "all_low_tariffs"
-          ? "all_low_tariffs"
-          : undefined,
-        settings,
-        { revision: storageRevision.value, storage_charging: draft },
-      ))
+      !(await fixedTime.configure(methodDraft.value ?? undefined, settings, {
+        revision: storageRevision.value,
+        storage_charging: draft,
+      }))
     ) {
       if (fixedTime.error.value === "conflict")
         storageRevision.value = dashboard?.tariff.value?.revision;
       return false;
     }
-    allLowTariffsDraft.value = false;
+    methodDraft.value = null;
     resetStorage();
     return true;
   }
@@ -101,7 +108,7 @@ async function submit(): Promise<boolean> {
       if (!(await fixedTime.configure("all_low_tariffs", settings)))
         return false;
     }
-    allLowTariffsDraft.value = false;
+    methodDraft.value = null;
     return true;
   }
   if (editorMethod.value === "fixed_time") {
@@ -117,7 +124,7 @@ async function submit(): Promise<boolean> {
 function reset(): boolean {
   if (saving.value || !fixedTime.reset() || numbers.value?.reset() === false)
     return false;
-  allLowTariffsDraft.value = false;
+  methodDraft.value = null;
   resetStorage();
   return true;
 }
@@ -212,7 +219,6 @@ const text = computed(() =>
 const bridge = computed(() =>
   dashboard?.entity("switch", "bridge_charge_enabled"),
 );
-type Method = "fixed" | "bridge";
 const methods: Method[] = ["fixed", "bridge"];
 const selected = computed<Method | "fixed_time" | "all_low_tariffs" | null>(
   () => {
@@ -229,12 +235,10 @@ const selected = computed<Method | "fixed_time" | "all_low_tariffs" | null>(
     return null;
   },
 );
-const editorMethod = computed(() =>
-  allLowTariffsDraft.value
-    ? "all_low_tariffs"
-    : fixedTime.selected.value
-      ? "fixed_time"
-      : selected.value,
+const editorMethod = computed(
+  () =>
+    methodDraft.value ??
+    (fixedTime.selected.value ? "fixed_time" : selected.value),
 );
 const allLowTariffsAvailable = computed(() => {
   const tariff = dashboard?.tariff.value;
@@ -316,14 +320,18 @@ const hasForecast = computed(
 const { monthKeys, monthSummary } = useChargingMonths(dashboard);
 async function choose(method: Method): Promise<void> {
   if (blocked.value) return;
+  if (storageRevision.value !== undefined) {
+    if (fixedTime.reset()) methodDraft.value = method;
+    return;
+  }
   if (selected.value === method) {
-    if (fixedTime.reset()) allLowTariffsDraft.value = false;
+    if (fixedTime.reset()) methodDraft.value = null;
     return;
   }
   if (selected.value === "all_low_tariffs") {
-    if (await fixedTime.configure(method)) allLowTariffsDraft.value = false;
+    if (await fixedTime.configure(method)) methodDraft.value = null;
   } else {
-    allLowTariffsDraft.value = false;
+    methodDraft.value = null;
     await fixedTime.leave(method, () =>
       dashboard!.perform(
         "switch",
@@ -335,12 +343,12 @@ async function choose(method: Method): Promise<void> {
 }
 function chooseFixedTime(): void {
   if (blocked.value || !fixedTime.canConfigure.value) return;
-  allLowTariffsDraft.value = false;
+  methodDraft.value = null;
   fixedTime.choose();
 }
 function chooseAllLowTariffs(): void {
   if (!blocked.value && allLowTariffsAvailable.value && fixedTime.reset())
-    allLowTariffsDraft.value = true;
+    methodDraft.value = "all_low_tariffs";
 }
 </script>
 
@@ -351,10 +359,15 @@ function chooseAllLowTariffs(): void {
       class="tou-storage-settings"
       :disabled="!fixedTime.canConfigure.value || pending"
       @input="editStorage"
+      @change="editStorage"
     >
       <legend>{{ german ? "Speicherverluste" : "Storage losses" }}</legend>
       <label
-        ><input type="checkbox" v-model="storageDraft.use_efficiency" />{{
+        ><input
+          type="checkbox"
+          :checked="storageDraft.use_efficiency"
+          @change="setUseEfficiency"
+        />{{
           german
             ? "Speicherwirkungsgrad berücksichtigen"
             : "Use storage efficiency"
@@ -383,9 +396,11 @@ function chooseAllLowTariffs(): void {
         }}
       </p>
       <label
-        ><input type="checkbox" v-model="storageDraft.only_profitable" />{{
-          german ? "Nur wenn rentabel" : "Only when profitable"
-        }}</label
+        ><input
+          type="checkbox"
+          :disabled="!storageDraft.use_efficiency"
+          v-model="storageDraft.only_profitable"
+        />{{ german ? "Nur wenn rentabel" : "Only when profitable" }}</label
       >
     </fieldset>
     <div class="tou-charging-summary">

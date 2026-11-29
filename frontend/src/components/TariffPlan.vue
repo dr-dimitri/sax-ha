@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { useStoragePrices } from "../storage-prices";
+import {
+  tariffFingerprint,
+  tariffProfileAttributes,
+  useStoragePrices,
+} from "../storage-prices";
 import EditorActions from "./EditorActions.vue";
 import { normalizeTime, timeSeconds } from "../time";
 import {
@@ -26,9 +30,7 @@ const dashboard = inject(SAX_DASHBOARD_KEY);
 const id = useId();
 const storage = useStoragePrices(dashboard);
 const showStoragePrices = computed(
-  () =>
-    dashboard?.tariff.value?.storage_charging?.use_efficiency ||
-    storage.restricted.value,
+  () => dashboard?.tariff.value?.storage_charging?.use_efficiency,
 );
 function windowStorage(price: unknown) {
   const value = finiteValue(price);
@@ -73,11 +75,12 @@ const text = computed(() =>
         pvHint:
           "Nur für verbrauchsbasierte Ladeplanung erforderlich. Wähle die eingerichtete PV-Prognosequelle, damit die Planung den Bedarf bis zum Solarstart berechnen kann.",
         allPrices: "Alle Preise ansehen",
-        compactImpact: "Die Netzladung nutzt die günstigsten Tarifzeiten.",
+        compactImpact:
+          "Bei eingeschalteter Automatik kommen die günstigsten Tarifzeiten für die Netzladung infrage.",
         fixedTimeImpact:
-          "Die Netzladung beginnt täglich zur festgelegten Uhrzeit, unabhängig vom Strompreis. Netzladeziel und aktive Monate gelten weiterhin.",
+          "Bei eingeschalteter Automatik kann der Speicher täglich ab der festgelegten Uhrzeit laden, unabhängig vom Strompreis. Netzladeziel und aktive Monate gelten weiterhin.",
         allLowTariffsImpact:
-          "Die Ladeart „In allen Niedrigtarifen“ nutzt jedes Zeitfenster unter dem Standardpreis.",
+          "Bei eingeschalteter Automatik kommen alle Zeitfenster unter dem Standardpreis für die Netzladung infrage.",
         allLowTariffsBadge: "unter Standardpreis",
         allLowTariffsActive:
           "Der aktuelle Arbeitspreis liegt unter dem Standardpreis.",
@@ -179,11 +182,12 @@ const text = computed(() =>
         pvHint:
           "Only required for consumption-based charging planning. Select your configured PV forecast source so planning can calculate the energy needed until solar production starts.",
         allPrices: "View all prices",
-        compactImpact: "Grid charging uses the cheapest tariff periods.",
+        compactImpact:
+          "With automatic grid charging on, the cheapest tariff periods are eligible for charging.",
         fixedTimeImpact:
-          "Grid charging starts daily at the configured time, regardless of the electricity price. The grid charging target and active months still apply.",
+          "With automatic grid charging on, the battery can charge from the scheduled time each day, regardless of the electricity price. The charge target and active months still apply.",
         allLowTariffsImpact:
-          "Charging in all low-tariff windows uses every time window below the standard price.",
+          "With automatic grid charging on, all periods below the standard price are eligible for charging.",
         allLowTariffsBadge: "below standard price",
         allLowTariffsActive:
           "The current unit price is below the standard price.",
@@ -306,56 +310,11 @@ const sourceAttributes = computed(
     (!dashboard?.connected.value ? lastAttributes.value : {}),
 );
 const savedSourceFingerprint = ref<string | null>(null);
-function tariffFingerprint(
-  attrs: Readonly<Record<string, unknown>>,
-): string | null {
-  if (!attrs.tariff_type) return null;
-  const price = (value: unknown) => {
-    const parsed = finiteValue(value);
-    return parsed === null ? null : Math.round(parsed * 1e8) / 1e8;
-  };
-  const time = (value: unknown) =>
-    typeof value === "string" && value.length === 5 ? `${value}:00` : value;
-  const windows = Array.isArray(attrs.windows)
-    ? attrs.windows
-        .map((window) => {
-          if (!window || typeof window !== "object") return null;
-          return {
-            start: time(window.start),
-            end: time(window.end),
-            price: price(window.price_eur_kwh),
-          };
-        })
-        .sort((first, second) =>
-          JSON.stringify(first).localeCompare(JSON.stringify(second)),
-        )
-    : null;
-  return JSON.stringify({
-    type: attrs.tariff_type,
-    base: price(attrs.base_price_eur_kwh),
-    feed: price(attrs.feed_in_price_eur_kwh),
-    windows,
-  });
-}
 function clearConfirmedProfile() {
   const profile = savedProfile.value;
   const actual = tariffFingerprint(sourceAttributes.value);
   if (!profile || !actual) return;
-  const expected = tariffFingerprint({
-    tariff_type: profile.tariff_type,
-    base_price_eur_kwh:
-      profile.base_price_ct_kwh === null
-        ? null
-        : profile.base_price_ct_kwh / 100,
-    feed_in_price_eur_kwh:
-      profile.feed_in_price_ct_kwh === null
-        ? null
-        : profile.feed_in_price_ct_kwh / 100,
-    windows: profile.windows.map((window) => ({
-      ...window,
-      price_eur_kwh: window.price_ct_kwh / 100,
-    })),
-  });
+  const expected = tariffFingerprint(tariffProfileAttributes(profile));
   // REQ-VUE-TARIFF-EDITOR: ignore stale telemetry but accept newer tariff configuration.
   if (actual === expected || actual !== savedSourceFingerprint.value)
     savedProfile.value = null;
@@ -384,19 +343,7 @@ const attributes = computed<Readonly<Record<string, unknown>>>(() => {
   if (!profile) return sourceAttributes.value;
   const configured = {
     ...sourceAttributes.value,
-    tariff_type: profile.tariff_type,
-    base_price_eur_kwh:
-      profile.base_price_ct_kwh === null
-        ? null
-        : profile.base_price_ct_kwh / 100,
-    feed_in_price_eur_kwh:
-      profile.feed_in_price_ct_kwh === null
-        ? null
-        : profile.feed_in_price_ct_kwh / 100,
-    windows: profile.windows.map((window) => ({
-      ...window,
-      price_eur_kwh: window.price_ct_kwh / 100,
-    })),
+    ...tariffProfileAttributes(profile),
     active_window: null,
     low_tariff_price_eur_kwh: null,
   };

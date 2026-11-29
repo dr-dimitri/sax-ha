@@ -276,10 +276,14 @@ ist. Voreingestellt sind 88 %. Ohne Häkchen rechnet die Integration mit 100 %.
 Unter **Preise & Zeiten** steht der Strompreis nach Speicherladung für jedes
 Fenster. Bei 22 ct/kWh und 88 % kostet die nutzbare Kilowattstunde 25 ct.
 
-Mit **Nur wenn rentabel** lädt jede automatische Ladeart ausschließlich dann,
-wenn dieser Preis unter dem Standardpreis liegt. Bei einem Standardpreis von
-25 ct/kWh überspringt sie das Beispielfenster, bei 26 ct/kWh darf sie laden.
-Die Ladeplanung zeigt, ob das aktuelle Fenster diese Bedingung erfüllt.
+Sobald du den Speicherwirkungsgrad berücksichtigst, kannst du **Nur wenn rentabel**
+einschalten. Dann lädt die Automatik nur, wenn der Preis je nutzbarer Kilowattstunde
+unter dem Standardpreis liegt. Bei einem Standardpreis von 25 ct/kWh entfällt
+die Netzladung im Beispielfenster. Bei 26 ct/kWh ist die Preisbedingung erfüllt.
+Schaltest du den Wirkungsgrad aus, wird auch **Nur wenn rentabel** abgewählt.
+Bei eingeschalteter Automatik zeigt die Ladeplanung, ob das aktuelle Fenster
+diese Bedingung erfüllt. Schaltest du die automatische Netzladung aus,
+bestätigt die Ladeplanung das Ausschalten und blendet den bisherigen Auftrag aus.
 
 ### Zeitgesteuerte Netzladung
 

@@ -134,6 +134,7 @@ test("storage efficiency and profitability apply together after acknowledgement"
   const en = testInfo.project.name.endsWith("en");
   await page.goto("/sax-power-vue/allgemein");
   if (en) await page.locator("#language").click();
+  await page.locator("#tariff-timed").click();
   const panel = page.locator("sax-power-vue-panel");
   await panel.locator("nav a[href$='/stromtarif']").click();
   const charging = panel.locator(".electricity-charging");
@@ -150,7 +151,9 @@ test("storage efficiency and profitability apply together after acknowledgement"
   });
   await expect(efficiency).not.toBeChecked();
   await expect(only).not.toBeChecked();
+  await expect(only).toBeDisabled();
   await efficiency.check();
+  await expect(only).toBeEnabled();
   const field = charging.getByRole("spinbutton", {
     name: en ? "Storage efficiency (%)" : "Wirkungsgrad des Speichers (%)",
   });
@@ -176,13 +179,41 @@ test("storage efficiency and profitability apply together after acknowledgement"
   await expect(panel.locator(".tariff-plan__periods li").nth(1)).toContainText(
     en ? "unprofitable" : "nicht rentabel",
   );
-  await expect(charging.locator(".charge-plan")).toContainText(
-    en ? "this period is skipped" : "dieses Zeitfenster wird übersprungen",
+  const priceCondition = en
+    ? "Price condition not met."
+    : "Preisbedingung nicht erfüllt.";
+  await expect(charging.locator(".charge-plan")).toContainText(priceCondition);
+  await expect(panel.locator(".tariff-plan__period-status")).toContainText(
+    priceCondition,
   );
   await edit.click();
   await efficiency.uncheck();
+  await expect(only).not.toBeChecked();
+  await expect(only).toBeDisabled();
+  await charging
+    .locator(".electricity-charging-editor")
+    .getByRole("button", {
+      name: en ? "Cancel" : "Abbrechen",
+      exact: true,
+    })
+    .click();
   await edit.click();
-  await expect(charging.locator(".charge-plan")).toContainText(
-    en ? "below the standard price" : "unter dem Standardpreis",
+  await expect(efficiency).toBeChecked();
+  await expect(only).toBeChecked();
+  await expect(only).toBeEnabled();
+  await efficiency.uncheck();
+  await edit.click();
+  await expect(page.locator("#actions")).toContainText(
+    '"use_efficiency":false',
   );
+  await expect(page.locator("#actions")).toContainText(
+    '"only_profitable":false',
+  );
+  await expect(
+    panel.locator(".tariff-plan__periods li").nth(1),
+  ).not.toContainText(en ? "unprofitable" : "nicht rentabel");
+  await edit.click();
+  await expect(efficiency).not.toBeChecked();
+  await expect(only).not.toBeChecked();
+  await expect(only).toBeDisabled();
 });

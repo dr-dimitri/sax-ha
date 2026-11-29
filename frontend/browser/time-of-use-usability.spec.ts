@@ -320,7 +320,9 @@ test("charging choices explain their effects and retain the confirmed method whi
   await expect(summary).toContainText(
     english ? "Fixed grid charge target" : "Festes Netzladeziel",
   );
-  await expect(charging.getByRole("status")).toBeVisible();
+  await expect(
+    charging.locator(".electricity-charging-feedback").getByRole("status"),
+  ).toBeVisible();
   await page.locator("#release-action").click();
   await expect(charging.getByRole("alert")).toBeVisible();
   await edit.click();

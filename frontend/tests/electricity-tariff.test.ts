@@ -342,7 +342,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   it.each(["time_of_use", "dynamic"])(
     "keeps the current price visible while editing %s and groups feedback with charging",
     async (type) => {
-      const fixture = await mount({ type });
+      const fixture = await mount({ type, enabled: true });
       const columns = fixture.root.querySelector(".electricity-columns")!;
       expect([...columns.children].map((element) => element.className)).toEqual(
         [
@@ -359,14 +359,14 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
       if (type === "dynamic") {
         await fixture.update(
           "price_charge_status_text",
-          "Warte auf Preisfenster",
+          "Warten auf Preisabfall",
         );
         expect(
-          charging.textContent?.match(/Warte auf Preisfenster/g),
+          charging.textContent?.match(/wartet auf ein günstiges Ladefenster/g),
         ).toHaveLength(1);
         expect(
           charging.querySelector(".electricity-plan")?.textContent,
-        ).toContain("Warte auf Preisfenster");
+        ).toContain("Die Automatik wartet auf ein günstiges Ladefenster.");
       }
       expect(charging.querySelector(".electricity-plan")).not.toBeNull();
       await click(prices, "Bearbeiten");
@@ -384,6 +384,138 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
       ).toBe(false);
       expect(writes(fixture)).toHaveLength(0);
       expect(fixture.callService).not.toHaveBeenCalled();
+    },
+  );
+  it.each(["de", "en"])(
+    "explains the native price charging states and preserves the distinction between planned and confirmed charging (%s)",
+    async (language) => {
+      const fixture = await mount({ type: "dynamic", enabled: true, language });
+      const status = () =>
+        fixture.root.querySelector(".electricity-dynamic-status")?.textContent;
+      const planDetails = () =>
+        fixture.root.querySelectorAll(
+          ".electricity-plan .entity-value, .electricity-planned-pv",
+        );
+      fixture.stored.profiles!.dynamic.pv_sensor = "sensor.tomorrow_solar";
+      await fixture.dashboard.loadTariff();
+      await fixture.update(
+        "price_charge_status_text",
+        "Warten auf Preisabfall",
+        {
+          pv_prognose_sensor: "sensor.tomorrow_solar",
+          pv_prognose_kwh: 5,
+        },
+      );
+      expect(planDetails()).toHaveLength(2);
+      await fixture.update("price_charge_strategy", "smart");
+      for (const [state, de, en] of [
+        [
+          "Aus",
+          "Warte auf den aktuellen Ladeplan.",
+          "Waiting for the current charging plan.",
+        ],
+        [
+          "Ladeplanung wird aktualisiert",
+          "Warte auf den aktuellen Ladeplan.",
+          "Waiting for the current charging plan.",
+        ],
+        ["Keine Preisdaten", "fehlen Strompreise", "needs electricity prices"],
+        [
+          "Akkustand nicht verfügbar",
+          "aktuelle Akkustand fehlt",
+          "battery level is unavailable",
+        ],
+        [
+          "Ladung vom Speicher nicht bestätigt",
+          "Ladeauftrag noch nicht bestätigt",
+          "yet to confirm the charging command",
+        ],
+        [
+          "Steuerbefehl vom Speicher nicht bestätigt",
+          "letzten Steuerbefehl noch nicht bestätigt",
+          "yet to confirm the last control command",
+        ],
+        [
+          "Warten auf Preisabfall",
+          "wartet auf ein günstiges Ladefenster",
+          "Waiting for a low-price charging period",
+        ],
+        [
+          "PV-Prognose deckt Bedarf",
+          "Solarertrag deckt den Ladebedarf",
+          "solar forecast covers",
+        ],
+        [
+          "Pausiert (PV-Überschuss)",
+          "überschüssiger Solarstrom",
+          "surplus solar power",
+        ],
+        [
+          "Pausiert (Max. SOC)",
+          "eingestellten Ladegrenze",
+          "battery charge limit",
+        ],
+        [
+          "Pausiert (Netzladung aktiv)",
+          "anderer Netzladeauftrag",
+          "Another grid charging command",
+        ],
+        [
+          "Pausiert (Netzdienliches Laden aktiv)",
+          "Zeitfenster für netzdienliches Laden",
+          "grid-serving charging window",
+        ],
+        [
+          "Pausiert (Preisband)",
+          "Laden und Entladen",
+          "charging and discharging",
+        ],
+      ] as const) {
+        await fixture.update("price_charge_status_text", state);
+        expect(status()).toContain(language === "de" ? de : en);
+        if (state === "Aus" || state === "Ladeplanung wird aktualisiert")
+          expect(planDetails()).toHaveLength(0);
+      }
+      await fixture.update("price_charge_strategy", "off");
+      expect(planDetails()).toHaveLength(0);
+      expect(status()).not.toMatch(/Preisband|Entladen|discharging/);
+      await fixture.update("price_charge_status_text", "Aus");
+      expect(status()).toContain(
+        language === "de"
+          ? "„Keine automatische Ladung“"
+          : "“No automatic charging”",
+      );
+      await fixture.update("price_charge_strategy", "smart");
+      expect(status()).toBe(
+        language === "de"
+          ? "Warte auf den aktuellen Ladeplan."
+          : "Waiting for the current charging plan.",
+      );
+      expect(planDetails()).toHaveLength(0);
+      await fixture.update("price_charge_status_text", "Lade aus Netz");
+      await fixture.update("price_charge_active_text", "Aktiv");
+      expect(status()).toContain(language === "de" ? "bestätigt" : "confirmed");
+      for (const state of ["Inaktiv", "unavailable"]) {
+        await fixture.update("price_charge_active_text", state);
+        expect(status()).toContain(
+          language === "de" ? "Ladeplan sieht" : "plan schedules",
+        );
+      }
+      await fixture.update("price_charge_active_text", "Aktiv");
+      for (const state of [
+        "unavailable",
+        "unknown",
+        "Unbekannter Folgezustand",
+      ]) {
+        await fixture.update("price_charge_status_text", state);
+        expect(status()).toBe(
+          language === "de"
+            ? "Der aktuelle Ladestatus ist unbekannt."
+            : "The current charging status is unknown.",
+        );
+        expect(planDetails()).toHaveLength(0);
+      }
+      expect(writes(fixture)).toHaveLength(0);
     },
   );
   it("keeps tariff selection independent of disabled charging and exposes one main switch", async () => {
@@ -2241,7 +2373,8 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: consistent dynamic setup", () => {
   );
 
   it("shows only PV energy accounted for by the backend plan with its matching dynamic source", async () => {
-    const fixture = await mount({ type: "dynamic" });
+    const fixture = await mount({ type: "dynamic", enabled: true });
+    await fixture.update("price_charge_status_text", "Warten auf Preisabfall");
     fixture.stored.profiles!.dynamic.pv_sensor = "sensor.tomorrow_solar";
     await fixture.dashboard.loadTariff();
     const id = fixture.dashboard.entity("sensor", "price_charge_status_text")!
@@ -2279,6 +2412,13 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: consistent dynamic setup", () => {
     expect(
       fixture.root.querySelector(".electricity-planned-pv")?.textContent,
     ).toContain("0,0 kWh");
+    fixture.stored.automation_enabled = false;
+    await fixture.dashboard.loadTariff();
+    await flush();
+    expect(fixture.root.querySelector(".electricity-planned-pv")).toBeNull();
+    expect(
+      fixture.root.querySelector(".electricity-plan")?.textContent,
+    ).toContain("Automatische Netzladung ist ausgeschaltet.");
     await fixture.disconnect();
     expect(fixture.root.querySelector(".electricity-planned-pv")).toBeNull();
   });

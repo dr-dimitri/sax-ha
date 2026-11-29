@@ -309,7 +309,9 @@ sichtbarer Hinweis erhalten. Lange Erklärungen und der Unterbereich
 Bearbeitungsformulare, Entwürfe, Bestätigungen und Servicewege bleiben erhalten.
 Bei beiden Tarifarten bietet „Ab fester Uhrzeit“ einen täglichen Start ohne
 SOC-Startschwelle bis zum vorhandenen Netzladeziel. Beim zeitvariablen Tarif
-prüft „Nur wenn rentabel“ für jede Ladeart zusätzlich den Preis. Das Profil
+prüft „Nur wenn rentabel“ für jede Ladeart zusätzlich den Preis, wenn
+Speicherverluste berücksichtigt werden. Das Abschalten des Wirkungsgrads
+deaktiviert im selben Entwurf auch die Rentabilitätsprüfung. Das Profil
 speichert Wirkungsgrad und beide Optionen in `tou_storage_charging`.
 `profitable_storage_price` vergleicht den Preis je nutzbarer kWh mit dem
 Standardpreis. `low_tariff_window` grenzt damit auch die Abschnitte für
@@ -326,11 +328,14 @@ Profil. Die Laufzeit bindet die Freigabe an den zusammenhängenden Preisabschnit
 unter dem Standardpreis und verwendet den gemeinsamen Sollwertschreiber, das
 Netzladeziel und die bestehenden Grenzen für SOC, Netzlademonate und PV.
 Bei fester Startzeit bleibt bei beiden Tarifarten `ChargePlan.vue` sichtbar.
-Die Überschrift ergänzt **Feste Startzeit HH:MM Uhr** in Blau aus der
-bestätigten Tarifkonfiguration; gespeicherte Sekunden ungleich null bleiben
-erhalten. Entwürfe verändern den Hinweis nicht. Tatsächlich gemessene Ladung
+Bei eingeschalteter Automatik ergänzt die Überschrift **Feste Startzeit HH:MM Uhr**
+in Blau aus der bestätigten Tarifkonfiguration. Gespeicherte Sekunden ungleich
+null bleiben erhalten. Entwürfe verändern den Hinweis nicht. Tatsächlich gemessene Ladung
 zeigt **Ladung läuft** mit Restdauer und die feste Startzeit darunter. Die ausgeschaltete
 verbrauchsbasierte Planung liefert hier keine Bedarfs- oder Fehlertexte.
+Der Planungsbereich richtet sich bei allen Ladeweisen nach dem bestätigten
+Hauptschalter. Bei ausgeschalteter Automatik oder unbekanntem Zustand
+kennzeichnet er diesen und blendet frühere Ladeaufträge aus.
 Browserprüfungen in `time-of-use-usability.spec.ts` und `dynamic-tariff.spec.ts`
 sichern Gruppierung, Größen, Tastaturbedienung und Rückmeldungen ab.
 

@@ -8,7 +8,9 @@ async function prepare(
 ) {
   await page.goto("/sax-power-vue/allgemein");
   if (english) await page.locator("#language").click();
-  if (type === "dynamic") await page.locator("#tariff-dynamic").click();
+  await page
+    .locator(type === "dynamic" ? "#tariff-dynamic" : "#tariff-timed")
+    .click();
   const panel = page.locator("sax-power-vue-panel");
   await panel.locator("nav a[href$='/stromtarif']").click();
   const charging = panel.locator(".electricity-charging");
@@ -88,7 +90,7 @@ for (const type of ["time_of_use", "dynamic"] as const) {
     await expect(charging.locator(".charge-plan p")).toHaveCount(0);
     await expect(
       charging.locator(".electricity-charge-status"),
-    ).not.toContainText("Warte auf Preisfenster");
+    ).not.toContainText("Warten auf Preisabfall");
     await expect(panel).toHaveAttribute("data-tariff-configure-requests", "1");
     await expect(page.locator("#actions")).toContainText(
       '"fixed_time_charging":{"enabled":true,"start":"00:00"}',
@@ -171,6 +173,23 @@ for (const type of ["time_of_use", "dynamic"] as const) {
       );
       await expect(panel.locator(".tariff-plan__period-status")).toHaveCount(0);
     }
+    const master = charging
+      .locator(".electricity-activation")
+      .getByRole("switch");
+    const plan = charging.locator(".electricity-plan");
+    await expect(master).toBeChecked();
+    await master.click();
+    await expect(master).not.toBeChecked();
+    await expect(plan).toContainText(
+      english
+        ? "Automatic grid charging is off."
+        : "Automatische Netzladung ist ausgeschaltet.",
+    );
+    await expect(plan).not.toContainText("01:30");
+    await expect(charging.locator(".electricity-charge-status")).toHaveCount(0);
+    await master.click();
+    await expect(master).toBeChecked();
+    await expect(plan.locator(".charge-plan h2")).toContainText("01:30");
   });
   test(`${type}: delayed and failed saves preserve the confirmed time, prevent duplicates and switch methods atomically`, async ({
     page,

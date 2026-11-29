@@ -10,6 +10,7 @@ Siehe anforderung.yaml, REQ-ECONOMICS-TARIFFS.
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping
 from datetime import time as dt_time
 from typing import Any
@@ -110,6 +111,15 @@ def parse_time(value: Any) -> dt_time | None:
         return None
 
 
+def parse_complete_time(value: Any) -> dt_time | None:
+    """Accept only a complete local HH:MM or HH:MM:SS setting."""
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[0-9]{2}:[0-9]{2}(?::[0-9]{2})?", value
+    ):
+        return None
+    return parse_time(value)
+
+
 def parse_tariff_type(value: Any) -> TariffType:
     """Gespeicherte Tarifart; alles Unbekannte gilt als deaktiviert."""
     try:
@@ -118,7 +128,9 @@ def parse_tariff_type(value: Any) -> TariffType:
         return TariffType.DISABLED
 
 
-def storage_charging_from_mapping(value: Any) -> StorageCharging:
+def storage_charging_from_mapping(
+    value: Any, *, allow_legacy: bool = False
+) -> StorageCharging:
     if not isinstance(value, Mapping) or set(value) != {
         "use_efficiency",
         "efficiency_percent",
@@ -134,7 +146,23 @@ def storage_charging_from_mapping(value: Any) -> StorageCharging:
         or not 1 <= percent <= 100
     ):
         raise ValueError("Invalid storage charging settings")
+    if value["only_profitable"] and not value["use_efficiency"]:
+        if not allow_legacy:
+            raise ValueError("Profitability requires storage efficiency")
+        return StorageCharging(use_efficiency=False, efficiency_percent=percent)
     return StorageCharging(**value)
+
+
+def storage_charging_from_options(options: Mapping[str, Any]) -> StorageCharging | None:
+    """Distinguish a missing preference from an unreadable stored restriction."""
+    if CONF_TOU_STORAGE_CHARGING not in options:
+        return StorageCharging()
+    try:
+        return storage_charging_from_mapping(
+            options[CONF_TOU_STORAGE_CHARGING], allow_legacy=True
+        )
+    except ValueError:
+        return None
 
 
 def tariff_config_from_options(options: Mapping[str, Any]) -> TariffConfig:
@@ -150,18 +178,13 @@ def tariff_config_from_options(options: Mapping[str, Any]) -> TariffConfig:
     charge_efficiency = None
     if tariff_type is TariffType.TIME_OF_USE:
         windows, windows_valid = _windows_from_options(options)
-        if CONF_TOU_STORAGE_CHARGING in options:
-            try:
-                storage = storage_charging_from_mapping(
-                    options[CONF_TOU_STORAGE_CHARGING]
-                )
-            except ValueError:
-                # No charge permission can be inferred from a corrupt restriction.
-                charge_efficiency = 100
-                windows_valid = False
-            else:
-                if storage.only_profitable:
-                    charge_efficiency = storage.effective_efficiency
+        storage = storage_charging_from_options(options)
+        if storage is None:
+            # No charge permission can be inferred from a corrupt restriction.
+            charge_efficiency = 100
+            windows_valid = False
+        elif storage.only_profitable:
+            charge_efficiency = storage.effective_efficiency
     return TariffConfig(
         tariff_type=tariff_type,
         feed_in_price_eur_kwh=parse_price(options.get(CONF_ECONOMICS_FEED_IN_PRICE)),

@@ -18,9 +18,10 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
 from .application.economics import (
+    parse_complete_time,
     parse_price,
-    parse_time,
     storage_charging_from_mapping,
+    storage_charging_from_options,
     tariff_config_from_options,
 )
 from .application.tariff_profiles import (
@@ -65,7 +66,6 @@ from .dashboard_price_series import price_series
 from .domain.price_units import unit_factor
 from .domain.tariff import (
     DailyPriceWindow,
-    StorageCharging,
     TariffType,
     find_overlapping_window,
     is_valid_import_price,
@@ -79,7 +79,6 @@ SAVE_COMMAND = "sax_power/dashboard/tariff/save"
 CONFIGURE_COMMAND = "sax_power/dashboard/tariff/configure"
 SERIES_COMMAND = "sax_power/dashboard/tariff/series"
 _ENTRY_ID_SCHEMA = vol.All(str, vol.Length(min=1, max=128))
-_TIME_PATTERN = re.compile(r"\A\d{2}:\d{2}(?::\d{2})?\Z")
 
 
 class _TariffFieldError(ValueError):
@@ -151,19 +150,15 @@ def _result(
 ) -> _Tariff:
     config = tariff_config_from_options(entry.options)
     fixed_start = entry.options.get(CONF_FIXED_TIME_CHARGE_START)
-    fixed_start_valid = (
-        isinstance(fixed_start, str)
-        and _TIME_PATTERN.fullmatch(fixed_start)
-        and parse_time(fixed_start) is not None
-    )
     result: _Tariff = {
         "can_configure": connection.user.is_active and connection.user.is_admin,
         "automation_enabled": _automation_enabled(hass, entry),
         "profiles": _dashboard_profiles(entry),
         "fixed_time_charging": {
-            "enabled": entry.options.get(CONF_FIXED_TIME_CHARGE_ENABLED) is True
-            and bool(fixed_start_valid),
-            "start": fixed_start if fixed_start_valid else None,
+            "enabled": entry.options.get(CONF_FIXED_TIME_CHARGE_ENABLED) is True,
+            "start": (
+                fixed_start if parse_complete_time(fixed_start) is not None else None
+            ),
         },
         "all_low_tariffs_enabled": config.tariff_type is TariffType.TIME_OF_USE
         and entry.options.get(CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED) is True
@@ -186,14 +181,9 @@ def _result(
         and config.tariff_type is TariffType.TIME_OF_USE,
     }
     if config.tariff_type is TariffType.TIME_OF_USE:
-        try:
-            storage = (
-                storage_charging_from_mapping(entry.options[CONF_TOU_STORAGE_CHARGING])
-                if CONF_TOU_STORAGE_CHARGING in entry.options
-                else StorageCharging()
-            )
-        except ValueError:
-            storage = StorageCharging(only_profitable=True)
+        storage = storage_charging_from_options(entry.options)
+        if storage is None:
+            return result
         result["storage_charging"] = asdict(storage)
         prices = [
             config.tou_base_price_eur_kwh,
@@ -342,13 +332,11 @@ def _profile(msg: dict[str, Any]) -> dict[str, Any]:
             "price_ct_kwh",
         }:
             raise ValueError("Every window needs start, end and price")
-        if any(
-            not isinstance(group[key], str) or not _TIME_PATTERN.fullmatch(group[key])
-            for key in ("start", "end")
-        ):
+        start = parse_complete_time(group["start"])
+        end = parse_complete_time(group["end"])
+        if start is None or end is None:
             raise ValueError("Invalid local time")
-        start, end = parse_time(group["start"]), parse_time(group["end"])
-        if start is None or end is None or start == end:
+        if start == end:
             raise ValueError("The window must have distinct valid times")
         price = _price(
             group["price_ct_kwh"],
@@ -527,9 +515,7 @@ def _fixed_time_configuration(submitted: Any) -> dict[str, Any]:
         not isinstance(submitted, dict)
         or set(submitted) != {"enabled", "start"}
         or not isinstance(submitted["enabled"], bool)
-        or not isinstance(submitted["start"], str)
-        or not _TIME_PATTERN.fullmatch(submitted["start"])
-        or (start := parse_time(submitted["start"])) is None
+        or (start := parse_complete_time(submitted["start"])) is None
     ):
         raise _TariffFieldError(
             "invalid_fixed_time_start", "Enter a complete local start time"

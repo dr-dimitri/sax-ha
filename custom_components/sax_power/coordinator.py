@@ -6,7 +6,7 @@ import asyncio
 import logging
 import math
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import date, datetime, timedelta
 from datetime import time as dt_time
 from time import monotonic
@@ -45,7 +45,9 @@ from .application.charge_policy import (
 )
 from .application.economics import (
     investment_cost_eur_from_options,
+    parse_complete_time,
     prior_result_eur_from_options,
+    storage_charging_from_options,
     tariff_config_from_options,
 )
 from .application.fixed_time_charge import (
@@ -107,7 +109,9 @@ from .const import (
     MIN_SOC,
     PRICE_LIMIT_STEP,
     PRICE_STATUS_CHARGING,
+    PRICE_STATUS_CONTROL_UNCONFIRMED,
     PRICE_STATUS_NO_PRICE_DATA,
+    PRICE_STATUS_NO_SOC,
     PRICE_STATUS_OFF,
     PRICE_STATUS_PAUSED_GRID_SERVING,
     PRICE_STATUS_PAUSED_MAX_SOC,
@@ -115,6 +119,8 @@ from .const import (
     PRICE_STATUS_PAUSED_PV_SURPLUS,
     PRICE_STATUS_PAUSED_TIMED_CHARGE,
     PRICE_STATUS_PV_FORECAST_COVERS,
+    PRICE_STATUS_UNCONFIRMED,
+    PRICE_STATUS_UPDATING,
     PRICE_STRATEGIES,
     PRICE_STRATEGY_OFF,
     PV_SURPLUS_HYSTERESIS_CYCLES,
@@ -614,6 +620,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._price_charge_hours: int | None = None
         self._price_charge_active = False
         self._price_charge_status = PRICE_STATUS_OFF
+        self._price_charge_decision_revision = self._month_control_revision
         self.price_planner = SaxPricePlanner(hass, self)
         self.pv_forecast_reading = PvForecastReading(
             hass,
@@ -877,7 +884,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         data["grid_serving_forecast_allowed"] = self._grid_serving_forecast_allowed
         data["grid_serving_pause_status"] = self._grid_serving_pause_status_text
         data["price_charge_active"] = self._price_charge_active
-        data["price_charge_status"] = self._price_charge_status
+        data["price_charge_status"] = self.price_charge_status
         data["price_charge_next_start"] = plan.next_start
         data["price_charge_current_price"] = plan.current_price
         data["next_cell_calibration"] = self.next_cell_calibration_date
@@ -1075,14 +1082,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @property
     def fixed_time_charge_start(self) -> dt_time | None:
-        value = self.options.get(CONF_FIXED_TIME_CHARGE_START)
-        if not isinstance(value, str):
-            return None
-        try:
-            parsed = dt_time.fromisoformat(value)
-        except ValueError:
-            return None
-        return parsed if parsed.tzinfo is None else None
+        return parse_complete_time(self.options.get(CONF_FIXED_TIME_CHARGE_START))
 
     def _fixed_time_charge_permitted(self, now: datetime) -> bool:
         state = self._fixed_time_charge_state
@@ -2218,8 +2218,10 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "feed_in_price_eur_kwh": feed_in_price,
             "all_low_tariffs_enabled": self.all_low_tariffs_charge_enabled,
             **(
-                {"storage_charging": self.options[CONF_TOU_STORAGE_CHARGING]}
-                if time_of_use and CONF_TOU_STORAGE_CHARGING in self.options
+                {"storage_charging": asdict(storage)}
+                if time_of_use
+                and CONF_TOU_STORAGE_CHARGING in self.options
+                and (storage := storage_charging_from_options(self.options)) is not None
                 else {}
             ),
             "low_tariff_price_eur_kwh": lowest,
@@ -4482,7 +4484,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     power, timed_discharge_hold=timed_discharge_hold, data=data
                 )
             except HomeAssistantError:
-                self._clear_sun_charge_active_flags(preserve_grid_serving_hold=True)
+                self._clear_sun_charge_active_flags(failed_power=power)
                 raise
             if self._shutdown_started:
                 return
@@ -4508,20 +4510,26 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 # schlafende Task den alten Sollwert nicht später erneut
                 # aktivieren. Der nächste Coordinator-Takt entscheidet neu.
                 await self._async_cancel_sun_charge_task()
-                self._clear_sun_charge_active_flags(preserve_grid_serving_hold=True)
+                self._clear_sun_charge_active_flags(failed_power=power)
                 raise
             self._sun_charge_power = power
 
     def _clear_sun_charge_active_flags(
-        self, *, preserve_grid_serving_hold: bool = False
+        self, *, failed_power: int | None = None
     ) -> None:
         """Avoid publishing activity after an incomplete device sequence."""
         self._timed_charge_active = False
         self._grid_serving_active = False
         # REQ-GRID-SERVING-CHARGE: A transient write failure ends confirmed
         # activity, but cannot discard the existing pause's recovery intent.
-        if not preserve_grid_serving_hold:
+        if failed_power is None:
             self._grid_serving_setpoint_active = False
+        elif self._price_strategy_selected:
+            self._price_charge_status = (
+                PRICE_STATUS_UNCONFIRMED
+                if failed_power < 0 and self._price_charge_deadline is not None
+                else PRICE_STATUS_CONTROL_UNCONFIRMED
+            )
         self._price_charge_active = False
         self._max_soc_clamped = False
 
@@ -4605,6 +4613,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_sun_charge_loop(self) -> None:
         try:
             while True:
+                attempted_power = 0
                 interval = self._sun_ic_write_interval()
                 deadline = self._active_charge_deadline()
                 if (
@@ -4767,11 +4776,12 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         )
                         self._sun_charge_power = power
                 else:
+                    attempted_power = self._sun_charge_power
                     await self._async_write_sun_charge_setpoint()
         except asyncio.CancelledError:
             raise
         except HomeAssistantError:
-            self._clear_sun_charge_active_flags(preserve_grid_serving_hold=True)
+            self._clear_sun_charge_active_flags(failed_power=attempted_power)
             if self.data is not None:
                 self._publish_charge_state(self.data)
                 self.async_update_listeners()
@@ -5570,14 +5580,22 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.clear_control_field_unresolved("timed_charge_months")
         self._async_schedule_month_control_change()
 
+    def _sync_charge_configuration(self) -> None:
+        self._sync_bridge_charge_configuration()
+        if not self._price_strategy_selected:
+            self._price_charge_status = PRICE_STATUS_OFF
+        if self.data is not None:
+            # The software selection is visible even while a device ACK is pending.
+            self.data["price_charge_status"] = self.price_charge_status
+
     def _async_schedule_month_control_change(self) -> None:
         """Bestätige Softwarekonfiguration unabhängig vom laufenden Geräteabgleich."""
         self._raise_if_shutdown()
         if self._control_bootstrap_pending:
             return
-        self._sync_bridge_charge_configuration()
-        self._async_schedule_control_save()
         self._month_control_revision += 1
+        self._sync_charge_configuration()
+        self._async_schedule_control_save()
         # REQ-VUE-CHARGING: Fenster-Services und erzwungene Tarifwechsel
         # bestätigen auch die übrigen betroffenen Konfigurations-Entities.
         self.async_update_listeners()
@@ -5653,11 +5671,11 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         einer Anwenderänderung, deshalb entscheidet der Bootstrap selbst, ob
         und wie sie geschrieben wird (siehe _async_persist_bootstrap_result).
         """
-        if not self._control_bootstrap_pending:
-            self._sync_bridge_charge_configuration()
         if defer_device_update:
             self._async_schedule_month_control_change()
             return
+        if not self._control_bootstrap_pending:
+            self._sync_charge_configuration()
         async with self._charge_control_lock:
             if background and self._shutdown_started:
                 return
@@ -6228,6 +6246,9 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         pv_surplus_active = self._cycles_confirmed(
             "_timed_charge_pv_surplus_cycles", pv_surplus_raw
         )
+        if self._price_charge_decision_revision != self._month_control_revision:
+            self._price_charge_status = PRICE_STATUS_OFF
+        self._price_charge_decision_revision = self._month_control_revision
         price_plan = self.price_planner.plan_at(now)
         grid_serving_forecast_kwh = self.price_planner.grid_serving_forecast_kwh()
         grid_serving_forecast_threshold = self.grid_serving_forecast_threshold_kwh
@@ -7007,7 +7028,26 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return self._price_charge_active
 
     @property
+    def _price_strategy_selected(self) -> bool:
+        return (
+            self._price_charge_enabled
+            and self._price_charge_strategy != PRICE_STRATEGY_OFF
+            and not self.fixed_time_charge_enabled
+        )
+
+    @property
     def price_charge_status(self) -> str:
+        if not self._price_strategy_selected:
+            return PRICE_STATUS_OFF
+        if self._charge_soc_unavailable or self._basic_read_failed:
+            return PRICE_STATUS_NO_SOC
+        if self._price_charge_decision_revision != self._month_control_revision:
+            return PRICE_STATUS_UPDATING
+        if self._price_charge_status == PRICE_STATUS_OFF or (
+            self._price_charge_status == PRICE_STATUS_CHARGING
+            and not self._price_charge_active
+        ):
+            return PRICE_STATUS_UPDATING
         return self._price_charge_status
 
     @property
@@ -7143,11 +7183,8 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         _async_enforce_grid_charge sie tatsächlich auswertet, damit der
         angezeigte Grund immer der wirksame ist.
         """
-        strategy_off = self._price_charge_strategy == PRICE_STRATEGY_OFF
-        if not self._price_charge_enabled or strategy_off:
+        if not self._price_strategy_selected or plan.status == PRICE_STATUS_OFF:
             return PRICE_STATUS_OFF
-        if plan.status in (PRICE_STATUS_NO_PRICE_DATA, PRICE_STATUS_PV_FORECAST_COVERS):
-            return plan.status
         if charging:
             return PRICE_STATUS_CHARGING
         if soc_reached:
@@ -7158,6 +7195,8 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return PRICE_STATUS_PAUSED_GRID_SERVING
         if pv_surplus_active:
             return PRICE_STATUS_PAUSED_PV_SURPLUS
+        if plan.status in (PRICE_STATUS_NO_PRICE_DATA, PRICE_STATUS_PV_FORECAST_COVERS):
+            return plan.status
         if paused_neutral_band:
             return PRICE_STATUS_PAUSED_NEUTRAL_BAND
         return plan.status

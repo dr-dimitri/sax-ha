@@ -49,6 +49,7 @@ from .const import (
     PRICE_STATUS_CHARGING,
     PRICE_STATUS_NO_PRICE_DATA,
     PRICE_STATUS_OFF,
+    PRICE_STATUS_PAUSED_MAX_SOC,
     PRICE_STATUS_PV_FORECAST_COVERS,
     PRICE_STATUS_WAITING,
     PRICE_STRATEGY_ABSOLUTE,
@@ -626,7 +627,12 @@ def compute_plan(
             required, pv_usable = _smart_required_hours(ctx)
             if required is not None and required <= 0:
                 return PricePlan(
-                    status=PRICE_STATUS_PV_FORECAST_COVERS,
+                    status=(
+                        PRICE_STATUS_PAUSED_MAX_SOC
+                        if ctx.current_soc is not None
+                        and ctx.current_soc >= ctx.target_soc
+                        else PRICE_STATUS_PV_FORECAST_COVERS
+                    ),
                     current_price=price_now,
                     needed_hours=0,
                     pv_forecast_kwh=pv_usable,

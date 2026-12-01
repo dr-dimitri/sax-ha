@@ -148,7 +148,11 @@ requirement_bridge_charge:
     vorübergehend unverfügbarer, weiterhin ausgewählter Sensor ist keine
     fehlende Konfiguration.
     Die Einstellung timed_charge_min_soc wird durch den berechneten Bedarf
-    ersetzt. Netzladen Max. SOC und die globale Max-SOC-Grenze begrenzen
+    ersetzt. Ein gespeicherter Ladestart von 70 % erlaubt deshalb ein
+    Bridge-Netzladeziel von 60 %. Dashboard, Dienst und Selbstdiagnose
+    berücksichtigen den Ladestart erst wieder bei schwellengebundener Ladung.
+    Bei einem gemeinsamen Methoden- und Zielwechsel gilt die gewählte Methode.
+    Netzladen Max. SOC und die globale Max-SOC-Grenze begrenzen
     weiterhin das Ziel. Ohne Bedarf findet keine geplante Netzladung statt.
     Bei Bedarf beträgt der geplante Energiezuwachs im Speicher mindestens
     bridge_charge_min_energy_kwh. Der Standardwert ist 1,0 kWh und gilt auch
@@ -985,6 +989,10 @@ requirement_timed_soc_charge:
     Liegt der gemessene SOC bereits am oder über dem neuen wirksamen Ziel,
     verwirft die Steuerung den ausstehenden negativen Sollwert.
     Einen bereits gesendeten Sollwert widerruft sie nach der Quittierung.
+    Die wirksame globale SOC-Grenze gilt bei jedem negativen Sollwert,
+    auch bei manueller und preisoptimierter Ladung. Nach einer Geräteantwort,
+    Wartezeit am Schreib-Lock oder Wiederverbindung entscheidet der aktuelle
+    Wert. Das niedrigere Netzladeziel gilt nur für die zugehörigen Ladeweisen.
 
     Zeitgesteuertes Laden und die Max-SOC-Sperre sind Software-Logik (kein
     natives Geräteregister für die Aktivierung selbst) und teilen sich mit
@@ -1149,8 +1157,8 @@ requirement_timed_soc_charge:
        und gespeichert. Änderungen am Netzladeziel gelten sofort.
        Ausdrückliche Änderungen von Ladeziel oder Ladestart müssen
        bei schwellengebundener Ladung Ladestart <= Ladeziel einhalten;
-       gleiche Werte sind erlaubt. Bei der Ladeweise ab fester Uhrzeit
-       ist die SOC-Startschwelle unwirksam und begrenzt das Netzladeziel nicht.
+       gleiche Werte sind erlaubt. Bei fester Uhrzeit, bei Ladung in allen
+       Niedrigtarifen und bei Bridge entfällt die Prüfung der SOC-Startschwelle.
        Dashboard und Coordinator lehnen ein kleineres Ziel oder einen
        höheren Ladestart feldbezogen ab, bevor Zustand, Store oder
        Geräteauftrag verändert werden. Die Prüfung verwendet die aktuell
@@ -2732,6 +2740,8 @@ requirement_dynamic_price_charge:
       absolute - lädt, solange der Arbeitspreis des aktuellen Slots die
                  Preisgrenze (number "Preisoptimiertes Laden Preisgrenze",
                  EUR/kWh, negative Werte zugelassen) nicht überschreitet.
+                 Gleiche dezimale Preise in EUR/kWh, ct/kWh, EUR/MWh und
+                 ct/MWh ergeben dieselbe Entscheidung, auch an der Grenze.
       relative - lädt in den X günstigsten Stunden des Planungshorizonts
                  (number "Preisoptimiertes Laden Anzahl Stunden", 1-24).
                  Aufsummiert wird die noch verbleibende Dauer je Slot,
@@ -2758,7 +2768,10 @@ requirement_dynamic_price_charge:
     ist die erste Auswertung nach dem Aktivieren bzw. Umschalten auf die
     jeweilige budgetierte Strategie; nach Ablauf beginnt der Folgezyklus
     exakt an der vorigen Zyklusgrenze. Ausschalten oder der Wechsel zu
-    einer anderen Strategie beendet den laufenden Zyklus. Bereits
+    einer anderen Strategie beendet den laufenden Zyklus. Ein fester
+    Ladestart beendet ihn ebenfalls. Während dieser Ladeweise wird kein
+    Stundenbudget verbraucht. Die Rückkehr zu Relative oder Smart startet
+    den Zyklus zum Zeitpunkt der Auswahl. Bereits
     veröffentlichte Morgenpreise fließen ein, sofern sie vor dem festen
     Zyklusende liegen; neu hinzukommende Preise dürfen noch nicht
     begonnene Fenster ersetzen.
@@ -4797,7 +4810,10 @@ requirement_self_diagnosis_repairs:
        - deckt sowohl eine gelöschte/nie existierende CONF_PRICE_SENSOR-
        Entity (hass.states.get liefert None, parse_price_slots daraus eine
        leere Slot-Liste) als auch einen technisch vorhandenen, aber leeren
-       Sensor ab. self._price_sensor_missing_since hält fest, seit wann der
+       Sensor ab. Liefert der Sensor nur einen Momentanpreis, bleibt dieser
+       für die Wirtschaftlichkeit sichtbar. Die Ladeplanung meldet fehlende
+       Preisdaten, bis wieder verwertbare Preisintervalle vorliegen.
+       self._price_sensor_missing_since hält fest, seit wann der
        Zustand ununterbrochen anhält; erst nach
        PRICE_SENSOR_MISSING_GRACE_PERIOD (6 Stunden) wird das Issue angelegt,
        damit ein einzelner verpasster 60-Sekunden-Preis-Update-Zyklus nicht

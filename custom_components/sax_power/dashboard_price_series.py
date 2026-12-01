@@ -17,7 +17,7 @@ from .const import (
     DEFAULT_PRICE_UNIT,
     PRICE_UNITS,
 )
-from .domain.price_units import unit_factor
+from .domain.price_units import price_in_eur_kwh, unit_factor
 from .domain.tariff import (
     TariffType,
     evaluate_static_tariff,
@@ -115,8 +115,10 @@ def price_series(
                         raw = float(state.state)
                     except ValueError, OverflowError:
                         raw = float("nan")
-                    if factor is not None and is_valid_import_price(raw * factor):
-                        current = raw * factor * 100
+                    if factor is not None:
+                        price = price_in_eur_kwh(raw, factor)
+                        if is_valid_import_price(price):
+                            current = price * 100
         else:
             current = evaluate_static_tariff(config, local_now).price_eur_kwh
             current = None if current is None else current * 100

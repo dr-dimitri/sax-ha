@@ -59,8 +59,8 @@ from .const import (
 )
 from .domain.charge_curve import GridChargeCurve
 from .domain.forecast import normalize_energy_kwh
-from .domain.price_units import unit_factor
-from .domain.tariff import TariffType, is_valid_import_price
+from .domain.price_units import price_in_eur_kwh, unit_factor
+from .domain.tariff import QuoteSource, TariffType, is_valid_import_price
 from .infrastructure.price_plan_store import (
     PricePlanCycleState,
     PricePlanCycleStore,
@@ -369,10 +369,11 @@ def _finalize_slots(
                     end = (
                         start_instant + timedelta(seconds=default_seconds)
                     ).astimezone(start.tzinfo)
-            identity = start_instant, _instant(end), price * factor
+            normalized_price = price_in_eur_kwh(price, factor)
+            identity = start_instant, _instant(end), normalized_price
             if identity not in seen:
                 seen.add(identity)
-                slots.append(PriceSlot(start=start, end=end, price=price * factor))
+                slots.append(PriceSlot(start=start, end=end, price=normalized_price))
     return slots
 
 
@@ -946,12 +947,19 @@ class SaxPricePlanner:
             state.state, state.attributes.get("unit_of_measurement")
         )
 
+    @property
+    def _price_planning_enabled(self) -> bool:
+        return (
+            self.coordinator.price_charge_enabled
+            and not self.coordinator.fixed_time_charge_enabled
+        )
+
     def _context(self) -> PriceChargeContext:
         coordinator = self.coordinator
         data = coordinator.data or {}
         capacity_wh = data.get("battery_capacity")
         return PriceChargeContext(
-            enabled=coordinator.price_charge_enabled,
+            enabled=self._price_planning_enabled,
             strategy=coordinator.price_charge_strategy,
             max_price=coordinator.price_charge_max_price,
             hours=coordinator.price_charge_hours,
@@ -1007,7 +1015,7 @@ class SaxPricePlanner:
         selected = self.plan.active_slot(now)
         charge_now = (
             selected is not None
-            and self.coordinator.price_charge_enabled
+            and self._price_planning_enabled
             and self.coordinator.price_charge_strategy != PRICE_STRATEGY_OFF
         )
         price_now = (
@@ -1015,10 +1023,16 @@ class SaxPricePlanner:
             if self._price_slots
             else self.plan.current_price
         )
+        planning_price_available = price_now is not None
         if self.coordinator.tariff_provider.config.tariff_type is TariffType.DYNAMIC:
             quote = self.coordinator.tariff_provider.quote(now)
             price_now = quote.price_eur_kwh
-            charge_now = charge_now and quote.quote is not None
+            # A state-only quote prices current consumption without authorizing a slot.
+            planning_price_available = (
+                quote.quote is not None
+                and quote.quote.source is QuoteSource.DYNAMIC_FORECAST
+            )
+            charge_now = charge_now and planning_price_available
             # A changed source cannot reuse selection made for another price.
             if selected is not None and price_now != selected.price:
                 charge_now = False
@@ -1029,7 +1043,7 @@ class SaxPricePlanner:
             PRICE_STATUS_NO_PRICE_DATA,
         ):
             status = PRICE_STATUS_CHARGING if charge_now else PRICE_STATUS_WAITING
-            if price_now is None:
+            if not planning_price_available:
                 status = PRICE_STATUS_NO_PRICE_DATA
         next_start = None
         if charge_now and selected is not None:

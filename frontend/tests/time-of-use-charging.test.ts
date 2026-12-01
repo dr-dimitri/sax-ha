@@ -184,6 +184,25 @@ afterEach(() => {
 });
 
 describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () => {
+  it("saves a bridge target below the hidden fixed start threshold", async () => {
+    const fixture = await mount({ bridge: "on", pv: true, threshold: "70" });
+    expect(control(fixture.root, "Ladestart unter (%)")).toBeUndefined();
+    const input = control(
+      fixture.root,
+      "Maximales Netzladeziel (%)",
+    ).querySelector<HTMLInputElement>("input")!;
+    input.value = "60";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(await fixture.submit()).toBe(true);
+    expect(fixture.callService).toHaveBeenCalledExactlyOnceWith(
+      "sax_power",
+      "set_charging_settings",
+      { device_id: "charging-preview-device", timed_charge_max_soc: 60 },
+      undefined,
+      false,
+    );
+  });
+
   it("opens older profitability settings with both checkboxes off and requires a new selection", async () => {
     const fixture = await mount({
       storage: {

@@ -12,7 +12,7 @@ from datetime import time as dt_time
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from homeassistant.core import State
+from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.sax_power.const import (
@@ -183,6 +183,24 @@ async def test_store_round_trip_preserves_every_field(hass, hass_storage) -> Non
 
     assert result.status is ControlConfigLoadStatus.LOADED
     assert result.config == config
+
+
+async def test_restored_price_limits_keep_their_decimal_boundaries(
+    hass: HomeAssistant,
+) -> None:
+    """REQ-DYNAMIC-PRICE-CHARGE: older ct/kWh inputs round-trip at the threshold."""
+    await ControlConfigStore(hass, "entry").async_save(
+        ControlConfig(
+            price_charge_max_price=4.1 / 100, price_charge_neutral_price=0.05234
+        )
+    )
+    coordinator = _make_coordinator(hass, _make_client(), "entry")
+    try:
+        await coordinator.async_load_control_state()
+        assert coordinator.price_charge_max_price == 0.041
+        assert coordinator.price_charge_neutral_price == 0.05234
+    finally:
+        await coordinator.async_shutdown(reset_device=False)
 
 
 async def test_store_keeps_empty_month_set_distinct_from_missing(

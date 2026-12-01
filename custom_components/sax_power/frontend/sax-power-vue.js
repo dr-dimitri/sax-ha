@@ -3546,65 +3546,65 @@ function Mo(e, t) {
 			"price_charge_max_price",
 			"price_charge_hours",
 			"price_charge_neutral_price"
-		]), r = Object.keys(t);
-		if (!r.length || r.some((e) => !n.has(e))) return !1;
-		let a = r.map((e) => h("number", e));
-		if (a.some((e) => e?.pending)) return !1;
-		let o = /* @__PURE__ */ jt({
+		]), a = Object.keys(t);
+		if (!a.length || a.some((e) => !n.has(e))) return !1;
+		let o = a.map((e) => h("number", e));
+		if (o.some((e) => e?.pending)) return !1;
+		let s = /* @__PURE__ */ jt({
 			pending: !1,
 			error: null
 		});
-		for (let e of a) e && l.set(e.metadata.entity_id, o);
-		let s = a[0]?.metadata.device_id, c = e();
-		if (!i.value || !c?.callService || !s || a.some((e) => !e?.canControl || e.metadata.device_id !== s)) return o.error = "forbidden", !1;
-		let p = {}, m = t.max_soc === void 0 ? Q(h("number", "max_soc")?.state?.state) : Q(t.max_soc);
-		for (let e = 0; e < r.length; e++) {
-			let n = r[e], i = a[e], s = jo(n === "timed_charge_max_soc" && m !== null ? {
-				...i,
+		for (let e of o) e && l.set(e.metadata.entity_id, s);
+		let c = o[0]?.metadata.device_id, p = e();
+		if (!i.value || !p?.callService || !c || o.some((e) => !e?.canControl || e.metadata.device_id !== c)) return s.error = "forbidden", !1;
+		let m = {}, g = t.max_soc === void 0 ? Q(h("number", "max_soc")?.state?.state) : Q(t.max_soc);
+		for (let e = 0; e < a.length; e++) {
+			let n = a[e], r = o[e], i = jo(n === "timed_charge_max_soc" && g !== null ? {
+				...r,
 				state: {
-					...i.state,
+					...r.state,
 					attributes: {
-						...i.state.attributes,
-						max: m
+						...r.state.attributes,
+						max: g
 					}
 				}
-			} : i, t[n]);
-			if (!s) return o.error = "invalid", !1;
-			p[n] = Number(s.data.value);
+			} : r, t[n]);
+			if (!i) return s.error = "invalid", !1;
+			m[n] = Number(i.data.value);
 		}
-		if (p.timed_charge_min_soc !== void 0 || p.timed_charge_max_soc !== void 0) {
-			let e = p.timed_charge_min_soc ?? Q(h("number", "timed_charge_min_soc")?.state?.state), t = p.timed_charge_max_soc ?? Q(h("number", "timed_charge_max_soc")?.state?.state);
-			if (e === null || t === null) return o.error = "invalid", !1;
-			if (t < e) return o.error = "timedSocOrder", !1;
+		if (!r.value?.fixed_time_charging?.enabled && (r.value?.tariff_type !== "time_of_use" || !r.value.all_low_tariffs_enabled && h("switch", "bridge_charge_enabled")?.state?.state !== "on") && (m.timed_charge_min_soc !== void 0 || m.timed_charge_max_soc !== void 0)) {
+			let e = m.timed_charge_min_soc ?? Q(h("number", "timed_charge_min_soc")?.state?.state), t = m.timed_charge_max_soc ?? Q(h("number", "timed_charge_max_soc")?.state?.state);
+			if (e === null || t === null) return s.error = "invalid", !1;
+			if (t < e) return s.error = "timedSocOrder", !1;
 		}
-		let g = a.map((e) => e.metadata.entity_id), _ = r.map((e) => d("number", e));
-		o.pending = !0;
-		for (let e of _) u.set(e, o);
-		let v = f, y = () => v === f && g.every((e, t) => {
-			let n = h("number", r[t]);
-			return l.get(e) === o && n?.metadata.entity_id === e && n.metadata.device_id === s;
+		let _ = o.map((e) => e.metadata.entity_id), v = a.map((e) => d("number", e));
+		s.pending = !0;
+		for (let e of v) u.set(e, s);
+		let y = f, b = () => y === f && _.every((e, t) => {
+			let n = h("number", a[t]);
+			return l.get(e) === s && n?.metadata.entity_id === e && n.metadata.device_id === c;
 		});
 		try {
-			return await c.callService("sax_power", "set_charging_settings", {
-				device_id: s,
-				...p
-			}, void 0, !1), y();
+			return await p.callService("sax_power", "set_charging_settings", {
+				device_id: c,
+				...m
+			}, void 0, !1), b();
 		} catch (e) {
-			if (y()) {
+			if (b()) {
 				let t = e, n = t?.translation_domain === "sax_power" && t.translation_key === "invalid_charging_setting" && typeof t.translation_placeholders?.field == "string" ? t.translation_placeholders.field : null;
-				if (n && r.includes(n)) {
-					for (let e = 0; e < r.length; e++) l.set(g[e], /* @__PURE__ */ jt({
+				if (n && a.includes(n)) {
+					for (let e = 0; e < a.length; e++) l.set(_[e], /* @__PURE__ */ jt({
 						pending: !1,
-						error: r[e] === n ? "invalid" : null
+						error: a[e] === n ? "invalid" : null
 					}));
 					return !1;
 				}
-				o.error = e && typeof e == "object" && "translation_domain" in e && e.translation_domain === "sax_power" && "translation_key" in e && e.translation_key === "timed_charge_soc_order" ? "timedSocOrder" : "failed";
+				s.error = e && typeof e == "object" && "translation_domain" in e && e.translation_domain === "sax_power" && "translation_key" in e && e.translation_key === "timed_charge_soc_order" ? "timedSocOrder" : "failed";
 			}
 			return !1;
 		} finally {
-			o.pending = !1;
-			for (let e of _) u.get(e) === o && u.delete(e);
+			s.pending = !1;
+			for (let e of v) u.get(e) === s && u.delete(e);
 		}
 	}
 	let y = 0, b = null, x = null;
@@ -7303,7 +7303,7 @@ var sd = { class: "dynamic-charging-settings" }, cd = { class: "dynamic-charging
 					ref_key: "numbers",
 					ref: a,
 					fields: ie.value,
-					"soc-threshold-applies": A.value === "fixed" || A.value === "bridge",
+					"soc-threshold-applies": A.value === "fixed",
 					disabled: V(s).pending.value,
 					onApply: n[4] ||= (e) => i("apply")
 				}, null, 8, [

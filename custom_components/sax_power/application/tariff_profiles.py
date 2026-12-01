@@ -55,6 +55,18 @@ def bridge_charge_selected(options: Mapping[str, Any]) -> bool:
     )
 
 
+def charge_start_threshold_applies(options: Mapping[str, Any]) -> bool:
+    """REQ-TIMED-SOC-CHARGE: only threshold-based charging uses the saved pair."""
+    return not (
+        options.get(CONF_FIXED_TIME_CHARGE_ENABLED) is True
+        or bridge_charge_selected(options)
+        or (
+            options.get(CONF_ECONOMICS_TARIFF_TYPE) == TariffType.TIME_OF_USE
+            and options.get(CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED) is True
+        )
+    )
+
+
 def bridge_configuration_error(options: Mapping[str, Any]) -> str | None:
     """REQ-BRIDGE-CHARGE: an enabled bridge must retain its configured source."""
     if not bridge_charge_selected(options):

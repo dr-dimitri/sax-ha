@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from datetime import time as dt_time
 from typing import Any
 from unittest.mock import patch
@@ -19,13 +19,20 @@ from homeassistant.exceptions import (
 )
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 from pymodbus.exceptions import ModbusException
 
 from custom_components.sax_power import _async_register_services
 from custom_components.sax_power.const import (
     CHARGING_SETTING_KEYS,
+    CONF_BRIDGE_CHARGE_ENABLED,
+    CONF_ECONOMICS_FEED_IN_PRICE,
+    CONF_ECONOMICS_TARIFF_TYPE,
+    CONF_PRICE_SENSOR,
+    CONF_PV_FORECAST_SENSOR,
     DATA_COORDINATOR,
     DOMAIN,
+    PRICE_STRATEGY_ABSOLUTE,
     REG_SUN_IC_CONTROL_MODE,
     REG_SUN_IC_POWER_SETPOINT_PCT,
     SUN_IC_CONTROL_MODE_SETPOINT,
@@ -34,6 +41,7 @@ from custom_components.sax_power.const import (
 from custom_components.sax_power.coordinator import SaxPowerCoordinator
 from tests.ha import MockConfigEntry, MockUser
 
+from .test_dashboard_tariff_response import _control_clock
 from .test_month_switch_response import coordinator as coordinator
 
 
@@ -201,9 +209,11 @@ async def test_invalid_batch_pair_changes_nothing(
         assert coordinator._month_control_task is None
 
 
-@pytest.mark.parametrize("price", [-100, 0, 12.3, 200])
+@pytest.mark.parametrize(
+    ("price", "euros"), [(-100, -1), (0, 0), (12.3, 0.123), (200, 2)]
+)
 async def test_price_batch_uses_number_entity_cent_units(
-    coordinator: SaxPowerCoordinator, price: float
+    coordinator: SaxPowerCoordinator, price: float, euros: float
 ) -> None:
     """REQ-DYNAMIC-PRICE-CHARGE: The dashboard and batch service both use ct/kWh."""
     async with coordinator._charge_control_lock:
@@ -214,8 +224,8 @@ async def test_price_batch_uses_number_entity_cent_units(
                 "price_charge_hours": 4,
             }
         )
-        assert coordinator.price_charge_max_price == price / 100
-        assert coordinator.price_charge_neutral_price == price / 100
+        assert coordinator.price_charge_max_price == euros
+        assert coordinator.price_charge_neutral_price == euros
         assert coordinator.price_charge_hours == 4
     await coordinator._month_control_task
 
@@ -418,6 +428,137 @@ async def test_later_batch_during_device_ack_is_applied_by_same_worker(
         for register, value in writes[rollback:]
         if register == REG_SUN_IC_POWER_SETPOINT_PCT
     )
+
+
+@pytest.mark.parametrize("method", ["manual", "dynamic"])
+@pytest.mark.parametrize("phase", ["mode_ack", "reconnect", "setpoint_ack"])
+async def test_global_cap_revokes_pending_charge(
+    hass: HomeAssistant,
+    charging_service: tuple[str, dict[str, er.RegistryEntry]],
+    coordinator: SaxPowerCoordinator,
+    method: str,
+    phase: str,
+) -> None:
+    """REQ-TIMED-SOC-CHARGE: a confirmed global cap also binds an in-flight write."""
+    device_id, _ = charging_service
+    started, finish = asyncio.Event(), asyncio.Event()
+    success = coordinator.client.write_register.return_value
+    coordinator._timed_charge_max_soc = 30  # These methods use the global limit.
+
+    async def reconnect() -> bool:
+        started.set()
+        await finish.wait()
+        coordinator.client.connected = True
+        return True
+
+    async def write(*, address: int, value: int, device_id: int) -> Any:
+        mode = (
+            address == REG_SUN_IC_CONTROL_MODE and value == SUN_IC_CONTROL_MODE_SETPOINT
+        )
+        setpoint = address == REG_SUN_IC_POWER_SETPOINT_PCT and value != 0
+        if not started.is_set():
+            if phase == "reconnect" and mode:
+                coordinator.client.connected = False
+            elif (phase == "mode_ack" and mode) or (
+                phase == "setpoint_ack" and setpoint
+            ):
+                started.set()
+                await finish.wait()
+        return success
+
+    with _control_clock():
+        if method == "manual":
+            start = hass.services.async_call(
+                DOMAIN,
+                "start_grid_charge",
+                {"device_id": device_id, "power": -1500},
+                blocking=True,
+            )
+        else:
+            now = dt_util.now()
+            coordinator.options = {
+                CONF_ECONOMICS_TARIFF_TYPE: "dynamic",
+                CONF_ECONOMICS_FEED_IN_PRICE: 0.08,
+                CONF_PRICE_SENSOR: "sensor.price",
+            }
+            hass.states.async_set(
+                "sensor.price",
+                "0.10",
+                {
+                    "unit_of_measurement": "EUR/kWh",
+                    "prices": [
+                        {"start": now, "end": now + timedelta(hours=1), "price": 0.10}
+                    ],
+                },
+            )
+            await coordinator.async_set_price_charge_strategy(PRICE_STRATEGY_ABSOLUTE)
+            await coordinator.async_set_price_charge_max_price(0.20)
+            start = coordinator.async_set_price_charge_enabled(True)
+        coordinator.client.write_register.reset_mock()
+        coordinator.client.write_register.side_effect = write
+        coordinator.client.connect.side_effect = reconnect
+        task = asyncio.create_task(start)
+        try:
+            await asyncio.wait_for(started.wait(), 1)
+            await asyncio.wait_for(
+                hass.services.async_call(
+                    DOMAIN,
+                    "set_charging_settings",
+                    {"device_id": device_id, "max_soc": 40},
+                    blocking=True,
+                ),
+                0.2,
+            )
+            assert coordinator.effective_max_soc == 40
+            worker = coordinator._month_control_task
+            assert worker is not None
+            assert not task.done()
+        finally:
+            finish.set()
+        with pytest.raises(HomeAssistantError, match="globale SOC-Grenze"):
+            await task
+        await worker
+
+    writes = [
+        (call.kwargs["address"], call.kwargs["value"])
+        for call in coordinator.client.write_register.await_args_list
+    ]
+    rollback = 2 if phase == "setpoint_ack" else 1
+    assert writes[rollback] == (REG_SUN_IC_CONTROL_MODE, SUN_IC_CONTROL_MODE_SMARTMETER)
+    assert [
+        value
+        for register, value in writes[rollback:]
+        if register == REG_SUN_IC_POWER_SETPOINT_PCT
+    ] == [0]
+    assert not coordinator.price_charge_active
+
+
+async def test_bridge_target_ignores_saved_start_threshold(
+    hass: HomeAssistant,
+    charging_service: tuple[str, dict[str, er.RegistryEntry]],
+    coordinator: SaxPowerCoordinator,
+) -> None:
+    """REQ-BRIDGE-CHARGE: changing the target preserves the dormant fixed threshold."""
+    device_id, _ = charging_service
+    coordinator._timed_charge_min_soc = 70
+    coordinator.options = {
+        CONF_ECONOMICS_TARIFF_TYPE: "time_of_use",
+        CONF_BRIDGE_CHARGE_ENABLED: True,
+        CONF_PV_FORECAST_SENSOR: "sensor.forecast",
+    }
+    async with coordinator._charge_control_lock:
+        await asyncio.wait_for(
+            hass.services.async_call(
+                DOMAIN,
+                "set_charging_settings",
+                {"device_id": device_id, "timed_charge_max_soc": 60},
+                blocking=True,
+            ),
+            0.2,
+        )
+        assert coordinator.timed_charge_max_soc == 60
+        assert coordinator.timed_charge_min_soc == 70
+    await coordinator._month_control_task
 
 
 async def test_failed_device_write_preserves_accepted_batch(

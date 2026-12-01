@@ -39,7 +39,7 @@ from .const import (
     DEFAULT_PRICE_UNIT,
 )
 from .domain.economics_accounting import EconomicsPriceSegment
-from .domain.price_units import unit_factor
+from .domain.price_units import price_in_eur_kwh, unit_factor
 from .domain.tariff import (
     PriceQuote,
     QuoteResult,
@@ -273,7 +273,7 @@ class SaxTariffProvider:
             return QuoteResult(reason=QuoteUnavailable.PRICE_NOT_NUMERIC)
         if not math.isfinite(value):
             return QuoteResult(reason=QuoteUnavailable.PRICE_NOT_FINITE)
-        return self._priced(value * factor, QuoteSource.DYNAMIC_STATE)
+        return self._priced(price_in_eur_kwh(value, factor), QuoteSource.DYNAMIC_STATE)
 
     def accounting_segments(
         self, moment: datetime, observed_seconds: float

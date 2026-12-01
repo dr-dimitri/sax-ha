@@ -39,6 +39,7 @@ from .const import (
     PRICE_LIMIT_STEP,
 )
 from .coordinator import SaxPowerCoordinator
+from .domain.price_units import price_in_eur_kwh, restored_price_limit
 from .entity import (
     SaxPowerConfigEntity,
     SaxPowerRestoreConfigEntity,
@@ -54,9 +55,9 @@ def _restorable_price_eur_kwh(last_state: State) -> float | None:
         return None
     unit = last_state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
     if unit == "ct/kWh":
-        return value / 100
+        return price_in_eur_kwh(value, 0.01)
     if unit in (None, "EUR/kWh"):
-        return value
+        return restored_price_limit(value)
     return None
 
 
@@ -371,7 +372,7 @@ class SaxPowerPriceLimitNumber(SaxPowerRestoreConfigEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         await self.coordinator.async_set_price_charge_max_price(
-            value / 100, defer_device_update=True
+            price_in_eur_kwh(value, 0.01), defer_device_update=True
         )
         self.async_write_ha_state()
 
@@ -424,7 +425,7 @@ class SaxPowerPriceNeutralPriceNumber(SaxPowerRestoreConfigEntity, NumberEntity)
 
     async def async_set_native_value(self, value: float) -> None:
         await self.coordinator.async_set_price_charge_neutral_price(
-            value / 100, defer_device_update=True
+            price_in_eur_kwh(value, 0.01), defer_device_update=True
         )
         self.async_write_ha_state()
 

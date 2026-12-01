@@ -14,13 +14,16 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import time as dt_time
+from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
 
 from custom_components.sax_power.const import (
+    CONF_ECONOMICS_FEED_IN_PRICE,
     CONF_ECONOMICS_TARIFF_TYPE,
     CONF_PRICE_SENSOR,
     CONF_PRICE_UNIT,
@@ -290,10 +293,22 @@ async def test_price_unit_issue_tracks_the_new_source_while_problem_persists(
     assert issue.dismissed_version is not None
 
 
-async def test_price_sensor_missing_issue_after_grace_period(hass) -> None:
+async def test_price_sensor_missing_issue_after_grace_period(
+    hass: HomeAssistant,
+) -> None:
     coordinator = _make_coordinator(hass)
-    coordinator.options = {CONF_PRICE_SENSOR: "sensor.strompreis"}
-    coordinator.price_planner.plan = PricePlan(status=PRICE_STATUS_NO_PRICE_DATA)
+    coordinator.options = {
+        CONF_PRICE_SENSOR: "sensor.strompreis",
+        CONF_ECONOMICS_TARIFF_TYPE: "dynamic",
+        CONF_ECONOMICS_FEED_IN_PRICE: 0.08,
+    }
+    coordinator._price_charge_enabled = True
+    coordinator._price_charge_strategy = PRICE_STRATEGY_ABSOLUTE
+    hass.states.async_set("sensor.strompreis", "10", {"unit_of_measurement": "ct/kWh"})
+    coordinator._price_charge_max_price = 0.20
+    plan = coordinator.price_planner.evaluate()
+    assert plan.current_price == 0.10
+    assert plan.status == PRICE_STATUS_NO_PRICE_DATA
 
     with patch(
         "custom_components.sax_power.coordinator.monotonic", return_value=1000.0
@@ -309,6 +324,20 @@ async def test_price_sensor_missing_issue_after_grace_period(hass) -> None:
     issue = _get_issue(hass, ISSUE_PRICE_SENSOR_MISSING)
     assert issue is not None
     assert issue.translation_placeholders == {"price_sensor": "sensor.strompreis"}
+
+    now = dt_util.now()
+    hass.states.async_set(
+        "sensor.strompreis",
+        "10",
+        {
+            "unit_of_measurement": "ct/kWh",
+            "prices": [{"start": now, "end": now + timedelta(hours=1), "price": 10}],
+        },
+    )
+    assert coordinator.price_planner.evaluate().charge_now
+    coordinator._async_check_self_diagnostics()
+    assert _get_issue(hass, ISSUE_PRICE_SENSOR_MISSING) is None
+    await coordinator.async_shutdown(reset_device=False)
 
 
 async def test_price_sensor_missing_issue_not_recreated_every_cycle(hass) -> None:

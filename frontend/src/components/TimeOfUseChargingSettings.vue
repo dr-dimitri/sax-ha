@@ -555,9 +555,7 @@ function chooseAllLowTariffs(): void {
         <ChargingNumberFields
           ref="numbers"
           :fields="numberFields"
-          :soc-threshold-applies="
-            editorMethod === 'fixed' || editorMethod === 'bridge'
-          "
+          :soc-threshold-applies="editorMethod === 'fixed'"
           :disabled="fixedTime.pending.value"
           @apply="emit('apply')"
         />

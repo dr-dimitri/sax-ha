@@ -10,7 +10,10 @@ from zoneinfo import ZoneInfo
 import pytest
 from homeassistant.core import HomeAssistant, State
 
-from custom_components.sax_power.const import PRICE_STRATEGY_ABSOLUTE
+from custom_components.sax_power.const import (
+    PRICE_STATUS_NO_PRICE_DATA,
+    PRICE_STRATEGY_ABSOLUTE,
+)
 from custom_components.sax_power.coordinator import SaxPowerCoordinator
 from custom_components.sax_power.domain.price_units import unit_factor
 
@@ -54,6 +57,76 @@ async def coordinator(hass: HomeAssistant) -> AsyncIterator[SaxPowerCoordinator]
 
 def _slot(start: datetime, end: datetime, price: float) -> dict[str, str | float]:
     return {"start": start.isoformat(), "end": end.isoformat(), "price": price}
+
+
+@pytest.mark.parametrize(
+    ("unit", "value", "limit_ct", "expected"),
+    [
+        ("EUR/kWh", 0.35, 35, True),
+        ("ct/kWh", 35, 35, True),
+        ("EUR/MWh", 350, 35, True),
+        ("ct/MWh", 35000, 35, True),
+        ("ct/kWh", 4.1, 4.1, True),
+        ("EUR/kWh", -0.041, -4.1, True),
+        ("ct/kWh", 35.000001, 35, False),
+        ("ct/kWh", -4.099999, -4.1, False),
+    ],
+)
+async def test_absolute_limit_uses_same_decimal_price_in_all_units(
+    coordinator: SaxPowerCoordinator,
+    hass: HomeAssistant,
+    unit: str,
+    value: float,
+    limit_ct: float,
+    expected: bool,
+) -> None:
+    """REQ-DYNAMIC-PRICE-CHARGE: include exact limits and exclude dearer slots."""
+    hass.states.async_set(
+        "sensor.price",
+        str(value),
+        {
+            "unit_of_measurement": unit,
+            "prices": [_slot(NOW, NOW + timedelta(hours=1), value)],
+        },
+    )
+    with patch(
+        "custom_components.sax_power.price_optimizer.dt_util.now", return_value=NOW
+    ):
+        async with coordinator._charge_control_lock:
+            await coordinator.async_set_charging_settings(
+                {"price_charge_max_price": limit_ct}
+            )
+            plan = coordinator.price_planner.evaluate()
+            assert plan.charge_now is expected
+            if expected:
+                assert plan.current_price == coordinator.price_charge_max_price
+        await coordinator._month_control_task
+
+
+async def test_state_only_quote_revokes_cached_slot_before_replanning(
+    coordinator: SaxPowerCoordinator,
+    hass: HomeAssistant,
+) -> None:
+    """REQ-DYNAMIC-PRICE-CHARGE: the current state still prices consumption."""
+    attributes = {"unit_of_measurement": "ct/kWh"}
+    hass.states.async_set(
+        "sensor.price",
+        "10",
+        {
+            **attributes,
+            "prices": [_slot(NOW, NOW + timedelta(hours=1), 10)],
+        },
+    )
+    with patch(
+        "custom_components.sax_power.price_optimizer.dt_util.now", return_value=NOW
+    ):
+        assert coordinator.price_planner.evaluate().charge_now
+        hass.states.async_set("sensor.price", "10", attributes)
+        plan = coordinator.price_planner.plan_at(NOW)
+        assert not plan.charge_now
+        assert plan.status == PRICE_STATUS_NO_PRICE_DATA
+        assert plan.current_price == 0.1
+        assert not coordinator.price_planner.evaluate().slots
 
 
 @pytest.mark.parametrize(

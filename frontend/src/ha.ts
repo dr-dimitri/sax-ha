@@ -671,9 +671,17 @@ export function useSaxDashboard(
       }
       data[key] = Number(call.data.value);
     }
+    const usesStartThreshold =
+      !tariff.value?.fixed_time_charging?.enabled &&
+      !(
+        tariff.value?.tariff_type === "time_of_use" &&
+        (tariff.value.all_low_tariffs_enabled ||
+          entity("switch", "bridge_charge_enabled")?.state?.state === "on")
+      );
     if (
-      data.timed_charge_min_soc !== undefined ||
-      data.timed_charge_max_soc !== undefined
+      usesStartThreshold &&
+      (data.timed_charge_min_soc !== undefined ||
+        data.timed_charge_max_soc !== undefined)
     ) {
       const start =
         data.timed_charge_min_soc ??

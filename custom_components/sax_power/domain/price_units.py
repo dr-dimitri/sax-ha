@@ -9,6 +9,7 @@ Preis, als die Ladeentscheidung ihn gesehen hat.
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 
 from ..const import (
@@ -35,6 +36,22 @@ _CURRENCY_FACTORS = {
     "¢": 0.01,
 }
 _ENERGY_FACTORS = {"kwh": 1.0, "mwh": 0.001}
+
+
+def price_in_eur_kwh(value: float, factor: float) -> float:
+    """Scale decimal tariff prices before converting the result to a float."""
+    if factor == 1:
+        return value
+    return float(Decimal(str(value)) * Decimal(str(factor)))
+
+
+def restored_price_limit(value: float | None) -> float | None:
+    """Recover limits saved by older dashboards using binary ct/kWh division."""
+    if value is not None:
+        cents = round(value * 100, 1)
+        if value == cents / 100:
+            return price_in_eur_kwh(cents, 0.01)
+    return value
 
 
 def unit_factor(configured_unit: str, sensor_unit: Any) -> float | None:

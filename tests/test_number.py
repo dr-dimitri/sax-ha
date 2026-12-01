@@ -383,6 +383,8 @@ async def test_price_numbers_display_and_accept_cents(
         ("EUR/kWh", "-0.05", -0.05),
         ("ct/kWh", "-5", -0.05),
         ("ct/kWh", "42", 0.42),
+        ("ct/kWh", "4.1", 0.041),
+        ("EUR/kWh", str(4.1 / 100), 0.041),
         ("ct/kWh", "999", MAX_PRICE_LIMIT),
         ("ct/kWh", "-999", MIN_PRICE_LIMIT),
         ("ct/kWh", "nan", None),
@@ -410,7 +412,7 @@ async def test_price_number_restore_obeys_saved_unit(
         assert getattr(coordinator, field) is None
         assert entity.native_value is None
     else:
-        assert getattr(coordinator, field) == pytest.approx(expected_eur)
+        assert getattr(coordinator, field) == expected_eur
         assert entity.native_value == pytest.approx(expected_eur * 100)
 
 

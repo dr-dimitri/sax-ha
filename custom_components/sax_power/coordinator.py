@@ -60,6 +60,7 @@ from .application.tariff_charge import tariff_charge_state
 from .application.tariff_profiles import (
     bridge_charge_selected,
     bridge_configuration_error,
+    charge_start_threshold_applies,
 )
 from .application.timed_charge import TimedChargeState
 from .application.timed_discharge import (
@@ -177,6 +178,7 @@ from .domain.economics_status import (
 )
 from .domain.energy_accounting import EnergyDelta, compute_charge_delta
 from .domain.grid_energy_accounting import compute_grid_energy_delta
+from .domain.price_units import price_in_eur_kwh, restored_price_limit
 from .domain.registers import (
     SUNSSF_MAX,
     SUNSSF_MIN,
@@ -3427,7 +3429,10 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.slave_id_extended, interne Adresse = Protokolladresse - 40000),
         raising HomeAssistantError on failure."""
         await self._async_write_register(
-            address, value, device_id=self.slave_id_extended
+            address,
+            value,
+            device_id=self.slave_id_extended,
+            charge_setpoint=address == REG_SUN_IC_POWER_SETPOINT_PCT,
         )
         # Ein erfolgreicher Write macht den zuletzt gelesenen HIGH-Block
         # potentiell veraltet. Der nächste Coordinator-Takt muss deshalb
@@ -3436,7 +3441,12 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._high_last_read = None
 
     async def _async_write_register(
-        self, address: int, value: int, *, device_id: int
+        self,
+        address: int,
+        value: int,
+        *,
+        device_id: int,
+        charge_setpoint: bool = False,
     ) -> None:
         async with self._write_lock:
             if self._shutdown_complete or (
@@ -3448,6 +3458,9 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             try:
                 if not self.client.connected:
                     await self.client.connect()
+                if charge_setpoint:
+                    # The device lock or reconnection can outlive a charge permission.
+                    self._check_timed_charge_write(to_signed16(value))
                 result = await self.client.write_register(
                     address=address, value=to_unsigned16(value), device_id=device_id
                 )
@@ -3683,7 +3696,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             fields = fields - {"timed_charge_start", "timed_charge_end"}
         if self.fixed_time_charge_enabled:
             fields = fields - {"timed_charge_start", "timed_charge_end"}
-        if self.fixed_time_charge_enabled or self.all_low_tariffs_charge_enabled:
+        if not charge_start_threshold_applies(self.options):
             fields = fields - {"timed_charge_min_soc"}
         if not fields:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
@@ -3799,8 +3812,12 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._price_charge_enabled = bool(config.price_charge_enabled)
         if config.price_charge_strategy is not None:
             self._price_charge_strategy = config.price_charge_strategy
-        self._price_charge_max_price = config.price_charge_max_price
-        self._price_charge_neutral_price = config.price_charge_neutral_price
+        self._price_charge_max_price = restored_price_limit(
+            config.price_charge_max_price
+        )
+        self._price_charge_neutral_price = restored_price_limit(
+            config.price_charge_neutral_price
+        )
         self._price_charge_hours = config.price_charge_hours
         self._control_unresolved_fields = set(config.unresolved_fields or ())
 
@@ -3945,7 +3962,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self,
         values: Mapping[str, Any],
         *,
-        immediate_start_selected: bool | None = None,
+        method_options: Mapping[str, Any] | None = None,
     ) -> dict[str, int | float]:
         """Validate a complete draft against its selected method before mutation."""
         if not values:
@@ -4019,7 +4036,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         "step": str(step),
                     },
                 )
-            validated[key] = int(value) if step == 1 else float(value) / 100
+            validated[key] = int(value) if step == 1 else price_in_eur_kwh(value, 0.01)
 
         maximum_soc = validated.get("max_soc", self._max_soc)
         maximum_soc = MAX_SOC if maximum_soc is None else int(maximum_soc)
@@ -4032,7 +4049,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._validate_timed_charge_soc(
                 target,
                 None if minimum_soc is None else int(minimum_soc),
-                immediate_start_selected=immediate_start_selected,
+                method_options=method_options,
             )
         if validated.get("timed_charge_max_soc", 0) > maximum_soc:
             raise ServiceValidationError(
@@ -4323,34 +4340,39 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             is not None
         )
 
-    def _timed_charge_at_soc_limit(self) -> bool:
+    def _charge_at_soc_limit(self, limit: int) -> bool:
         soc = self._basic_data.get("soc", self._last_observed_soc)
-        return soc is not None and soc >= self.effective_timed_charge_max_soc
+        return soc is not None and soc >= limit
+
+    def _timed_charge_at_soc_limit(self) -> bool:
+        return self._charge_at_soc_limit(self.effective_timed_charge_max_soc)
 
     def _check_timed_charge_write(self, power: int) -> None:
-        """Late ACKs cannot authorize an expired plan or changed tariff window."""
-        if power < 0 and self._tariff_control_revision != self._tariff_source_revision:
+        """A charge permission can change while a device command awaits its ACK."""
+        if power >= 0:
+            return
+        if self._tariff_control_revision != self._tariff_source_revision:
             raise HomeAssistantError("Tarifquelle während der Netzladung geändert")
-        if power < 0 and self._timed_charge_source_config is not None:
+        if self._timed_charge_source_config is not None:
             if self._timed_charge_source_config != self.tariff_provider.config:
                 raise HomeAssistantError("Tarifquelle während der Netzladung geändert")
             if self._timed_charge_at_soc_limit():
                 raise HomeAssistantError("Wirksames Netzladeziel bereits erreicht")
-        if power < 0 and (self._basic_read_failed or self._charge_soc_unavailable):
+        if self._basic_read_failed or self._charge_soc_unavailable:
             raise HomeAssistantError(
                 "Negativer Ladesollwert ohne gültigen Basic-Mode-SOC gesperrt"
             )
-        if (
-            power < 0
-            and self._fixed_time_charge_writing
-            and not self._fixed_time_charge_permitted(dt_util.now())
+        if self._charge_at_soc_limit(self.effective_max_soc):
+            raise HomeAssistantError("Wirksame globale SOC-Grenze bereits erreicht")
+        if self._fixed_time_charge_writing and not self._fixed_time_charge_permitted(
+            dt_util.now()
         ):
             raise HomeAssistantError("Tägliche Netzladefreigabe nicht mehr gültig")
-        if power < 0 and not self._tariff_charge_permission_valid():
+        if not self._tariff_charge_permission_valid():
             raise HomeAssistantError("Niedertarifzeit abgelaufen oder Tarif geändert")
-        if power < 0 and not self._price_charge_permission_valid():
+        if not self._price_charge_permission_valid():
             raise HomeAssistantError("Ausgewähltes Preis-Ladeintervall abgelaufen")
-        if power < 0 and self._bridge_charge_deadline is not None:
+        if self._bridge_charge_deadline is not None:
             now = dt_util.utcnow()
             deadline = self._bridge_deadline_at(now)
             if (
@@ -4975,13 +4997,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         validated_settings = (
             self._validate_charging_settings(
                 charging_settings,
-                immediate_start_selected=(
-                    options.get(CONF_FIXED_TIME_CHARGE_ENABLED) is True
-                    or (
-                        target.tariff_type is TariffType.TIME_OF_USE
-                        and options.get(CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED) is True
-                    )
-                ),
+                method_options=options,
             )
             if charging_settings is not None
             else None
@@ -5402,16 +5418,14 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         target: int,
         minimum: int | None,
         *,
-        immediate_start_selected: bool | None = None,
+        method_options: Mapping[str, Any] | None = None,
     ) -> None:
         # REQ-CONTROL-CONFIG-BOOTSTRAP: migration restores partial settings;
         # a temporary global cap must not rewrite the saved start/target pair.
         if (
             not self._control_bootstrap_pending
-            and not (
-                self.fixed_time_charge_enabled or self.all_low_tariffs_charge_enabled
-                if immediate_start_selected is None
-                else immediate_start_selected
+            and charge_start_threshold_applies(
+                self.options if method_options is None else method_options
             )
             and minimum is not None
             and target < minimum
@@ -7273,9 +7287,9 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 slave_id_extended=self.slave_id_extended,
                 timed_max_soc=self.timed_charge_max_soc,
                 timed_min_soc=(
-                    None
-                    if self.all_low_tariffs_charge_enabled
-                    else self._timed_charge_min_soc
+                    self._timed_charge_min_soc
+                    if charge_start_threshold_applies(self.options)
+                    else None
                 ),
                 price_limit=self._price_charge_max_price,
                 neutral_price=self._price_charge_neutral_price,

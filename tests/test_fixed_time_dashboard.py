@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import asyncio
 from copy import deepcopy
+from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 from pymodbus.exceptions import ModbusException
 
 from custom_components.sax_power.const import (
@@ -18,6 +20,8 @@ from custom_components.sax_power.const import (
     CONF_FIXED_TIME_CHARGE_START,
     CONF_PV_FORECAST_SENSOR,
     DOMAIN,
+    ISSUE_MAX_SOC_BELOW_MIN_SOC,
+    PRICE_STATUS_OFF,
     REG_SUN_IC_CONTROL_MODE,
     REG_SUN_IC_POWER_SETPOINT_PCT,
     SUN_IC_CONTROL_MODE_SETPOINT,
@@ -58,6 +62,122 @@ def _profile(tariff: dict[str, Any], target: str) -> dict[str, Any]:
     if target == "dynamic" and profile["price_sensor"] is None:
         profile["price_sensor"] = "sensor.price"
     return profile
+
+
+@pytest.mark.parametrize("strategy", ["relative", "smart"])
+async def test_switching_from_fixed_time_starts_with_full_price_budget(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    coordinator: SaxPowerCoordinator,
+    strategy: str,
+) -> None:
+    """REQ-DYNAMIC-PRICE-CHARGE: fixed-time waiting cannot consume cheap hours."""
+    entry = _prepare(hass, coordinator, "dynamic")
+    client = await hass_ws_client(hass)
+    tariff = await _get(client, entry)
+    later = datetime(2024, 1, 1, 3, 1, tzinfo=UTC)
+    coordinator.data["battery_capacity"] = 10000
+    with _control_clock():
+        await coordinator.price_planner.async_load_cycle_state()
+        await coordinator.async_set_price_charge_strategy(strategy)
+        await coordinator.async_set_price_charge_hours(1)
+        await coordinator.async_set_price_charge_enabled(True)
+        assert coordinator.price_charge_active
+        response = await _configure(
+            client,
+            entry,
+            tariff,
+            fixed_time_charging={"enabled": True, "start": "22:00"},
+        )
+        assert response["success"], response
+        if coordinator._month_control_task is not None:
+            await coordinator._month_control_task
+        assert not coordinator.sun_charge_active
+        assert coordinator.price_plan.status == PRICE_STATUS_OFF
+        await coordinator.price_planner.async_flush_cycle_state()
+        assert await coordinator.price_planner._cycle_store.async_load() is None
+
+        with (
+            patch(
+                "custom_components.sax_power.coordinator.dt_util.now",
+                return_value=later,
+            ),
+            patch(
+                "custom_components.sax_power.coordinator.dt_util.utcnow",
+                return_value=later,
+            ),
+        ):
+            await coordinator.price_planner._async_interval_evaluate(later)
+            assert not coordinator.sun_charge_active
+            response = await _configure(
+                client, entry, response["result"], charging_method=strategy
+            )
+            assert response["success"], response
+            if coordinator._month_control_task is not None:
+                await coordinator._month_control_task
+            assert coordinator.price_charge_active
+            assert (
+                coordinator.price_planner.plan_attributes["planungszyklus_start"]
+                == later.isoformat()
+            )
+            assert (
+                coordinator.price_planner.plan_attributes[
+                    "verbleibendes_zeitbudget_stunden"
+                ]
+                == 1
+            )
+
+
+async def test_bridge_draft_validates_target_against_selected_method(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    coordinator: SaxPowerCoordinator,
+) -> None:
+    """REQ-BRIDGE-CHARGE: atomic method change validates the incoming method."""
+    entry = _prepare(hass, coordinator, "time_of_use")
+    options = {**entry.options, CONF_PV_FORECAST_SENSOR: "sensor.forecast"}
+    hass.config_entries.async_update_entry(entry, options=options)
+    coordinator.options = dict(options)
+    coordinator._timed_charge_min_soc = 70
+    coordinator._timed_charge_enabled = True
+    client = await hass_ws_client(hass)
+    tariff = await _get(client, entry)
+    async with coordinator._charge_control_lock:
+        response = await asyncio.wait_for(
+            _configure(
+                client,
+                entry,
+                tariff,
+                charging_method="bridge",
+                storage_charging=tariff["storage_charging"],
+                charging_settings={"timed_charge_max_soc": 60},
+            ),
+            0.2,
+        )
+        assert response["success"], response
+        assert coordinator.bridge_charge_enabled
+        assert coordinator.timed_charge_max_soc == 60
+        assert coordinator.timed_charge_min_soc == 70
+        coordinator._async_check_self_diagnostics()
+        assert (
+            ir.async_get(hass).async_get_issue(
+                DOMAIN, f"{ISSUE_MAX_SOC_BELOW_MIN_SOC}_{entry.entry_id}"
+            )
+            is None
+        )
+        rejected = await _configure(
+            client,
+            entry,
+            response["result"],
+            charging_method="fixed",
+            storage_charging=tariff["storage_charging"],
+            charging_settings={"timed_charge_max_soc": 55},
+        )
+        assert not rejected["success"]
+        assert coordinator.bridge_charge_enabled
+        assert coordinator.timed_charge_max_soc == 60
+    if coordinator._month_control_task is not None:
+        await coordinator._month_control_task
 
 
 @pytest.mark.parametrize("tariff_type", ["time_of_use", "dynamic"])

@@ -402,6 +402,19 @@ GRID_CHARGE_WRITE_INTERVAL = 30  # Sekunden
 # SaxPowerCoordinator._sun_ic_write_interval.
 SUN_IC_MIN_WRITE_INTERVAL = 5  # Sekunden, Untergrenze gegen zu enges Polling
 
+# REQ-EXTENDED-MODE-RESILIENCE: Die pymodbus-Vorgabe (3 s x 4 Versuche) hielt
+# einen einzelnen unbeantworteten Write bis zu 12 s im Transaktions-Lock und
+# blockierte damit alle Reads. 2 s x 3 Versuche begrenzen eine vollständige
+# Sequenz aus Modus, Sollwert und Rollback deutlich unter
+# GRID_CHARGE_WRITE_INTERVAL.
+MODBUS_TIMEOUT = 2.0  # Sekunden je Antwort
+MODBUS_RETRIES = 2
+# Nach einem Kommunikationsfehler der Sollwertsequenz startet kein neuer
+# Moduswechsel auf 1, bevor die (verdoppelte) Wartezeit abgelaufen ist.
+# Rücksetzungen auf Modus 0 sind davon ausgenommen.
+SUN_IC_COMM_BACKOFF_INITIAL = 30  # Sekunden
+SUN_IC_COMM_BACKOFF_MAX = 300  # Sekunden
+
 CONF_BRIDGE_CHARGE_MIN_ENERGY_KWH = "bridge_charge_min_energy_kwh"
 DEFAULT_BRIDGE_CHARGE_MIN_ENERGY_KWH = 1.0
 MIN_BRIDGE_CHARGE_MIN_ENERGY_KWH = 0.5

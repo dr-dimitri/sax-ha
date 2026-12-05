@@ -25,6 +25,7 @@ from custom_components.sax_power.const import (
 )
 from custom_components.sax_power.coordinator import SaxPowerCoordinator
 
+from .sun_comm import expire_sun_comm_backoff
 from .test_price_optimizer import _make_client, _make_coordinator
 
 _BERLIN = ZoneInfo("Europe/Berlin")
@@ -227,6 +228,7 @@ async def test_target_ack_precedes_delayed_device_result(
             assert coordinator._grid_charge_power is None
             assert not coordinator.sun_charge_active
             coordinator.client.write_register.side_effect = None
+            expire_sun_comm_backoff(coordinator)
             await coordinator._async_enforce_grid_charge(coordinator.data)
             assert coordinator.price_charge_active
     finally:

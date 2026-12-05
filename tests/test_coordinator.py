@@ -104,6 +104,7 @@ from custom_components.sax_power.domain.tariff import (
 from custom_components.sax_power.price_optimizer import PricePlan, PriceSlot
 
 from .energy_samples import accumulate_economics_interval, accumulate_energy_samples
+from .sun_comm import expire_sun_comm_backoff
 
 
 @pytest.mark.parametrize(
@@ -4230,6 +4231,7 @@ async def test_grid_serving_recovers_held_pause_after_actual_writer_failure(
             client.write_register.side_effect = ModbusException(
                 "Erneuter Schreibfehler"
             )
+            expire_sun_comm_backoff(coordinator)
             with pytest.raises(HomeAssistantError):
                 await coordinator._async_enforce_grid_charge(coordinator.data)
             assert not coordinator.grid_serving_active
@@ -4237,6 +4239,7 @@ async def test_grid_serving_recovers_held_pause_after_actual_writer_failure(
             client.write_register.side_effect = None
             client.write_register.reset_mock()
             coordinator._high_sample_revision += 1
+            expire_sun_comm_backoff(coordinator)
 
             await coordinator._async_enforce_grid_charge(coordinator.data)
 

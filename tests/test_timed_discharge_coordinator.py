@@ -28,6 +28,8 @@ from custom_components.sax_power.infrastructure.timed_discharge_store import (
     TimedDischargeStateStore,
 )
 
+from .sun_comm import expire_sun_comm_backoff
+
 NOW = datetime(2026, 9, 5, 2, tzinfo=UTC)
 EXPIRES = datetime(2026, 9, 5, 5, tzinfo=UTC)
 
@@ -133,6 +135,7 @@ async def test_failed_hold_setpoint_preserves_proof_and_recovers_on_next_poll(
     assert coordinator.data["ic_control_mode"] == SUN_IC_CONTROL_MODE_SMARTMETER
 
     client.write_register.side_effect = None
+    expire_sun_comm_backoff(coordinator)
     await _evaluate(coordinator)
     assert coordinator._sun_charge_power == 0
     assert coordinator.sun_charge_active is True

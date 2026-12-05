@@ -20,6 +20,7 @@ from custom_components.sax_power.const import (
 )
 from custom_components.sax_power.coordinator import SaxPowerCoordinator
 
+from .sun_comm import expire_sun_comm_backoff
 from .test_month_switch_response import coordinator as coordinator
 
 SETTINGS = [
@@ -377,6 +378,7 @@ async def test_device_failure_retains_configuration_and_poll_can_retry(
         assert coordinator._control_store._pending["timed_charge_enabled"] is True
         assert not coordinator.sun_charge_active
         coordinator.client.write_register.side_effect = None
+        expire_sun_comm_backoff(coordinator)
         await coordinator._async_enforce_grid_charge(coordinator.data)
         assert coordinator.sun_charge_active
 

@@ -145,6 +145,8 @@ from .const import (
     REG_SUN_IC_POWER_SETPOINT_PCT,
     REG_SWITCH_STATE,
     SMARTMETER_PV_SURPLUS_THRESHOLD_WATT,
+    SUN_IC_COMM_BACKOFF_INITIAL,
+    SUN_IC_COMM_BACKOFF_MAX,
     SUN_IC_CONTROL_MODE_SETPOINT,
     SUN_IC_CONTROL_MODE_SMARTMETER,
     SUN_IC_MIN_WRITE_INTERVAL,
@@ -428,6 +430,14 @@ class _SunChargeWriteError(HomeAssistantError):
     """A setpoint sequence failure already logged by the write boundary."""
 
 
+class _ModbusCommunicationError(HomeAssistantError):
+    """The device did not answer or no TCP connection was available."""
+
+
+class _ChargePermissionRevoked(HomeAssistantError):
+    """A charge permission ended while a device command awaited its ACK."""
+
+
 class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Coordinates Modbus reads/writes for a SAX Power storage system."""
 
@@ -643,6 +653,11 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Modbus-Fehler nicht zusammen mit der Task-Referenz verloren
         # (REQ-GRID-SERVING-CHARGE).
         self._sun_charge_reset_required = False
+        # REQ-EXTENDED-MODE-RESILIENCE: Wartezeit (monotonic) nach
+        # Kommunikationsfehlern der Sollwertsequenz; sperrt nur neue
+        # Moduswechsel auf 1, nie die Rücksetzung auf Modus 0.
+        self._sun_comm_failures = 0
+        self._sun_comm_backoff_until: float | None = None
         # None erzwingt einen Abgleich mit frischem Readback oder quittiertem
         # Write statt einer Annahme aus dem leeren Python-Taskzustand
         # (REQ-GRID-SERVING-CHARGE). Die Revision zählt nur echte Write-ACKs.
@@ -3178,6 +3193,8 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "observed_mode": self._last_observed_ic_control_mode,
                 "command_revision": self._sun_charge_command_revision,
                 "reset_required": self._sun_charge_reset_required,
+                "communication_failures": self._sun_comm_failures,
+                "communication_backoff_s": self._sun_comm_backoff_remaining(),
                 "active_deadline": timestamp(self._active_charge_deadline()),
                 "bridge_deadline": timestamp(self._bridge_charge_deadline),
                 "tariff_deadline": timestamp(self._tariff_charge_deadline),
@@ -3456,8 +3473,15 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             ):
                 self._raise_if_shutdown()
             try:
-                if not self.client.connected:
-                    await self.client.connect()
+                # pymodbus meldet einen gescheiterten Aufbau nur per False;
+                # ein Write darauf endete in einem nichtssagenden
+                # "Not connected" (REQ-EXTENDED-MODE-RESILIENCE).
+                if not self.client.connected and not await self.client.connect():
+                    raise _ModbusCommunicationError(
+                        f"Schreiben von Register {address} (Slave-ID {device_id}) "
+                        "fehlgeschlagen: Verbindung zum Gerät konnte nicht "
+                        "aufgebaut werden"
+                    )
                 if charge_setpoint:
                     # The device lock or reconnection can outlive a charge permission.
                     self._check_timed_charge_write(to_signed16(value))
@@ -3465,7 +3489,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     address=address, value=to_unsigned16(value), device_id=device_id
                 )
             except (TimeoutError, ModbusException) as err:
-                raise HomeAssistantError(
+                raise _ModbusCommunicationError(
                     f"Schreiben von Register {address} (Slave-ID {device_id}) "
                     f"fehlgeschlagen: {err}"
                 ) from err
@@ -4352,26 +4376,40 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if power >= 0:
             return
         if self._tariff_control_revision != self._tariff_source_revision:
-            raise HomeAssistantError("Tarifquelle während der Netzladung geändert")
+            raise _ChargePermissionRevoked(
+                "Tarifquelle während der Netzladung geändert"
+            )
         if self._timed_charge_source_config is not None:
             if self._timed_charge_source_config != self.tariff_provider.config:
-                raise HomeAssistantError("Tarifquelle während der Netzladung geändert")
+                raise _ChargePermissionRevoked(
+                    "Tarifquelle während der Netzladung geändert"
+                )
             if self._timed_charge_at_soc_limit():
-                raise HomeAssistantError("Wirksames Netzladeziel bereits erreicht")
+                raise _ChargePermissionRevoked(
+                    "Wirksames Netzladeziel bereits erreicht"
+                )
         if self._basic_read_failed or self._charge_soc_unavailable:
-            raise HomeAssistantError(
+            raise _ChargePermissionRevoked(
                 "Negativer Ladesollwert ohne gültigen Basic-Mode-SOC gesperrt"
             )
         if self._charge_at_soc_limit(self.effective_max_soc):
-            raise HomeAssistantError("Wirksame globale SOC-Grenze bereits erreicht")
+            raise _ChargePermissionRevoked(
+                "Wirksame globale SOC-Grenze bereits erreicht"
+            )
         if self._fixed_time_charge_writing and not self._fixed_time_charge_permitted(
             dt_util.now()
         ):
-            raise HomeAssistantError("Tägliche Netzladefreigabe nicht mehr gültig")
+            raise _ChargePermissionRevoked(
+                "Tägliche Netzladefreigabe nicht mehr gültig"
+            )
         if not self._tariff_charge_permission_valid():
-            raise HomeAssistantError("Niedertarifzeit abgelaufen oder Tarif geändert")
+            raise _ChargePermissionRevoked(
+                "Niedertarifzeit abgelaufen oder Tarif geändert"
+            )
         if not self._price_charge_permission_valid():
-            raise HomeAssistantError("Ausgewähltes Preis-Ladeintervall abgelaufen")
+            raise _ChargePermissionRevoked(
+                "Ausgewähltes Preis-Ladeintervall abgelaufen"
+            )
         if self._bridge_charge_deadline is not None:
             now = dt_util.utcnow()
             deadline = self._bridge_deadline_at(now)
@@ -4382,7 +4420,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 or not self._timed_discharge_measurements_fresh()
                 or not self._bridge_charge_forecast_available()
             ):
-                raise HomeAssistantError(
+                raise _ChargePermissionRevoked(
                     "Ladeplan abgelaufen, Messdaten veraltet oder PV-Prognose fehlt"
                 )
 
@@ -4408,14 +4446,16 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if requested_power == 0
             else self._watts_to_ic_setpoint_raw(requested_power, data)
         )
+        await self._async_raise_if_sun_comm_backoff_unlocked()
         try:
             await self.async_write_extended_register(
                 REG_SUN_IC_CONTROL_MODE, SUN_IC_CONTROL_MODE_SETPOINT
             )
         except HomeAssistantError as err:
+            backoff = self._note_sun_comm_failure(err)
             message = (
                 "SunSpec-Sollwertsequenz beim Schreiben von Steuermodus "
-                f"Register 40051 abgebrochen: {err}"
+                f"Register 40051 abgebrochen: {err}{backoff}"
             )
             _LOGGER.error(message)
             raise _SunChargeWriteError(message) from err
@@ -4435,29 +4475,85 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # mit demselben quittierten Rollback wie ein fehlgeschlagener Write.
             self._check_timed_charge_write(requested_power)
         except HomeAssistantError as setpoint_error:
+            # REQ-EXTENDED-MODE-RESILIENCE: Eine während des ACKs entfallene
+            # Freigabe ist ein regulärer Abbruch, kein Schreibfehler.
+            revoked = isinstance(setpoint_error, _ChargePermissionRevoked)
+            cause = (
+                f"Ladefreigabe während der Sequenz entfallen ({setpoint_error})"
+                if revoked
+                else f"Schreiben von Register 40049 fehlgeschlagen: {setpoint_error}"
+            )
+            backoff = self._note_sun_comm_failure(setpoint_error)
             try:
                 await self.async_write_extended_register(
                     REG_SUN_IC_CONTROL_MODE, SUN_IC_CONTROL_MODE_SMARTMETER
                 )
             except HomeAssistantError as rollback_error:
+                revoked = False
+                if not backoff:
+                    backoff = self._note_sun_comm_failure(rollback_error)
                 message = (
                     "SunSpec-Sollwertsequenz nach quittiertem Moduswechsel: "
-                    f"Schreiben von Register 40049 fehlgeschlagen: "
-                    f"{setpoint_error}; Rollback über Register 40051 auf "
+                    f"{cause}; Rollback über Register 40051 auf "
                     "SmartMeter-Nullregelung ebenfalls fehlgeschlagen: "
-                    f"{rollback_error}. Rücksetzauftrag bleibt aktiv."
+                    f"{rollback_error}. Rücksetzauftrag bleibt aktiv.{backoff}"
                 )
             else:
                 self._sun_charge_reset_required = False
                 self._record_ic_control_mode(SUN_IC_CONTROL_MODE_SMARTMETER)
                 message = (
                     "SunSpec-Sollwertsequenz nach quittiertem Moduswechsel: "
-                    f"Schreiben von Register 40049 fehlgeschlagen: "
-                    f"{setpoint_error}; Rollback über Register 40051 auf "
-                    "SmartMeter-Nullregelung erfolgreich."
+                    f"{cause}; Rollback über Register 40051 auf "
+                    f"SmartMeter-Nullregelung erfolgreich.{backoff}"
                 )
-            _LOGGER.error(message)
+            if revoked:
+                _LOGGER.info(message)
+            else:
+                _LOGGER.error(message)
             raise _SunChargeWriteError(message) from setpoint_error
+        self._sun_comm_failures = 0
+        self._sun_comm_backoff_until = None
+
+    def _sun_comm_backoff_remaining(self) -> float | None:
+        if self._sun_comm_backoff_until is None:
+            return None
+        remaining = self._sun_comm_backoff_until - monotonic()
+        return max(0.1, round(remaining, 1)) if remaining > 0 else None
+
+    def _note_sun_comm_failure(self, err: HomeAssistantError) -> str:
+        """Space out new mode-1 sequences after the device stopped answering."""
+        if not isinstance(err, _ModbusCommunicationError):
+            return ""
+        self._sun_comm_failures += 1
+        delay = min(
+            SUN_IC_COMM_BACKOFF_INITIAL * 2 ** (self._sun_comm_failures - 1),
+            SUN_IC_COMM_BACKOFF_MAX,
+        )
+        self._sun_comm_backoff_until = monotonic() + delay
+        return f" Neue Sollwertsequenzen werden für {delay} s ausgesetzt."
+
+    async def _async_raise_if_sun_comm_backoff_unlocked(self) -> None:
+        """Refuse mode 1 during the backoff; a pending reset keeps priority."""
+        remaining = self._sun_comm_backoff_remaining()
+        if remaining is None:
+            return
+        if self._sun_charge_reset_required:
+            # REQ-EXTENDED-MODE-RESILIENCE: Die Rückkehr in die
+            # SmartMeter-Nullregelung wird auch während der Wartezeit
+            # weiter versucht; ihr Fehler bleibt beim Rücksetzauftrag.
+            try:
+                await self._async_reset_sun_charge_mode_unlocked()
+            except HomeAssistantError as err:
+                _LOGGER.debug(
+                    "Rücksetzung während der Wartezeit fehlgeschlagen: %s", err
+                )
+        message = (
+            "SunSpec-Sollwertsequenz nach Kommunikationsfehler noch "
+            f"{math.ceil(remaining)} s ausgesetzt; kein neuer Wechsel in den "
+            "Sollwertmodus."
+        )
+        _LOGGER.debug(message)
+        raise _SunChargeWriteError(message)
 
     async def async_start_sun_charge(
         self,
@@ -4802,14 +4898,23 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     await self._async_write_sun_charge_setpoint()
         except asyncio.CancelledError:
             raise
-        except HomeAssistantError:
+        except HomeAssistantError as err:
             self._clear_sun_charge_active_flags(failed_power=attempted_power)
             if self.data is not None:
                 self._publish_charge_state(self.data)
                 self.async_update_listeners()
-            _LOGGER.exception(
-                "Netzladung (SunSpec-Modus): periodischer Schreibvorgang fehlgeschlagen"
-            )
+            if isinstance(err, _SunChargeWriteError):
+                # Die Sequenz hat Ursache und Rollback bereits gemeldet; ein
+                # zweiter Traceback je Takt verdeckte nur die eigentliche Ursache.
+                _LOGGER.warning(
+                    "Netzladung (SunSpec-Modus): periodischer Schreibvorgang "
+                    "beendet, die zentrale Steuerung entscheidet neu"
+                )
+            else:
+                _LOGGER.exception(
+                    "Netzladung (SunSpec-Modus): periodischer Schreibvorgang "
+                    "fehlgeschlagen"
+                )
             raise
 
     # -- Zeitgesteuertes Laden ------------------------------------------------

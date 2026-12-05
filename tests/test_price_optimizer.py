@@ -80,6 +80,8 @@ from custom_components.sax_power.select import SaxPowerPriceStrategySelect
 from custom_components.sax_power.switch import SaxPowerPriceChargeSwitch
 from tests.ha import MockConfigEntry
 
+from .sun_comm import expire_sun_comm_backoff
+
 
 def _local(hour: int, minute: int = 0, day: int = 15) -> datetime:
     """Lokale Zeit in der von den Tests genutzten Zeitzone.
@@ -1242,6 +1244,7 @@ async def test_price_status_tracks_device_confirmation_and_missing_soc(hass) -> 
         assert not coordinator.data["price_charge_active"]
         assert coordinator.data["price_charge_status"] == PRICE_STATUS_UNCONFIRMED
         coordinator.client.write_register.side_effect = None
+        expire_sun_comm_backoff(coordinator)
         await coordinator.async_refresh()
         assert coordinator.data["price_charge_status"] == PRICE_STATUS_CHARGING
         coordinator._async_read_basic.return_value = {"soc": None}

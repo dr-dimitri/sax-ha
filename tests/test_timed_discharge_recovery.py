@@ -20,6 +20,7 @@ from custom_components.sax_power.const import (
 )
 from custom_components.sax_power.coordinator import SaxPowerCoordinator
 
+from .sun_comm import expire_sun_comm_backoff
 from .test_timed_discharge_coordinator import (
     EXPIRES,
     _confirm_grid_charge,
@@ -82,6 +83,7 @@ async def test_failed_device_phase_retains_reset_request_and_recovers_on_poll(
     coordinator._publish_charge_state(coordinator.data)
 
     client.write_register.side_effect = None
+    expire_sun_comm_backoff(coordinator)
     await _evaluate(coordinator)
     assert coordinator.sun_charge_active
     for _ in range(2):
@@ -173,6 +175,7 @@ async def test_periodic_setpoint_failure_preserves_hold_and_recovers_on_poll(
     assert coordinator.data["ic_control_mode"] == SUN_IC_CONTROL_MODE_SMARTMETER
 
     client.write_register.side_effect = None
+    expire_sun_comm_backoff(coordinator)
     _sample(coordinator, storage_power_active=0, smartmeter_power=400)
     await _evaluate(coordinator)
 

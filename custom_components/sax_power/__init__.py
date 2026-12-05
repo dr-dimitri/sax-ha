@@ -58,6 +58,8 @@ from .const import (
     DEFAULT_SLAVE_ID_EXTENDED,
     DOMAIN,
     MAX_ECONOMICS_RESTART_REASON_LENGTH,
+    MODBUS_RETRIES,
+    MODBUS_TIMEOUT,
     SERVICE_REFRESH_PRICE_PLAN,
     SERVICE_RESTART_ECONOMICS_ACCOUNTING,
     SERVICE_SET_CHARGING_SETTINGS,
@@ -278,6 +280,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     client = AsyncModbusTcpClient(
         host=host,
         port=port,
+        timeout=MODBUS_TIMEOUT,
+        retries=MODBUS_RETRIES,
         trace_packet=SaxModbusPacketTrace(slave_id_extended),
     )
     coordinator: SaxPowerCoordinator | None = None

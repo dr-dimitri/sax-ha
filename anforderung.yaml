@@ -551,7 +551,29 @@ requirement_extended_mode_resilience:
         Schreibquittung; Ausnahme 6 wird als "Gerät beschäftigt" gemeldet.
         Damit verursacht eine empfangene Ablehnung keine Timeout-/Retry-Kette,
         die den Messverlauf der Entladeprognose wiederholt zurücksetzt.
+      - Der Modbus-TCP-Client wartet je Anfrage höchstens MODBUS_TIMEOUT
+        (2 s) und wiederholt höchstens MODBUS_RETRIES-mal (2). Liefert der
+        Verbindungsaufbau vor einem Write False, endet der Write mit einem
+        klaren Verbindungsfehler und sendet nichts.
+      - Ein Kommunikationsfehler (keine Antwort, keine Verbindung) beim
+        Moduswechsel auf 1 oder beim Sollwert 40049 startet eine Wartezeit
+        von SUN_IC_COMM_BACKOFF_INITIAL (30 s), die sich mit jedem weiteren
+        Kommunikationsfehler bis SUN_IC_COMM_BACKOFF_MAX (300 s) verdoppelt.
+        Während der Wartezeit schreibt keine Sollwertsequenz Modus 1; der
+        Aufruf endet sofort mit einem Fehler. Ein offener Rücksetzauftrag
+        wird dabei weiterhin mit Modus 0 versucht; Rücksetzungen auf Modus 0
+        unterliegen nie der Wartezeit. Eine vollständig quittierte Sequenz
+        setzt Zähler und Wartezeit zurück. Geräteablehnungen (Modbus-
+        Ausnahmeantworten) und entfallene Freigaben starten keine Wartezeit.
+        Der Diagnose-Download zeigt Fehlerzähler und Restwartezeit.
+      - Entfällt die Ladefreigabe, während Modus 1 oder 40049 auf das ACK
+        wartet (SOC ungültig, Fenster/Slot abgelaufen, Ziel erreicht,
+        Tarifquelle geändert), wird die Sequenz als Abbruch mit Ursache
+        gemeldet, nicht als Schreibfehler. Mit quittiertem Rollback ist die
+        Meldung INFO, sonst ERROR. Der periodische Writer protokolliert eine
+        bereits gemeldete Sequenzstörung ohne zweiten Traceback.
   acceptance_criteria:
+    - "tests/test_sun_charge_comm_backoff.py: Timeout auf 40049 rollt zurück und sperrt Modus 1 für 30 s, danach 60 s; ein offener Rücksetzauftrag wird in der Wartezeit mit Modus 0 versucht; eine quittierte Sequenz setzt die Wartezeit zurück; Ablehnungen und entfallene Freigaben starten keine Wartezeit; ein entfallener Freigabegrund wird als INFO-Abbruch gemeldet; ein gescheiterter Verbindungsaufbau sendet keinen Write; der Client nutzt Timeout und Wiederholungen aus const.py."
     - "tests/test_modbus_framing.py spielt die fehlerhafte SAX-Antwort über TCP einschließlich Fragmentierung nach: genau ein Schreibversuch, zeitnahe Ablehnung, nachfolgender Read erfolgreich, keine optimistische Quittung."
     - "Eine Minute gültiger Messungen liefert trotz abgelehnter eigener Rücksetzversuche eine Prognose; der unquittierte Rücksetzauftrag bleibt erhalten. Erfolgsantworten, andere Geräte/Transaktionen und korrekt gerahmte Fehler bleiben unverändert."
     - "Live-Test gegen einen simulierten Modbus-Server ohne SunSpec-Modus-

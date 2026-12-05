@@ -25,6 +25,8 @@ from custom_components.sax_power.const import (
 from custom_components.sax_power.coordinator import SaxPowerCoordinator
 from tests.ha import MockConfigEntry
 
+from .sun_comm import expire_sun_comm_backoff
+
 
 def _read_response(
     *, address: int, count: int, device_id: int, soc: int = 85, reference: int = 4600
@@ -88,6 +90,7 @@ async def test_poll_write_failure_publishes_measurements_and_retries(
 
     for _ in range(2):
         caplog.clear()
+        expire_sun_comm_backoff(coordinator)
         await coordinator.async_refresh()
 
         assert coordinator.last_update_success is True
@@ -112,6 +115,7 @@ async def test_poll_write_failure_publishes_measurements_and_retries(
     )
     coordinator._basic_last_read = None
     caplog.clear()
+    expire_sun_comm_backoff(coordinator)
     await coordinator.async_refresh()
 
     assert coordinator.last_update_success is True

@@ -23,6 +23,8 @@ from custom_components.sax_power.const import (
 )
 from custom_components.sax_power.coordinator import SaxPowerCoordinator
 
+from .sun_comm import expire_sun_comm_backoff
+
 
 @pytest.fixture
 async def coordinator(hass: HomeAssistant) -> AsyncIterator[SaxPowerCoordinator]:
@@ -356,6 +358,7 @@ async def test_month_write_failure_keeps_config_and_allows_poll_retry(
         assert coordinator.sun_charge_active is False
         assert "test rejection" in caplog.text
         coordinator.client.write_register.side_effect = None
+        expire_sun_comm_backoff(coordinator)
         await coordinator._async_enforce_grid_charge(coordinator.data)
     assert coordinator._timed_charge_active is True
     assert coordinator.sun_charge_active is True

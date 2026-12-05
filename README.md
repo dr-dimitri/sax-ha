@@ -843,6 +843,7 @@ Eine manuelle Entladung wird nicht unterstützt.
 | --- | --- |
 | Keine Verbindung | IP-Adresse, Port und Erreichbarkeit im lokalen Netzwerk |
 | Modbus-Fehler | Slave-IDs; Standard: Basic 64, SunSpec 100 |
+| „No response received“ oder „Sollwertsequenzen ausgesetzt“ | Nur ein Modbus-Client gleichzeitig am Speicher, LAN statt WLAN, Gateway-Firmware; Details unten |
 | Viele Detailwerte unbekannt | SunSpec-Verbindung und Firmwarestand |
 | Netzladung startet nicht | Schalter, Zeitfenster, Monate, Startschwelle und Netzladeziel |
 | Keine Preisdaten | Strompreis-Sensor, Vorschauattribut und Preis-Einheit unter **Konfigurieren** |
@@ -853,6 +854,27 @@ Eine manuelle Entladung wird nicht unterstützt.
 Unter **Einstellungen → Geräte & Dienste → SAX Power Home → Diagnose
 herunterladen** erhältst du eine Datei für die Fehlersuche. Die IP-Adresse
 wird darin unkenntlich gemacht.
+
+<details>
+<summary>Speicher antwortet zeitweise nicht („No response received“)</summary>
+
+Antwortet der Speicher nicht, setzt die Integration den Steuermodus auf die
+SmartMeter-Nullregelung zurück und startet für 30 Sekunden keine neue
+Netzladung oder Sperre. Jeder weitere Fehler verdoppelt die Pause bis
+höchstens 5 Minuten. Die Rückkehr in die Nullregelung wird währenddessen
+weiter versucht. Das Gerät fällt zusätzlich nach seinem eigenen Timeout
+selbst zurück.
+
+- Nur ein Programm sollte per Modbus TCP mit dem Speicher sprechen (z. B.
+  nicht zusätzlich evcc, ioBroker oder eine zweite Home-Assistant-Instanz).
+- Eine kabelgebundene Verbindung und aktuelle Gateway-Firmware verwenden.
+- Für ein aussagekräftiges Protokoll in `configuration.yaml` unter
+  `logger:` → `logs:` die Einträge `pymodbus: debug` und
+  `custom_components.sax_power: debug` setzen.
+- Der Diagnose-Download zeigt unter `writer` die Felder
+  `communication_failures` und `communication_backoff_s`.
+
+</details>
 
 <details>
 <summary>Alte Ausreißer in Energiezählern korrigieren</summary>

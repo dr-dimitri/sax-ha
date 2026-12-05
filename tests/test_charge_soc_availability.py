@@ -28,6 +28,8 @@ from custom_components.sax_power.const import (
 )
 from custom_components.sax_power.coordinator import SaxPowerCoordinator
 
+from .sun_comm import expire_sun_comm_backoff
+
 NOW = datetime(2026, 9, 5, 2, tzinfo=UTC)
 
 
@@ -316,6 +318,7 @@ async def test_basic_failure_preserves_existing_global_max_soc_hold(
     await coordinator.price_planner._async_interval_evaluate(NOW)
     assert not coordinator.sun_charge_active
     client.write_register.side_effect = None
+    expire_sun_comm_backoff(coordinator)
     await coordinator.price_planner._async_interval_evaluate(NOW)
     assert coordinator.max_soc_clamped and coordinator.sun_charge_active
     client.write_register.assert_awaited_with(

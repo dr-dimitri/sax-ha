@@ -23,6 +23,7 @@ NO_RELEASE_FILES = {
     "modbus_llm.yaml",
     "scripts/release_metadata.py",
     "tests/test_release_metadata.py",
+    "tests/test_snapshot_release.py",
 }
 NO_RELEASE_DOCS = re.compile(
     r"(?:[^/]+\.md|docs/.+\.(?:md|png)|\.agents/skills/[^/]+/SKILL\.md)"

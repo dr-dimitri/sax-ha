@@ -217,7 +217,7 @@ function openSidebar(): void {
           <p v-else-if="!panel?.config?.entry_id" class="status" role="status">
             {{ text.missingEntry }}
           </p>
-          <GeneralView v-else-if="activePath === 'allgemein'" />
+          <GeneralView v-else-if="activePath === 'allgemein'" :hass="hass" />
           <GridServingView
             v-else-if="activePath === 'netzdienliches-laden'"
             :hass="hass"

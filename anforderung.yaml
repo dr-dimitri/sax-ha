@@ -2534,8 +2534,16 @@ requirement_battery_cycles:
     keine gültige Antwort oder den Sentinel 0xFFFF, wird der Sensor als
     unbekannt angezeigt. Null ist ein gültiger Zählerstand. Die regulären
     Basic- und SunSpec-Messwerte und die Ladefunktion bleiben verfügbar.
-    Die Gerätekarte im Bereich Allgemein zeigt den Wert direkt unter der
-    entladenen Energie (REQ-VUE-GENERAL).
+    Die Gerätekarte im Bereich Allgemein zeigt die Ladezyklen direkt unter
+    der entladenen Energie (REQ-VUE-GENERAL). Fehlt ein gültiger Gerätezähler,
+    teilt das Dashboard die vom Energiezähler erfasste geladene Gesamtenergie
+    durch die vom Gerät gemeldete Gesamtkapazität. Beide Größen werden dafür
+    in dieselbe Energieeinheit umgerechnet. Die Anzeige zeigt die geschätzten
+    Vollzyklen mit einer Dezimalstelle und dem Zusatz „(Errechnet)“ bzw.
+    „(Calculated)“. Dafür müssen beide Eingangswerte verfügbar und numerisch,
+    die geladene Energie mindestens null und die Kapazität größer als null sein.
+    Die Schätzung umfasst den Zeitraum des Energiezählers. sensor.battery_cycles
+    liefert ausschließlich den vom Speicher gelesenen Gerätezähler.
   acceptance_criteria:
     - "tests/test_integration_live.py prüft die Drahtadresse
        und den Zustand der HA-Entität bei vorhandener oder fehlender Unit-ID 40."
@@ -2543,6 +2551,10 @@ requirement_battery_cycles:
        Fehlern sowie Null und den Sentinel."
     - "tests/test_modbus_framing.py prüft die gemeinsame TCP-Verbindung bei
        verspäteter Antwort auf die Zyklusabfrage."
+    - "frontend/tests/general.test.ts und der Browser-Test prüfen die
+       Kennzeichnung der Schätzung, den Vorrang des Gerätezählers einschließlich
+       null und die Position unter der entladenen Energie. Der Frontend-Test
+       prüft außerdem umgestellte Einheiten und fehlende oder ungültige Werte."
 
 # ==============================================================================
 # ANFORDERUNG: ENERGY-DASHBOARD-KOMPATIBILITÄT
@@ -3411,12 +3423,12 @@ requirement_vue_general:
     sensor.discharge_power und sensor.smartmeter_power (Netzleistung).
     Gerät beginnt mit sensor.battery_capacity (Speicherkapazität, vom Gerät
     gemeldete Gesamtkapazität in Wh), gefolgt von sensor.energy_charged und
-    sensor.energy_discharged und direkt darunter sensor.battery_cycles
-    (REQ-BATTERY-CYCLES). Die Kapazität stammt aus SunSpec 40097 mit
-    Skalierungsfaktor 40110 und ist dieselbe Grundlage wie in Smart-Ladeplanung,
-    verbrauchsabhängiger Netzladung und Entladeprognose. Sie bezeichnet die
-    Gesamtkapazität, nicht die aktuell gespeicherte Energie oder einen
-    Software-SOC-Grenzwert. Eine fehlende Kapazität wird nicht geschätzt.
+    sensor.energy_discharged und direkt darunter die Ladezyklen mit Vorrang
+    für sensor.battery_cycles (REQ-BATTERY-CYCLES). Die Kapazität stammt aus
+    SunSpec 40097 mit Skalierungsfaktor 40110 und ist dieselbe Grundlage wie
+    in Smart-Ladeplanung, verbrauchsabhängiger Netzladung und Entladeprognose.
+    Sie bezeichnet die Gesamtkapazität, unabhängig von Ladezustand und
+    Software-SOC-Grenzwert. Eine fehlende Kapazität bleibt unbekannt.
     Danach folgen sensor.sun_version_master, sensor.sun_version_gateway,
     sensor.sun_serial_number, sensor.storage_event_text,
     sensor.ic_control_mode_text (Steuermodus), binary_sensor.cell_calibration_active

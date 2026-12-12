@@ -161,7 +161,7 @@ async function mount(
           () => "entry-1",
         ),
       );
-      return () => h(GeneralView);
+      return () => h(GeneralView, { hass: hass.value });
     },
   });
   applications.push(app);
@@ -181,13 +181,21 @@ async function mount(
       emitMetadata({ entities: items });
       await flush();
     },
-    async update(key: string, value: string) {
+    async update(key: string, value: string, unit?: string) {
       const entityId = metadata.find((item) => item.key === key)!.entity_id;
+      const state = hass.value.states[entityId];
       hass.value = {
         ...hass.value,
         states: {
           ...hass.value.states,
-          [entityId]: { ...hass.value.states[entityId], state: value },
+          [entityId]: {
+            ...state,
+            state: value,
+            attributes:
+              unit === undefined
+                ? state.attributes
+                : { ...state.attributes, unit_of_measurement: unit },
+          },
         },
       };
       await flush();
@@ -327,6 +335,86 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
     expect(root.textContent).toContain("Energie entladen");
     expect(root.textContent).not.toContain("Ladezyklen");
   });
+
+  it("calculates cycle equivalents from charged energy until a device count arrives", async () => {
+    const { root, update, disconnect } = await mount({
+      keys: [
+        "battery_capacity",
+        "energy_charged",
+        "energy_discharged",
+        "battery_cycles",
+      ],
+      values: {
+        battery_capacity: "5300",
+        energy_charged: "66.25",
+        energy_discharged: "24",
+        battery_cycles: "unknown",
+      },
+    });
+    const rows = root.querySelectorAll(".entity-value");
+    const value = rows[3].querySelector(".entity-value__state")!;
+    expect(rows[2].querySelector(".entity-value__name")?.textContent).toBe(
+      "Energie entladen",
+    );
+    expect(rows[3].querySelector(".entity-value__name")?.textContent).toBe(
+      "Ladezyklen",
+    );
+    expect(value.textContent).toBe("12,5 (Errechnet)");
+    await update("battery_cycles", "0");
+    expect(value.textContent).toBe("0");
+    await update("battery_cycles", "unavailable");
+    expect(value.textContent).toBe("12,5 (Errechnet)");
+    await update("energy_charged", "74.2");
+    expect(value.textContent).toBe("14,0 (Errechnet)");
+    await update("energy_charged", "0");
+    expect(value.textContent).toBe("0,0 (Errechnet)");
+    await disconnect();
+    expect(root.textContent).not.toContain("(Errechnet)");
+  });
+
+  it("calculates cycles with user-selected energy units and no device counter entity", async () => {
+    const { root, update } = await mount({
+      language: "en",
+      keys: ["battery_capacity", "energy_charged"],
+    });
+    await update("battery_capacity", "5.3", "kWh");
+    await update("energy_charged", "66250", "Wh");
+    const row = root.querySelector(".entity-value:last-child")!;
+    const value = row.querySelector(".entity-value__state")!;
+    expect(row.querySelector(".entity-value__name")?.textContent).toBe(
+      "Battery cycles",
+    );
+    expect(value.textContent).toBe("12.5 (Calculated)");
+    await update("battery_capacity", "19080000", "J");
+    await update("energy_charged", "0.06625", "MWh");
+    expect(value.textContent).toBe("12.5 (Calculated)");
+  });
+
+  it.each([
+    ["battery_capacity", "0", "Wh"],
+    ["battery_capacity", "unavailable", "Wh"],
+    ["battery_capacity", "5", "W"],
+    ["energy_charged", "-1", "kWh"],
+    ["energy_charged", "unknown", "kWh"],
+    ["energy_charged", "NaN", "kWh"],
+  ])(
+    "keeps the cycle count unknown when %s is %s %s",
+    async (key, state, unit) => {
+      const { root, update } = await mount({
+        keys: ["battery_capacity", "energy_charged", "battery_cycles"],
+        values: {
+          battery_capacity: "5300",
+          energy_charged: "66.25",
+          battery_cycles: "unknown",
+        },
+      });
+      await update(key, state, unit);
+      expect(
+        root.querySelector(".entity-value:last-child .entity-value__state")
+          ?.textContent,
+      ).toBe("Unbekannt");
+    },
+  );
 
   it("renders and updates the device-reported capacity with registry metadata and Wh", async () => {
     const { root, update, emit, metadata, callService } = await mount({

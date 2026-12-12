@@ -1,19 +1,26 @@
 <script setup lang="ts">
 import { computed, inject } from "vue";
-import { SAX_DASHBOARD_KEY, type SaxDashboard } from "../ha";
+import {
+  SAX_DASHBOARD_KEY,
+  type DashboardEntity,
+  type SaxDashboard,
+} from "../ha";
 
 const props = defineProps<{
   domain: Parameters<SaxDashboard["entity"]>[0];
   entityKey: string;
+  display?: Pick<DashboardEntity, "name" | "displayValue">;
 }>();
 const dashboard = inject(SAX_DASHBOARD_KEY);
-const entity = computed(() => dashboard?.entity(props.domain, props.entityKey));
+const value = computed(
+  () => props.display ?? dashboard?.entity(props.domain, props.entityKey),
+);
 </script>
 
 <template>
-  <div v-if="entity" class="entity-value">
-    <span class="entity-value__name">{{ entity.name }}</span>
-    <span class="entity-value__state">{{ entity.displayValue }}</span>
+  <div v-if="value" class="entity-value">
+    <span class="entity-value__name">{{ value.name }}</span>
+    <span class="entity-value__state">{{ value.displayValue }}</span>
   </div>
 </template>
 

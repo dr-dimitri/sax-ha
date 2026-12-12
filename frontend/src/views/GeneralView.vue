@@ -3,9 +3,11 @@ import { computed, inject, useId } from "vue";
 import EntityControl from "../components/EntityControl.vue";
 import EntityGauge from "../components/EntityGauge.vue";
 import EntityValue from "../components/EntityValue.vue";
-import { SAX_DASHBOARD_KEY } from "../ha";
-import type { EntityDomain } from "../types";
+import { SAX_DASHBOARD_KEY, type DashboardEntity } from "../ha";
+import { finiteValue, formatSavingsNumber } from "../savings";
+import type { EntityDomain, HomeAssistant } from "../types";
 
+const props = defineProps<{ hass?: HomeAssistant }>();
 const dashboard = inject(SAX_DASHBOARD_KEY);
 const id = useId();
 const text = computed(() =>
@@ -13,6 +15,8 @@ const text = computed(() =>
     ? {
         power: "Leistung",
         device: "Gerät",
+        batteryCycles: "Ladezyklen",
+        calculated: "Errechnet",
         low: "Niedrig",
         medium: "Mittel",
         high: "Hoch",
@@ -23,6 +27,8 @@ const text = computed(() =>
     : {
         power: "Power",
         device: "Device",
+        batteryCycles: "Battery cycles",
+        calculated: "Calculated",
         low: "Low",
         medium: "Medium",
         high: "High",
@@ -31,6 +37,55 @@ const text = computed(() =>
         empty: "No entities are available for this view.",
       },
 );
+// HA can expose either sensor in a user-selected energy unit.
+const wattHoursPerUnit = new Map([
+  ["mWh", 0.001],
+  ["Wh", 1],
+  ["kWh", 1_000],
+  ["MWh", 1_000_000],
+  ["GWh", 1_000_000_000],
+  ["TWh", 1_000_000_000_000],
+  ["J", 1 / 3600],
+  ["kJ", 1_000 / 3600],
+  ["MJ", 1_000_000 / 3600],
+  ["GJ", 1_000_000_000 / 3600],
+  ["cal", 4.184 / 3600],
+  ["kcal", 4_184 / 3600],
+  ["Mcal", 4_184_000 / 3600],
+  ["Gcal", 4_184_000_000 / 3600],
+]);
+
+function energyInWh(entity: DashboardEntity | null): number | null {
+  const state = entity?.available ? entity.state : undefined;
+  const value = finiteValue(state?.state);
+  const unit = state?.attributes.unit_of_measurement;
+  const scale =
+    typeof unit === "string" ? wattHoursPerUnit.get(unit) : undefined;
+  return value === null || scale === undefined
+    ? null
+    : finiteValue(value * scale);
+}
+
+const calculatedCycles = computed(() => {
+  if (!dashboard) return;
+  const reported = dashboard.entity("sensor", "battery_cycles");
+  const count = finiteValue(reported?.state?.state);
+  if (reported?.available && count !== null && count >= 0) return;
+
+  const charged = energyInWh(dashboard.entity("sensor", "energy_charged"));
+  const capacity = energyInWh(dashboard.entity("sensor", "battery_capacity"));
+  if (charged === null || charged < 0 || capacity === null || capacity <= 0)
+    return;
+
+  const value = formatSavingsNumber(charged / capacity, props.hass, 1);
+  if (value !== null) {
+    return {
+      name: reported?.name ?? text.value.batteryCycles,
+      displayValue: `${value} (${text.value.calculated})`,
+    };
+  }
+});
+
 const definitions: {
   title: "power" | "device";
   entities: readonly (readonly [EntityDomain, string])[];
@@ -66,8 +121,10 @@ const cards = computed(() =>
   definitions
     .map((card) => ({
       ...card,
-      entities: card.entities.filter(([domain, key]) =>
-        dashboard?.entity(domain, key),
+      entities: card.entities.filter(
+        ([domain, key]) =>
+          dashboard?.entity(domain, key) ||
+          (key === "battery_cycles" && calculatedCycles.value),
       ),
     }))
     .filter((card) => card.entities.length),
@@ -136,7 +193,12 @@ const hasEntities = computed(() => hasGauge.value || cards.value.length > 0);
             :entity-key="key"
             :confirm-switch="domain === 'switch' && key === 'storage_switch'"
           />
-          <EntityValue v-else :domain="domain" :entity-key="key" />
+          <EntityValue
+            v-else
+            :domain="domain"
+            :entity-key="key"
+            :display="key === 'battery_cycles' ? calculatedCycles : undefined"
+          />
         </template>
       </div>
     </section>

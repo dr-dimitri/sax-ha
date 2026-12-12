@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DashboardIcon from "./DashboardIcon.vue";
 import {
   tariffFingerprint,
   tariffProfileAttributes,
@@ -750,11 +751,13 @@ watch(tariffVisible, (visible) => {
   <section
     v-if="tariffVisible"
     class="tariff-plan"
-    :class="{ 'tariff-plan--compact': compact }"
+    :class="{ 'tariff-plan--compact': compact, 'sax-card': !compact }"
     :aria-labelledby="`${id}-tariff`"
   >
     <header class="tariff-plan__header">
-      <h2 :id="`${id}-tariff`">{{ text.tariff }}</h2>
+      <h2 class="card-heading" :id="`${id}-tariff`">
+        <DashboardIcon name="tariff" badge />{{ text.tariff }}
+      </h2>
       <EditorActions>
         <button
           ref="editButton"
@@ -1182,11 +1185,6 @@ watch(tariffVisible, (visible) => {
 .tariff-plan {
   min-width: 0;
   padding: 24px;
-  border: var(--ha-card-border-width, 1px) solid
-    var(--ha-card-border-color, var(--divider-color, #e0e0e0));
-  border-radius: var(--ha-card-border-radius, 12px);
-  background: var(--ha-card-background, var(--card-background-color, #fff));
-  box-shadow: var(--ha-card-box-shadow, none);
   color: var(--primary-text-color, #212121);
 }
 .tariff-plan h2 {
@@ -1485,7 +1483,6 @@ watch(tariffVisible, (visible) => {
   padding-bottom: 12px;
   border-bottom: 1px solid var(--divider-color, #ddd);
   margin-bottom: 14px;
-  flex-wrap: nowrap;
 }
 .tariff-plan--compact .tariff-plan__header h2 {
   margin: 0;

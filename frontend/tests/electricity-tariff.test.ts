@@ -371,8 +371,8 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
       const columns = fixture.root.querySelector(".electricity-columns")!;
       expect([...columns.children].map((element) => element.className)).toEqual(
         [
-          "electricity-card electricity-price-card",
-          "electricity-card electricity-charging",
+          "sax-card electricity-card electricity-price-card",
+          "sax-card electricity-card electricity-charging",
         ],
       );
       const prices = columns.children[0]!;
@@ -1218,7 +1218,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
       day: "tomorrow",
     });
     expect(fixture.root.textContent).toContain("noch keine Preise verfügbar");
-    expect(fixture.root.querySelector("svg")).toBeNull();
+    expect(fixture.root.querySelector(".tariff-price-chart svg")).toBeNull();
   });
   it("displays the server calendar date independently of browser and HA time zones", async () => {
     const fixture = await mount({ type: "dynamic" });

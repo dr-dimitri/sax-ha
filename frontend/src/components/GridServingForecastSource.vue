@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DashboardIcon from "./DashboardIcon.vue";
 import EditorActions from "./EditorActions.vue";
 import {
   computed,
@@ -251,7 +252,9 @@ watch(
   >
     <div class="grid-serving-source__header">
       <div>
-        <h3 :id="`${id}-title`">{{ text.title }}</h3>
+        <h3 :id="`${id}-title`">
+          <DashboardIcon name="sun" class="heading-icon" />{{ text.title }}
+        </h3>
         <p v-if="confirmed" class="grid-serving-source__confirmed">
           {{ sourceName }}
         </p>

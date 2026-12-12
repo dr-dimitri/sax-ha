@@ -95,7 +95,9 @@ test("time-of-use groups prices and grid charging into compact responsive cards"
   await expect(panel.locator(".electricity-master input")).toHaveCount(1);
   const details = panel.locator(".electricity-price-details");
   await expect(details).not.toHaveAttribute("open", "");
-  await expect(panel.locator(".electricity-price-card svg")).toBeHidden();
+  await expect(
+    panel.locator(".electricity-price-card .tariff-price-chart svg"),
+  ).toBeHidden();
   await expect(
     panel.locator(".electricity-price-card .tariff-plan"),
   ).toHaveCount(1);
@@ -167,7 +169,9 @@ test("time-of-use groups prices and grid charging into compact responsive cards"
   await showPrices.focus();
   await page.keyboard.press("Enter");
   await expect(details).toHaveAttribute("open", "");
-  await expect(panel.locator(".electricity-price-card svg")).toBeVisible();
+  await expect(
+    panel.locator(".electricity-price-card .tariff-price-chart svg"),
+  ).toBeVisible();
   await expectControlsToFit(panel);
   await page.keyboard.press("Space");
   await expect(details).not.toHaveAttribute("open", "");

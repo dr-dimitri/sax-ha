@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DashboardIcon from "../components/DashboardIcon.vue";
 import { computed, inject, useId } from "vue";
 import EntityControl from "../components/EntityControl.vue";
 import EntityValue from "../components/EntityValue.vue";
@@ -76,15 +77,25 @@ const text = computed(() =>
     >
       {{ text.empty }}
     </p>
-    <EntityControl v-if="hasSwitch" domain="switch" :entity-key="switchKey" />
+    <EntityControl
+      class="sax-card"
+      v-if="hasSwitch"
+      domain="switch"
+      :entity-key="switchKey"
+    />
     <div v-if="cards.length" class="charging-view__cards">
       <section
         v-for="card in cards"
         :key="card.key"
-        class="charging-view__card"
+        class="charging-view__card sax-card"
         :aria-labelledby="`${id}-${card.key}`"
       >
-        <h2 :id="`${id}-${card.key}`">{{ card.title[language] }}</h2>
+        <h2 class="card-heading" :id="`${id}-${card.key}`">
+          <DashboardIcon
+            :name="card.layout === 'months' ? 'calendar' : 'sun'"
+            badge
+          />{{ card.title[language] }}
+        </h2>
         <TimeWindowControl
           v-if="card.showTimeWindow && card.timeWindow"
           :kind="card.timeWindow"
@@ -129,7 +140,7 @@ const text = computed(() =>
 .charging-view {
   display: grid;
   gap: 20px;
-  margin-top: 24px;
+  margin-top: 12px;
   min-width: 0;
 }
 .charging-view__cards {
@@ -141,11 +152,6 @@ const text = computed(() =>
 .charging-view__card {
   min-width: 0;
   padding: 24px;
-  border: var(--ha-card-border-width, 1px) solid
-    var(--ha-card-border-color, var(--divider-color, #e0e0e0));
-  border-radius: var(--ha-card-border-radius, 12px);
-  background: var(--ha-card-background, var(--card-background-color, #fff));
-  box-shadow: var(--ha-card-box-shadow, none);
   color: var(--primary-text-color, #212121);
 }
 .charging-view__card h2 {

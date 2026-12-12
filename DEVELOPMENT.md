@@ -245,6 +245,14 @@ Unbekannte/nicht verfügbare Zustände, englische Werte, Eingabefelder und
 Service-Payloads erhalten keinen Sprachzusatz. Der dynamische Tarif enthält
 keine Monatsschalter.
 
+Alle Seiten und Vorschauen binden `frontend/src/cards.css` ins Shadow DOM ein.
+Die Klasse `sax-card` verwendet dieselben HA-Theme-Werte wie die Übersicht.
+Die geringe CSS-Spezifität der Regel lässt den Verlauf der Speicherkarte
+bestehen. Innenliegende Abschnitte verwenden einfache Trennlinien.
+`DashboardIcon.vue` liefert die Symbole mit optionaler Farbfläche.
+`SectionArt.vue` zeichnet die fünf Illustrationen neben den Seitentiteln.
+Beide verwenden lokale SVGs und bleiben für Screenreader ausgeblendet.
+
 In den Gerätedetails folgen auf die Skalen die Karten Leistung und Gerät.
 `Panel.ce.vue` stellt die CSS-Container `sax-panel` und `sax-content` bereit.
 Die Ansichten wechseln ab 860 px Inhaltsbreite in ihr kompaktes Desktoplayout;

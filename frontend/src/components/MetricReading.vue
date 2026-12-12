@@ -7,12 +7,12 @@ const parts = computed(() =>
 );
 </script>
 <template>
-  <strong
+  <strong class="metric-reading"
     >{{ parts?.[1] ?? value }}<small v-if="parts">{{ parts[2] }}</small></strong
   >
 </template>
 <style>
-.overview small {
+.metric-reading small {
   font-size: max(14px, 0.64em);
   font-weight: 450;
   letter-spacing: 0;

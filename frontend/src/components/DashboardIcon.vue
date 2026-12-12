@@ -8,6 +8,13 @@ const paths = {
   sun: "M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M16.5 12a4.5 4.5 0 1 0-9 0 4.5 4.5 0 1 0 9 0",
   savings:
     "M6 17c-2-1-3-3-3-5 0-4 3-7 8-7h2l5-2-1 5 2 2h2v5h-2l-2 2v3h-3v-2H9v2H6zM9 8h3m3 3h.1M3 12l-2-2",
+  calendar:
+    "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4m10-4v4M3 10h18m-13 5 2.5 2.5L16 13",
+  chart: "M3 3v17a1 1 0 0 0 1 1h17M6 15l5-5 4 3 6-7m-5 0h5v5",
+  clock: "M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0M12 6.5V12l3.5 2",
+  plug: "M8 3v5m8-5v5M5 8h14M6 8v3a6 6 0 0 0 12 0V8m-6 9v4",
+  plus: "M12 5v14M5 12h14",
+  download: "M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3",
   next: "m9 6 6 6-6 6",
   device:
     "M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3",
@@ -15,11 +22,12 @@ const paths = {
   grid: "M4 20 20 4M8 4h12v12",
   temperature: "M9 13V5a3 3 0 0 1 6 0v8a5 5 0 1 1-6 0M12 17v-6",
 } as const;
-defineProps<{ name: keyof typeof paths }>();
+defineProps<{ name: keyof typeof paths; badge?: boolean }>();
 </script>
 <template>
   <svg
     class="dashboard-icon"
+    :class="badge && ['card-icon', 'card-icon--' + name]"
     width="20"
     height="20"
     viewBox="0 0 24 24"
@@ -36,5 +44,40 @@ defineProps<{ name: keyof typeof paths }>();
 <style>
 .dashboard-icon {
   flex: none;
+}
+.heading-icon {
+  margin-inline-end: 7px;
+  vertical-align: -0.24em;
+  color: var(--sax-green, var(--primary-color, #006e5c));
+}
+.card-icon {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 11px;
+  border-radius: 14px;
+  color: var(--sax-green, var(--primary-color, #006e5c));
+  background: color-mix(
+    in srgb,
+    currentColor 11%,
+    var(--sax-surface, var(--card-background-color, #fff))
+  );
+}
+.card-icon--tariff {
+  color: color-mix(in srgb, #9167fe 65%, var(--primary-text-color, #152e32));
+}
+.card-icon--sun {
+  color: color-mix(in srgb, #ef8800 65%, var(--primary-text-color, #152e32));
+}
+.card-icon--calendar,
+.card-icon--chart {
+  color: color-mix(in srgb, #398bff 65%, var(--primary-text-color, #152e32));
+}
+@container sax-content (max-width: 679px) {
+  .card-icon {
+    width: 39px;
+    height: 39px;
+    padding: 8.5px;
+  }
 }
 </style>

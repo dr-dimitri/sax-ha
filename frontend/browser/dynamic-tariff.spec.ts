@@ -661,7 +661,7 @@ test("dynamic setup matches the time-of-use groups and keeps price detail option
   const prices = panel.locator(".electricity-price-card");
   const details = prices.locator(".electricity-price-details");
   await expect(details).not.toHaveAttribute("open", "");
-  await expect(prices.locator("svg")).toBeHidden();
+  await expect(prices.locator(".tariff-price-chart svg")).toBeHidden();
   await expect(
     panel.locator(".electricity-charging > .electricity-activation"),
   ).toHaveCount(1);
@@ -709,7 +709,7 @@ test("dynamic setup matches the time-of-use groups and keeps price detail option
   const summary = details.locator(":scope > summary");
   await summary.focus();
   await page.keyboard.press("Enter");
-  await expect(prices.locator("svg")).toBeVisible();
+  await expect(prices.locator(".tariff-price-chart svg")).toBeVisible();
   await prices
     .getByRole("button", { name: english ? "Tomorrow" : "Morgen", exact: true })
     .click();

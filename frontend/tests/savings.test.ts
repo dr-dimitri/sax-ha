@@ -388,7 +388,7 @@ describe("REQ-VUE-SAVINGS: economics view", () => {
   });
   it("shows an honest empty Recorder result and keeps zero distinct from missing", async () => {
     const { root } = await mount({ response: result(null) });
-    expect(root.querySelector("svg")).toBeNull();
+    expect(root.querySelector(".savings-chart")).toBeNull();
     expect(root.textContent).toContain("keine Recorder-Daten");
     expect(root.textContent).not.toContain("0,00 €");
     const zero = await mount({ response: result(0) });
@@ -493,7 +493,7 @@ describe("REQ-VUE-SAVINGS: economics view", () => {
     expect(callWS).toHaveBeenCalledTimes(1);
     submit(root, "2026-03-01", "2026-03-10");
     await flush();
-    expect(root.querySelector("svg")).toBeNull();
+    expect(root.querySelector(".savings-chart")).toBeNull();
     submit(root, "2026-03-11", "2026-03-29");
     await flush();
     pending[2].resolve(result(-8, "2026-03-11", "2026-03-29"));
@@ -545,7 +545,7 @@ describe("REQ-VUE-SAVINGS: economics view", () => {
     expect(root.querySelector('[role="alert"]')?.textContent).toContain(
       "Recorder-Statistik ist derzeit nicht verfügbar",
     );
-    expect(root.querySelector("svg")).toBeNull();
+    expect(root.querySelector(".savings-chart")).toBeNull();
     expect(root.querySelector(".savings-periods")?.textContent).not.toContain(
       "-12,35",
     );
@@ -593,7 +593,7 @@ describe("REQ-VUE-SAVINGS: economics view", () => {
     await fixture.recorder();
     expect(fixture.callWS).toHaveBeenCalledTimes(2);
     await fixture.event("disconnected");
-    expect(fixture.root.querySelector("svg")).toBeNull();
+    expect(fixture.root.querySelector(".savings-chart")).toBeNull();
     await fixture.event("ready");
     expect(fixture.callWS.mock.calls.length).toBeGreaterThanOrEqual(3);
     fixture.app.unmount();
@@ -607,7 +607,7 @@ describe("REQ-VUE-SAVINGS: economics view", () => {
     await fixture.metadata(["economics_net_savings"]);
     fixture.pending[0].resolve(result(999));
     await flush();
-    expect(fixture.root.querySelector("svg")).toBeNull();
+    expect(fixture.root.querySelector(".savings-chart")).toBeNull();
     expect(fixture.root.textContent).not.toContain("999,00 €");
   });
   it("formats English copy and respects HA timezone and decimal preferences", async () => {

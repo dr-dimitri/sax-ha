@@ -142,7 +142,7 @@ zeigt den Einfluss des Verbrauchs. **Als PDF exportieren** öffnet den Druckdial
 4. Schalte **Automatische Netzladung** ein. Unter **Ladeplanung** siehst du,
    ob und wann der Speicher lädt. Der Haken zeigt die gespeicherte Einstellung.
 
-![Laden mit bestätigtem Netzladeziel, Automatik, Ladeplanung und Ladepause](docs/images/vue-laden-desktop-light-de.png)
+![Laden mit den Karten für Netzladung und Ladepause. Das Steckersymbol kennzeichnet die Netzladung, die Sonne die Ladepause.](docs/images/vue-laden-desktop-light-de.png)
 
 ### Welche Ladeweise passt zu mir?
 

@@ -189,7 +189,7 @@ const hasEntities = computed(
       :base-path="basePath"
       @navigate="(event, target) => emit('navigate', event, target)"
     />
-    <details class="device-details" v-if="hasDetails" ref="details">
+    <details class="device-details sax-card" v-if="hasDetails" ref="details">
       <summary>
         <DashboardIcon name="device" />{{ text.details
         }}<span v-if="storageEvent" class="device-caption">{{
@@ -221,11 +221,13 @@ const hasEntities = computed(
         <section
           v-for="card in cards"
           :key="card.title"
-          class="general-view__card"
+          class="general-view__card sax-card"
           :class="`general-view__card--${card.title}`"
           :aria-labelledby="`${id}-${card.title}`"
         >
-          <h2 :id="`${id}-${card.title}`">{{ text[card.title] }}</h2>
+          <h2 class="card-heading" :id="`${id}-${card.title}`">
+            <DashboardIcon :name="card.title" badge />{{ text[card.title] }}
+          </h2>
           <div class="general-view__rows">
             <template
               v-for="[domain, key] in card.entities"
@@ -315,11 +317,6 @@ const hasEntities = computed(
 .general-view__card {
   min-width: 0;
   padding: 24px;
-  border: var(--ha-card-border-width, 1px) solid
-    var(--ha-card-border-color, var(--divider-color, #e0e0e0));
-  border-radius: var(--ha-card-border-radius, 12px);
-  background: var(--ha-card-background, var(--card-background-color, #fff));
-  box-shadow: var(--ha-card-box-shadow, none);
   color: var(--primary-text-color, #212121);
 }
 .general-view__card h2 {

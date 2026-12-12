@@ -36,6 +36,91 @@ test.afterEach(({ page }) => {
   expect(pageErrors.get(page)).toEqual([]);
 });
 
+test("cards share the overview frame and icons even when HA dividers differ", async ({
+  page,
+}) => {
+  const panel = page.locator("sax-power-vue-panel");
+  await panel.evaluate((host) => {
+    const style = (host as HTMLElement).style;
+    style.setProperty("--ha-card-border-color", "rgb(62, 70, 77)");
+    style.setProperty("--divider-color", "rgb(25, 38, 48)");
+    style.setProperty("--ha-card-border-radius", "19px");
+    style.setProperty(
+      "--ha-card-box-shadow",
+      "inset 0 1px 5px rgba(62, 70, 77, 0.3)",
+    );
+  });
+  const appearance = (element: Element) => {
+    const style = getComputedStyle(element);
+    return {
+      border: style.borderTop,
+      radius: style.borderRadius,
+      shadow: style.boxShadow,
+      background: style.backgroundColor,
+    };
+  };
+  const link = panel.locator(".overview-links a").first();
+  const frame = await link.evaluate(appearance);
+  expect(frame.border).toBe("1px solid rgb(62, 70, 77)");
+  expect(frame.radius).toBe("19px");
+  expect(frame.shadow).toContain("inset");
+  await expect(panel.locator(".storage-summary")).toHaveCSS(
+    "background-image",
+    /linear-gradient/,
+  );
+  const icon = (element: Element) => ({
+    path: element.querySelector("path")?.getAttribute("d"),
+    fill: getComputedStyle(element).backgroundColor,
+    color: getComputedStyle(element).color,
+    width: getComputedStyle(element).width,
+  });
+  const reference = new Map<string, ReturnType<typeof icon>>();
+  for (const name of ["sun", "tariff", "savings"])
+    reference.set(
+      name,
+      await panel.locator(".overview-links .card-icon--" + name).evaluate(icon),
+    );
+  for (const [path, selector, name] of [
+    [
+      "laden",
+      ".electricity-charging, .electricity-pause, .electricity-tariff-bar",
+      "sun",
+    ],
+    [
+      "netzdienliches-laden",
+      ".charging-view > form, .charging-view__card",
+      "sun",
+    ],
+    ["stromtarif", ".electricity-charging, .electricity-price-card", "tariff"],
+    ["tarifvergleich", ".comparison-tools", null],
+    ["ersparnis", ".savings-card, .savings-tariff", "savings"],
+  ] as const) {
+    await panel
+      .locator(`nav a[href$='/${path}'], .page-title a[href$='/${path}']`)
+      .click();
+    await expect(
+      panel.locator("h1 .section-art[aria-hidden=true]"),
+    ).toBeVisible();
+    const cards = panel.locator(selector);
+    await expect(cards.first()).toBeVisible();
+    for (const card of await cards.all())
+      expect(await card.evaluate(appearance), path).toEqual(frame);
+    if (name)
+      expect(
+        await panel.locator(".card-heading .card-icon--" + name).evaluate(icon),
+        path,
+      ).toEqual(reference.get(name));
+    await expect(
+      panel.locator(".card-icon:not([aria-hidden=true])"),
+    ).toHaveCount(0);
+    expect(
+      await panel.evaluate((host) => host.scrollWidth - host.clientWidth),
+      path,
+    ).toBeLessThanOrEqual(1);
+  }
+  await expect(page.locator("#actions")).toHaveText("Keine Aktion");
+});
+
 test("overview links use confirmed values and keep the selected section on subpages", async ({
   page,
 }, testInfo) => {
@@ -678,7 +763,9 @@ test("one dashboard with four main tabs and two subpages, local assets and respo
     await expect(panel.locator(".placeholder")).toHaveCount(0);
     if (tab.path === "stromtarif") {
       await panel.locator(".electricity-price-details > summary").click();
-      await expect(panel.locator(".electricity-price-card svg")).toBeVisible();
+      await expect(
+        panel.locator(".electricity-price-card .tariff-price-chart svg"),
+      ).toBeVisible();
       await testInfo.attach(`vue-${tab.path}-${testInfo.project.name}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: "image/png",

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from scripts import release_metadata
 from scripts.release_metadata import (
     ReleaseMetadataError,
     _manifest_version,
@@ -15,6 +16,7 @@ from scripts.release_metadata import (
     latest_stable_version,
     next_version,
     release_bump,
+    validate_no_release_paths,
     validate_release,
 )
 
@@ -47,6 +49,8 @@ def test_release_bumps_are_calculated_from_latest_stable_tag(
         ["bug"],
         ["release:minor", "release:patch"],
         ["release:snapshot", "release:patch"],
+        ["release:none", "release:patch"],
+        ["release:none", "release:snapshot"],
     ],
 )
 def test_release_requires_exactly_one_release_label(labels: list[str]) -> None:
@@ -108,6 +112,82 @@ def test_snapshot_requires_existing_stable_release() -> None:
     """A snapshot must always identify its stable production baseline."""
     with pytest.raises(ReleaseMetadataError, match="Kein stabiler SemVer-Tag"):
         latest_stable_version(["snapshot-pr-121-0123456789ab"])
+
+
+def test_no_release_rejects_manifest_bump() -> None:
+    with pytest.raises(ReleaseMetadataError, match="beibehalten"):
+        validate_release(
+            labels=["release:none"], tags=["1.0.8"], manifest_version="1.0.9"
+        )
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "custom_components/sax_power/manifest.json",
+        "frontend/src/tabs.ts",
+        "hacs.json",
+        ".github/workflows/snapshot-release.yaml",
+        "docs/example.py",
+    ],
+)
+def test_no_release_rejects_changes_outside_docs_and_release_tooling(path: str) -> None:
+    with pytest.raises(ReleaseMetadataError, match="nicht zulässig"):
+        validate_no_release_paths(["README.md", path])
+
+
+@pytest.mark.parametrize(
+    ("label", "version", "published"),
+    [
+        ("release:none", "1.0.8", ""),
+        ("release:snapshot", "1.0.8", ""),
+        ("release:patch", "1.0.9", "publish=true\ntag=1.0.9\n"),
+    ],
+)
+def test_only_stable_release_emits_publish_outputs(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    label: str,
+    version: str,
+    published: str,
+) -> None:
+    git_outputs = {
+        ("tag", "--list"): "1.0.8\n",
+        (
+            "diff",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            "base",
+            "HEAD",
+            "--",
+        ): (
+            "README.md\0docs/images/dashboard.png\0"
+            ".agents/skills/sax-dashboard-docs/SKILL.md\0"
+        ),
+    }
+    monkeypatch.setattr(
+        release_metadata, "_git_output", lambda *args: git_outputs[args]
+    )
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"version": version}), encoding="utf-8")
+    output = tmp_path / "output"
+    assert (
+        release_metadata.main(
+            [
+                "--labels-json",
+                json.dumps([label]),
+                "--manifest",
+                str(manifest),
+                "--base-ref",
+                "base",
+                "--github-output",
+                str(output),
+            ]
+        )
+        == 0
+    )
+    assert output.read_text(encoding="utf-8") == published
 
 
 @pytest.mark.parametrize("version", ["v1.0.2", "1.0", "01.0.2", "1.0.2-rc.1"])

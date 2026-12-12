@@ -71,7 +71,7 @@ Für die beiden HA-Versionen getrennte Umgebungen mit
 2. Vor Veröffentlichung [Release](.github/workflows/release.yaml) und
    [Snapshot](.github/workflows/snapshot-release.yaml) lesen. Erneut prüfen,
    wenn sie sich ändern. Pro PR genau ein Label wählen. Stabile PRs verwenden
-   `release:major`, `release:minor` oder `release:patch` (auch für Dokumentation).
+   `release:major`, `release:minor` oder `release:patch`.
    Manifestversion aus dem letzten stabilen SemVer-Tag ableiten. Vor dem
    Commit `python scripts/release_metadata.py --labels-json '["release:patch"]'`
    mit passendem Label ausführen.
@@ -79,9 +79,10 @@ Für die beiden HA-Versionen getrennte Umgebungen mit
    stabil, erfolgreiche CI veröffentlicht den getesteten Commit als Prerelease.
    Niemals mit Snapshot-Label mergen. Vor dem Merge stabiles Label setzen,
    Manifest anheben und CI erneut durchlaufen lassen.
-4. Bei einem Auftrag ohne Release keine Version ändern und keinen Snapshot
-   auslösen. Solange die Workflows keinen releasefreien Merge anbieten,
-   den Entwurf offen lassen und die Einschränkung benennen.
+4. Für Dokumentation und die in der Release-Prüfung freigegebenen Dateien
+   nutze `release:none`, wenn kein Release gewünscht ist. Die Manifestversion
+   bleibt stabil. Verwende einen Merge-Commit oder Squash-Merge, damit die
+   Prüfung alle Änderungen des PR erfasst.
 5. Veröffentlichbare Änderungen auf Deutsch im Imperativ mit Begründung
    committen und einen PR gegen `main` erstellen, sofern der Auftrag nicht
    lokal bleibt. Den gesamten Diff einschließlich Nachbesserungen auf

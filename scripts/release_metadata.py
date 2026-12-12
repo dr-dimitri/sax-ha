@@ -15,7 +15,18 @@ RELEASE_LABELS = {
     "release:minor": "minor",
     "release:patch": "patch",
     "release:snapshot": "snapshot",
+    "release:none": "none",
 }
+NO_RELEASE_FILES = {
+    ".github/workflows/ci.yaml",
+    ".github/workflows/release.yaml",
+    "modbus_llm.yaml",
+    "scripts/release_metadata.py",
+    "tests/test_release_metadata.py",
+}
+NO_RELEASE_DOCS = re.compile(
+    r"(?:[^/]+\.md|docs/.+\.(?:md|png)|\.agents/skills/[^/]+/SKILL\.md)"
+)
 STABLE_SEMVER_PATTERN = re.compile(
     r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$"
 )
@@ -66,7 +77,7 @@ def latest_stable_version(tags: Sequence[str]) -> str:
         if (match := STABLE_SEMVER_PATTERN.fullmatch(tag)) is not None
     ]
     if not stable_versions:
-        raise ReleaseMetadataError("Kein stabiler SemVer-Tag für Snapshot gefunden.")
+        raise ReleaseMetadataError("Kein stabiler SemVer-Tag gefunden.")
     return ".".join(str(part) for part in max(stable_versions))
 
 
@@ -90,6 +101,14 @@ def validate_release(
 ) -> str:
     """Validate all release inputs and return the expected release version."""
     bump = release_bump(labels)
+    if bump == "none":
+        expected_version = latest_stable_version(tags)
+        if manifest_version != expected_version:
+            raise ReleaseMetadataError(
+                "release:none muss die stabile Manifest-Version beibehalten: "
+                f"{manifest_version} != {expected_version}."
+            )
+        return expected_version
     if bump == "snapshot":
         expected_version = latest_stable_version(tags)
         if STABLE_SEMVER_PATTERN.fullmatch(manifest_version) is None:
@@ -119,6 +138,13 @@ def validate_release(
     return expected_version
 
 
+def validate_no_release_paths(paths: Sequence[str]) -> None:
+    """Keep package changes out of a pull request without a release."""
+    for path in paths:
+        if path not in NO_RELEASE_FILES and not NO_RELEASE_DOCS.fullmatch(path):
+            raise ReleaseMetadataError(f"release:none ist für {path!r} nicht zulässig.")
+
+
 def _git_output(*arguments: str) -> str:
     result = subprocess.run(
         ("git", *arguments),
@@ -126,7 +152,7 @@ def _git_output(*arguments: str) -> str:
         capture_output=True,
         text=True,
     )
-    return result.stdout.strip()
+    return result.stdout
 
 
 def _parse_labels(labels_json: str) -> list[str]:
@@ -161,6 +187,7 @@ def _parser() -> argparse.ArgumentParser:
         default=Path("custom_components/sax_power/manifest.json"),
     )
     parser.add_argument("--expected-commit")
+    parser.add_argument("--base-ref")
     parser.add_argument("--github-output", type=Path)
     return parser
 
@@ -170,11 +197,28 @@ def main(argv: Sequence[str] | None = None) -> int:
     arguments = _parser().parse_args(argv)
     try:
         labels = _parse_labels(arguments.labels_json)
+        bump = release_bump(labels)
         tags = _git_output("tag", "--list").splitlines()
         if arguments.expected_commit:
-            actual_commit = _git_output("rev-parse", "HEAD")
-            expected_commit = _git_output("rev-parse", arguments.expected_commit)
+            actual_commit = _git_output("rev-parse", "HEAD").strip()
+            expected_commit = _git_output(
+                "rev-parse", arguments.expected_commit
+            ).strip()
             ensure_commit_matches(actual_commit, expected_commit)
+
+        if bump == "none":
+            if not arguments.base_ref:
+                raise ReleaseMetadataError("release:none benötigt --base-ref.")
+            paths = _git_output(
+                "diff",
+                "--name-only",
+                "--no-renames",
+                "-z",
+                arguments.base_ref,
+                "HEAD",
+                "--",
+            ).split("\0")
+            validate_no_release_paths(paths[:-1])
 
         version = validate_release(
             labels=labels,
@@ -191,7 +235,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(f"Release-Metadaten sind konsistent: {version}")
     if arguments.github_output:
         with arguments.github_output.open("a", encoding="utf-8") as output:
-            output.write(f"tag={version}\n")
+            if bump in {"major", "minor", "patch"}:
+                output.write(f"publish=true\ntag={version}\n")
     return 0
 
 

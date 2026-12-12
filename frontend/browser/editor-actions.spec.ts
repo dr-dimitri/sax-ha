@@ -68,6 +68,8 @@ test("all editors pair Apply on the left with Cancel on the right without wrappi
   const panel = page.locator("sax-power-vue-panel");
   const cancel = english ? "Cancel" : "Abbrechen";
   const edit = english ? "Edit" : "Bearbeiten";
+  await panel.locator(".storage-limit summary").click();
+  await panel.locator(".device-details summary").click();
   await expectPairs(panel);
   await panel.locator(".entity-control:has(dialog) input").click();
   await expect(panel.locator("dialog")).toBeVisible();
@@ -76,7 +78,9 @@ test("all editors pair Apply on the left with Cancel on the right without wrappi
     .locator("dialog")
     .getByRole("button", { name: cancel, exact: true })
     .click();
-  await panel.locator("nav a[href$='/netzdienliches-laden']").click();
+  await panel
+    .locator(".overview-links a[href$='/netzdienliches-laden']")
+    .click();
   await panel
     .locator(".grid-serving-source")
     .getByRole("button", { name: edit, exact: true })

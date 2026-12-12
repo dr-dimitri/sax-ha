@@ -1,0 +1,580 @@
+<script setup lang="ts">
+import { computed, inject, ref, watch } from "vue";
+import { SAX_DASHBOARD_KEY, type DashboardEntity } from "../ha";
+import {
+  finiteValue,
+  formatSavingsNumber,
+  useSavingsStatistics,
+} from "../savings";
+import { timeSeconds } from "../time";
+import type { HomeAssistant } from "../types";
+import BatteryLevel from "./BatteryLevel.vue";
+import DashboardIcon from "./DashboardIcon.vue";
+import MetricReading from "./MetricReading.vue";
+import type { PagePath } from "../tabs";
+import EntityControl from "./EntityControl.vue";
+
+const props = defineProps<{
+  hass?: HomeAssistant;
+  entryId?: string;
+  basePath?: string;
+}>();
+defineEmits<{ navigate: [event: MouseEvent, target: string] }>();
+const dashboard = inject(SAX_DASHBOARD_KEY)!;
+const de = computed(() => dashboard.language.value === "de");
+const text = computed(() =>
+  de.value
+    ? {
+        charging: "Lädt mit",
+        discharging: "Entlädt mit",
+        idle: "Weder Ladung noch Entladung",
+        limit: "Ladegrenze",
+        feed: "Einspeisung",
+        draw: "Netzbezug",
+        grid: "Netzleistung",
+        temperature: "Zelltemperatur",
+        tariff: "Strompreis",
+        pause: "Ladepause",
+        off: "Aus",
+        active: "Jetzt aktiv",
+        today: "Bilanz heute",
+        missing: "Nicht verfügbar",
+        loading: "Wird geladen …",
+        unknown: "Unbekannt",
+        partial: "Daten unvollständig",
+        setup: "Tarif einrichten",
+        disabled: "Deaktiviert",
+      }
+    : {
+        charging: "Charging at",
+        discharging: "Discharging at",
+        idle: "No power flow",
+        limit: "Charge limit",
+        feed: "Grid export",
+        draw: "Grid import",
+        grid: "Grid power",
+        temperature: "Cell temperature",
+        tariff: "Electricity price",
+        pause: "Charging pause",
+        off: "Off",
+        active: "Active now",
+        today: "Net savings today",
+        missing: "Unavailable",
+        loading: "Loading …",
+        unknown: "Unknown",
+        partial: "Incomplete data",
+        setup: "Set up tariff",
+        disabled: "Disabled",
+      },
+);
+const sensor = (key: string) => computed(() => dashboard.entity("sensor", key));
+const soc = sensor("soc");
+const grid = sensor("smartmeter_power");
+const temp = sensor("storage_max_cell_temp");
+const limit = computed(() => dashboard.entity("number", "max_soc"));
+const editor = ref<HTMLDetailsElement>();
+watch(
+  [editor, () => limit.value?.pending || limit.value?.error],
+  ([details, feedback]) => {
+    if (feedback && details) details.open = true;
+  },
+);
+const charging = sensor("charge_power");
+const discharging = sensor("discharge_power");
+const price = sensor("economics_current_import_price");
+const net = sensor("economics_net_savings");
+const status = sensor("economics_status");
+const disabled = computed(
+  () => status.value?.available && status.value.state?.state === "disabled",
+);
+const pause = computed(() =>
+  dashboard.entity("switch", "grid_serving_enabled"),
+);
+const active = computed(() =>
+  dashboard.entity("binary_sensor", "grid_serving_active"),
+);
+const start = computed(() => dashboard.entity("time", "grid_serving_start"));
+const end = computed(() => dashboard.entity("time", "grid_serving_end"));
+const numeric = (entity: DashboardEntity | null) =>
+  entity?.available ? finiteValue(entity.state?.state) : null;
+const reading = (entity: DashboardEntity) =>
+  entity.available && numeric(entity) === null
+    ? text.value.unknown
+    : entity.displayValue;
+const level = computed(() => numeric(soc.value));
+const gridValue = computed(() => numeric(grid.value));
+const gridLabel = computed(() => {
+  const value = gridValue.value;
+  return value === null || value === 0
+    ? text.value.grid
+    : value < 0
+      ? text.value.feed
+      : text.value.draw;
+});
+function power(entity: DashboardEntity): string {
+  const value = numeric(entity);
+  if (value === null) return reading(entity);
+  const unit = entity.state?.attributes.unit_of_measurement;
+  if (unit === "W" || unit === "kW" || unit === "MW") {
+    const watts =
+      Math.abs(value) * (unit === "MW" ? 1e6 : unit === "kW" ? 1e3 : 1);
+    if (watts >= 1000)
+      return formatSavingsNumber(watts / 1000, props.hass) + " kW";
+    return (
+      formatSavingsNumber(watts, props.hass, Number.isInteger(watts) ? 0 : 2) +
+      " W"
+    );
+  }
+  return entity.displayValue;
+}
+const flow = computed(() => {
+  const charge = numeric(charging.value),
+    discharge = numeric(discharging.value);
+  if (charge !== null && charge > 0 && !(discharge !== null && discharge > 0))
+    return text.value.charging + " " + power(charging.value!);
+  if (discharge !== null && discharge > 0 && !(charge !== null && charge > 0))
+    return text.value.discharging + " " + power(discharging.value!);
+  if (charge === 0 && discharge === 0) return text.value.idle;
+  return null;
+});
+function clock(entity: DashboardEntity | null) {
+  const value = entity?.available ? entity.state?.state : undefined;
+  if (!value || timeSeconds(value) === null) return null;
+  return value.endsWith(":00") && value.length === 8
+    ? value.slice(0, 5)
+    : value;
+}
+const pauseTime = computed(() => {
+  const enabled = pause.value?.available ? pause.value.state?.state : null;
+  if (enabled === "off") return text.value.off;
+  if (enabled !== "on") return text.value.missing;
+  const from = clock(start.value),
+    to = clock(end.value);
+  return from && to ? from + " – " + to : text.value.missing;
+});
+// REQ-VUE-GENERAL: use the same Recorder calendar period as the savings page.
+const statistics = useSavingsStatistics(
+  () => props.hass,
+  () => props.entryId,
+  () => (disabled.value ? undefined : net.value?.metadata.entity_id),
+);
+const today = computed(() => {
+  if (disabled.value) return text.value.disabled;
+  const result = statistics.data.value;
+  if (statistics.loading.value) return text.value.loading;
+  if (
+    !net.value?.available ||
+    result?.status !== "ok" ||
+    result.entity_id !== net.value.metadata.entity_id
+  )
+    return text.value.missing;
+  const amount = formatSavingsNumber(result.periods.day.change, props.hass);
+  return amount === null ? text.value.missing : amount + " €";
+});
+const shortcuts = computed(() => {
+  const items: {
+    path: PagePath;
+    icon: "tariff" | "sun" | "savings";
+    label: string;
+    value: string;
+    note?: string | null;
+  }[] = [];
+  if (price.value) {
+    const value = formatSavingsNumber(numeric(price.value), props.hass);
+    items.push({
+      path: "stromtarif",
+      icon: "tariff",
+      label: text.value.tariff,
+      value:
+        value !== null
+          ? value + " ct/kWh"
+          : disabled.value
+            ? text.value.setup
+            : reading(price.value),
+    });
+  }
+  if (pause.value)
+    items.push({
+      path: "netzdienliches-laden",
+      icon: "sun",
+      label: text.value.pause,
+      value: pauseTime.value,
+      note:
+        active.value?.available && active.value.state?.state === "on"
+          ? text.value.active
+          : null,
+    });
+  if (net.value)
+    items.push({
+      path: "ersparnis",
+      icon: "savings",
+      label: text.value.today,
+      value: today.value,
+      note:
+        !disabled.value &&
+        !statistics.loading.value &&
+        status.value &&
+        status.value.state?.state !== "active" &&
+        today.value !== text.value.missing
+          ? text.value.partial
+          : null,
+    });
+  return items;
+});
+const hasBattery = computed(
+  () => soc.value || grid.value || temp.value || limit.value || flow.value,
+);
+const href = (path: PagePath) =>
+  (props.basePath ?? "/sax-power-vue") + "/" + path;
+</script>
+<template>
+  <div class="overview" v-if="hasBattery || shortcuts.length">
+    <div v-if="hasBattery" class="storage-summary">
+      <div v-if="soc || flow || limit" class="storage-main">
+        <div class="storage-info">
+          <template v-if="soc">
+            <h2>{{ soc.name }}</h2>
+            <MetricReading
+              class="storage-level"
+              :class="{ 'storage-level--missing': level === null }"
+              :value="reading(soc)"
+            />
+          </template>
+          <div v-if="flow" class="storage-flow">
+            <DashboardIcon name="power" />{{ flow }}
+          </div>
+          <details v-if="limit" class="storage-limit" ref="editor">
+            <summary>
+              {{ text.limit }} {{ reading(limit) }}<DashboardIcon name="next" />
+            </summary>
+            <EntityControl domain="number" entity-key="max_soc" />
+          </details>
+        </div>
+        <BatteryLevel v-if="level !== null" :value="level" />
+      </div>
+      <div v-if="grid || temp" class="storage-facts">
+        <div v-if="grid">
+          <span
+            ><DashboardIcon
+              name="grid"
+              :class="{ 'grid-import': gridValue !== null && gridValue > 0 }"
+            />{{ gridLabel }}</span
+          >
+          <MetricReading :value="power(grid)" />
+        </div>
+        <div v-if="temp">
+          <span
+            ><DashboardIcon name="temperature" />{{ text.temperature }}</span
+          >
+          <MetricReading :value="reading(temp)" />
+        </div>
+      </div>
+    </div>
+    <div v-if="shortcuts.length" class="overview-links">
+      <a
+        v-for="item in shortcuts"
+        :key="item.path"
+        :href="href(item.path)"
+        @click="$emit('navigate', $event, href(item.path))"
+      >
+        <span class="overview-icon" :class="'overview-icon--' + item.icon"
+          ><DashboardIcon :name="item.icon"
+        /></span>
+        <span class="overview-value"
+          ><span>{{ item.label }}</span
+          ><MetricReading :value="item.value" /><span v-if="item.note">{{
+            item.note
+          }}</span></span
+        >
+        <DashboardIcon name="next" />
+      </a>
+    </div>
+  </div>
+</template>
+<style>
+.overview {
+  --inset: clamp(18px, 3cqi, 36px);
+  display: grid;
+  gap: 18px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.overview > *,
+.storage-info,
+.storage-facts > *,
+.overview-value {
+  min-width: 0;
+}
+.storage-summary,
+.overview-links a,
+.device-details {
+  border-radius: var(--sax-radius);
+  background: var(--sax-surface);
+  border: 1px solid var(--sax-border);
+  box-shadow: var(--sax-shadow);
+}
+.storage-summary {
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(
+    112deg,
+    color-mix(in srgb, #00bb85 5%, var(--sax-surface)),
+    color-mix(in srgb, #00b09c 19%, var(--sax-surface))
+  );
+  border-color: color-mix(in srgb, #00bb85 14%, var(--sax-border));
+}
+.storage-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  position: relative;
+  padding: 18px 1% 18px var(--inset);
+}
+.storage-main::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(26deg, transparent 0 23px, #559a8e18 23px 24px),
+    repeating-linear-gradient(-26deg, transparent 0 23px, #559a8e18 23px 24px);
+  mask-image: linear-gradient(90deg, transparent 28%, #000);
+  pointer-events: none;
+}
+.storage-info {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 10px;
+}
+.storage-info h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 500;
+}
+.storage-level {
+  font-size: clamp(40px, 6.8cqi, 80px);
+  letter-spacing: -0.06em;
+  line-height: 1.05;
+  font-weight: 550;
+}
+.storage-level--missing {
+  font-size: 23px;
+  letter-spacing: -0.03em;
+}
+.storage-flow,
+.storage-facts span,
+.storage-limit summary,
+.device-details summary,
+.device-caption {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.storage-flow {
+  color: var(--sax-green);
+  font-size: 16px;
+  font-weight: 500;
+}
+.storage-flow svg {
+  fill: currentColor;
+  width: 17px;
+}
+.storage-limit {
+  margin-top: 7px;
+  max-width: 100%;
+}
+.storage-limit summary,
+.device-details summary {
+  cursor: pointer;
+  font-weight: 500;
+  min-height: 44px;
+  list-style: none;
+}
+.storage-limit summary::-webkit-details-marker,
+.device-details summary::-webkit-details-marker {
+  display: none;
+}
+.storage-limit summary {
+  width: fit-content;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--sax-surface);
+  border: 1px solid var(--sax-border);
+}
+.storage-limit summary svg {
+  width: 16px;
+}
+.storage-limit[open] summary svg,
+.device-details[open] summary > svg:last-child {
+  transform: rotate(90deg);
+}
+.storage-limit[open] .entity-control {
+  margin-top: 12px;
+}
+.storage-main:has(.storage-limit[open]) {
+  padding-right: var(--inset);
+}
+.storage-main:has(.storage-limit[open]) .storage-info {
+  width: 100%;
+}
+.storage-main:has(.storage-limit[open]) .battery-level {
+  display: none;
+}
+.battery-level {
+  flex: none;
+  width: 47%;
+  max-width: 280px;
+  position: relative;
+}
+.storage-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 20px var(--inset);
+  background: color-mix(in srgb, var(--sax-surface) 56%, transparent);
+  border-top: 1px solid var(--sax-border);
+  border-radius: 0 0 var(--sax-radius) var(--sax-radius);
+}
+.storage-facts > div:only-child {
+  grid-column: 1/-1;
+}
+.storage-facts > div + div {
+  border-left: 1px solid var(--sax-border);
+  padding-left: var(--inset);
+}
+.storage-facts span,
+.overview-value span {
+  color: var(--sax-muted);
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.storage-facts .dashboard-icon {
+  width: 17px;
+}
+.grid-import {
+  transform: rotate(180deg);
+}
+.storage-facts strong,
+.overview-value strong {
+  display: block;
+  margin-top: 3px;
+  font-size: clamp(22px, 2.7cqi, 29px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+.overview-links {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 14px;
+}
+.overview-links a {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.8cqi, 22px);
+  padding: 16px clamp(14px, 2.4cqi, 26px);
+  text-decoration: none;
+  color: inherit;
+  min-height: 88px;
+}
+.overview-links a:hover,
+.storage-limit summary:hover,
+.device-details summary:hover {
+  background: color-mix(in srgb, var(--sax-green) 5%, var(--sax-surface));
+}
+.overview-links a > svg,
+.device-details summary > svg:last-child {
+  color: var(--sax-muted);
+  margin-left: auto;
+}
+.overview-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  color: var(--sax-green);
+  background: color-mix(in srgb, currentColor 11%, var(--sax-surface));
+}
+.overview-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.overview-icon--tariff {
+  color: color-mix(in srgb, #9167fe 65%, var(--primary-text-color, #152e32));
+}
+.overview-icon--sun {
+  color: color-mix(in srgb, #ef8800 65%, var(--primary-text-color, #152e32));
+}
+@container sax-content (min-width:680px) {
+  .overview:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+}
+@container sax-content (max-width:679px) {
+  .overview {
+    gap: 12px;
+  }
+  .storage-main {
+    padding-block: 15px;
+  }
+  .storage-info {
+    gap: 7px;
+  }
+  .storage-level:not(.storage-level--missing) {
+    font-size: clamp(36px, 11cqi, 54px);
+  }
+  .storage-info h2,
+  .storage-flow {
+    font-size: 14px;
+  }
+  .storage-limit summary {
+    font-size: 14px;
+    padding: 4px 8px;
+    gap: 3px;
+  }
+  .storage-facts {
+    padding: 14px var(--inset);
+    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .storage-facts > div + div {
+    padding-left: 12px;
+  }
+  .storage-facts span {
+    gap: 4px;
+  }
+  .storage-facts strong {
+    font-size: 21px;
+  }
+  .overview-links {
+    gap: 9px;
+  }
+  .overview-links a {
+    padding: 11px 16px;
+    min-height: 76px;
+  }
+  .overview-value strong {
+    font-size: 20px;
+  }
+  .overview-icon {
+    width: 39px;
+    height: 39px;
+  }
+}
+@container sax-content (max-width:360px) {
+  .storage-facts span svg {
+    display: none;
+  }
+  .storage-flow {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .battery-level {
+    width: 41%;
+  }
+}
+</style>

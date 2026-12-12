@@ -269,9 +269,9 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
       ].map((item) => item.textContent),
     ).toEqual(
       [
+        "max_soc",
         "soc",
         "storage_max_cell_temp",
-        "max_soc",
         "charge_power",
         "discharge_power",
         "smartmeter_power",
@@ -310,6 +310,65 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
     expect(root.textContent).toContain("Netzleistung");
     expect(root.textContent).toContain("Steuermodus");
     expect(root.querySelectorAll("input")).toHaveLength(2);
+    expect(callService).not.toHaveBeenCalled();
+  });
+
+  it("keeps live summaries readable before opening the controls and handles power direction", async () => {
+    const { root, update, callService } = await mount({
+      values: {
+        soc: "63.5",
+        max_soc: "80",
+        charge_power: "1820",
+        discharge_power: "0",
+        smartmeter_power: "-420",
+      },
+    });
+    expect(root.querySelector(".storage-level")?.textContent).toBe("63,5 %");
+    expect(root.querySelector(".storage-flow")?.textContent).toBe(
+      "Lädt mit 1,82 kW",
+    );
+    expect(root.querySelector(".storage-facts")?.textContent).toContain(
+      "Einspeisung420 W",
+    );
+    expect(
+      root.querySelector<HTMLDetailsElement>(".device-details")?.open,
+    ).toBe(false);
+    expect(root.querySelector<HTMLDetailsElement>(".storage-limit")?.open).toBe(
+      false,
+    );
+    expect(root.querySelector(".storage-limit summary")?.textContent).toContain(
+      "80 %",
+    );
+    await update("max_soc", "90");
+    expect(root.querySelector(".storage-limit summary")?.textContent).toContain(
+      "90 %",
+    );
+    await update("smartmeter_power", "1600");
+    expect(root.querySelector(".storage-facts")?.textContent).toContain(
+      "Netzbezug1,60 kW",
+    );
+    await update("smartmeter_power", "-0.003", "kW");
+    expect(root.querySelector(".storage-facts")?.textContent).toContain(
+      "Einspeisung3 W",
+    );
+    await update("charge_power", "0");
+    await update("discharge_power", "780");
+    expect(root.querySelector(".storage-flow")?.textContent).toBe(
+      "Entlädt mit 780 W",
+    );
+    await update("soc", "19");
+    expect(root.querySelector(".battery-level--low")).not.toBeNull();
+    await update("soc", "20");
+    expect(root.querySelector(".battery-level--medium")).not.toBeNull();
+    await update("soc", "unavailable");
+    expect(root.querySelector(".battery-level")).toBeNull();
+    expect(root.querySelector(".storage-level")?.textContent).toBe(
+      "Nicht verfügbar",
+    );
+    await update("smartmeter_power", "unknown");
+    expect(root.querySelector(".storage-facts")?.textContent).toContain(
+      "NetzleistungUnbekannt",
+    );
     expect(callService).not.toHaveBeenCalled();
   });
 
@@ -614,7 +673,7 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
       "Leistung",
     );
     expect(root.querySelector("input")).toBeNull();
-    expect(root.textContent).not.toContain("Gerät");
+    expect(root.querySelector(".general-view__card--device")).toBeNull();
     await emit([]);
     expect(
       root.querySelectorAll("section, form, .general-view__gauges"),
@@ -761,6 +820,28 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
       expect(callService).not.toHaveBeenCalled();
     },
   );
+
+  it("shows a late storage error even if device details were folded", async () => {
+    const { root, callService } = await mount({ keys: ["storage_switch"] });
+    const details = root.querySelector<HTMLDetailsElement>(".device-details")!;
+    details.open = true;
+    let fail!: (cause: Error) => void;
+    callService.mockReturnValueOnce(
+      new Promise<void>((_, reject) => {
+        fail = reject;
+      }),
+    );
+    const dialog = await requestSwitch(root);
+    dialogButton(dialog, "Übernehmen").click();
+    await flush();
+    details.open = false;
+    fail(new Error("timeout"));
+    await flush();
+    expect(details.open).toBe(true);
+    expect(details.querySelector('[role="alert"]')).not.toBeNull();
+    expect(switchInput(root).checked).toBe(true);
+    expect(callService).toHaveBeenCalledTimes(1);
+  });
 
   it("does not bypass storage confirmation through a form submission", async () => {
     const { root, callService } = await mount({ keys: ["storage_switch"] });

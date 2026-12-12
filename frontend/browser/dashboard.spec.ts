@@ -1,8 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { tabs } from "../src/tabs";
+import { tabs, pages } from "../src/tabs";
 import type { HomeAssistant, TariffProfile } from "../src/types";
 
 const pageErrors = new WeakMap<Page, string[]>();
+
+async function openPause(panel: Locator) {
+  await panel.locator("nav a[href$='/laden']").click();
+  await panel.locator(".page-title a[href$='/netzdienliches-laden']").click();
+}
 
 async function openTariffMonths(panel: Locator) {
   await panel.locator("nav a[href$='/stromtarif']").click();
@@ -29,6 +34,106 @@ test.beforeEach(async ({ page }, testInfo) => {
 
 test.afterEach(({ page }) => {
   expect(pageErrors.get(page)).toEqual([]);
+});
+
+test("overview links use confirmed values and keep the selected section on subpages", async ({
+  page,
+}, testInfo) => {
+  const english = testInfo.project.name.endsWith("en");
+  const panel = page.locator("sax-power-vue-panel");
+  const links = panel.locator(".overview-links a");
+  await expect(links).toHaveCount(3);
+  await expect(links.nth(0)).toContainText(
+    english ? "24.56 ct/kWh" : "24,56 ct/kWh",
+  );
+  await expect(links.nth(1)).toContainText("22:00 – 06:00");
+  await expect(links.nth(2)).toContainText(english ? "2.45 €" : "2,45 €");
+  await expect(panel.locator(".battery-level")).toBeVisible();
+  await expect(panel.locator(".storage-limit input")).toBeHidden();
+  await expect(panel.locator(".device-details input")).toBeHidden();
+  await page.locator("#external").click();
+  await expect(panel.locator(".storage-limit summary")).toContainText("75 %");
+  for (const [index, path, primary] of [
+    [0, "stromtarif", "stromtarif"],
+    [1, "netzdienliches-laden", "laden"],
+    [2, "ersparnis", "ersparnis"],
+  ] as const) {
+    await links.nth(index).press("Enter");
+    await expect(page).toHaveURL(new RegExp("/" + path + "$"));
+    await expect(panel.locator("nav [aria-current]")).toHaveAttribute(
+      "href",
+      "/sax-power-vue/" + primary,
+    );
+    await expect(panel.locator("h1")).toBeFocused();
+    await page.goBack();
+    await expect(links).toHaveCount(3);
+  }
+  await page.locator("#unavailable").click();
+  await expect(panel.locator(".battery-level")).toHaveCount(0);
+  for (const link of await links.all())
+    await expect(link).toContainText(
+      english ? "Unavailable" : "Nicht verfügbar",
+    );
+  await page.locator("#unavailable").click();
+  await panel.evaluate((element) => {
+    const host = element as HTMLElement & { hass: HomeAssistant };
+    const states = { ...host.hass.states };
+    for (const [key, state] of Object.entries({
+      "binary_sensor.demo_grid_serving_active": "on",
+      "sensor.demo_economics_current_import_price": "-2.5",
+      "time.demo_grid_serving_start": "23:42:17",
+    }))
+      states[key] = { ...states[key], state };
+    host.hass = { ...host.hass, states };
+  });
+  await expect(links.nth(0)).toContainText(
+    english ? "-2.50 ct/kWh" : "-2,50 ct/kWh",
+  );
+  await expect(links.nth(1)).toContainText(
+    english ? "Active now" : "Jetzt aktiv",
+  );
+  await expect(links.nth(1)).toContainText("23:42:17");
+  await panel.evaluate((element) => {
+    const host = element as HTMLElement & { hass: HomeAssistant };
+    const states = { ...host.hass.states };
+    const status = "sensor.demo_economics_status";
+    const price = "sensor.demo_economics_current_import_price";
+    states[status] = { ...states[status], state: "disabled" };
+    states[price] = { ...states[price], state: "unavailable" };
+    host.hass = { ...host.hass, states };
+  });
+  await expect(links.nth(0)).toContainText(
+    english ? "Set up tariff" : "Tarif einrichten",
+  );
+  await expect(links.nth(2)).toContainText(
+    english ? "Disabled" : "Deaktiviert",
+  );
+  await expect(links.nth(2)).not.toContainText("€");
+  await expect(page.locator("#actions")).toHaveText("Keine Aktion");
+});
+
+test("charging and tariff share one pending automation change without a second write", async ({
+  page,
+}) => {
+  const panel = page.locator("sax-power-vue-panel");
+  await panel.locator("nav a[href$='/laden']").click();
+  const toggle = panel.locator(".electricity-master input");
+  await expect(toggle).not.toBeChecked();
+  await page.locator("#hold-action").click();
+  await toggle.click();
+  await expect(toggle).toBeDisabled();
+  await expect(toggle).not.toBeChecked();
+  await panel.locator(".electricity-active a").click();
+  await expect(panel.locator(".electricity-price-card")).toBeVisible();
+  await expect(toggle).toBeDisabled();
+  await expect(panel.locator(".electricity-master-status")).toBeVisible();
+  await page.locator("#release-action").click();
+  await expect(toggle).toBeChecked();
+  await panel.locator("nav a[href$='/laden']").click();
+  await expect(toggle).toBeChecked();
+  await expect(page.locator("#actions")).toHaveText(
+    /^1: .*automation_enabled.*true/,
+  );
 });
 
 test("device information shows the reported capacity and live availability", async ({
@@ -120,11 +225,24 @@ test("compact device views retain readable controls and entities across availabl
     ".entity-gauge h2, .entity-control__name, .entity-value__name, .savings-rows dt, .savings-periods h2, .tariff-plan h2",
   );
 
-  for (const tab of tabs) {
-    if (tab.path === "stromtarif" || tab.path === "tarifvergleich") continue;
-    await panel.locator(`nav a[href='/sax-power-vue/${tab.path}']`).click();
+  for (const tab of pages) {
+    if (
+      tab.path === "stromtarif" ||
+      tab.path === "tarifvergleich" ||
+      tab.path === "laden"
+    )
+      continue;
+    if (tab.path === "netzdienliches-laden") await openPause(panel);
+    else
+      await panel
+        .locator(
+          `nav a[href='/sax-power-vue/${tab.path}'], .page-title a[href='/sax-power-vue/${tab.path}']`,
+        )
+        .click();
     if (tab.path === "ersparnis")
       await expect(panel.locator(".savings-chart")).toBeVisible();
+    else if (tab.path === "allgemein")
+      await expect(panel.locator(".storage-level")).toBeVisible();
     else await expect(panel.locator(".entity-control").first()).toBeVisible();
     if (tab.path === "netzdienliches-laden") {
       await panel.locator(".month-selection__toggle").click();
@@ -154,6 +272,16 @@ test("compact device views retain readable controls and entities across availabl
             requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
           }),
       );
+      if (tab.path === "netzdienliches-laden") {
+        const edit = panel.locator(".grid-serving-source__header > button");
+        expect(
+          await edit.evaluate((button) => {
+            const label = document.createRange();
+            label.selectNodeContents(button);
+            return label.getClientRects().length;
+          }),
+        ).toBe(1);
+      }
       // Preserve the dashboard height budget while inspecting every expanded control.
       const monthToggle = panel.locator(".month-selection__toggle");
       const hasMonths = (await monthToggle.count()) > 0;
@@ -177,6 +305,10 @@ test("compact device views retain readable controls and entities across availabl
         };
       });
       if (hasMonths) await monthToggle.click();
+      if (tab.path === "allgemein") {
+        await panel.locator(".device-details summary").click();
+        await panel.locator(".storage-limit summary").click();
+      }
       await expect(contentLabels).toHaveText(expectedLabels);
       await expect(
         panel.locator(".section input, .section select"),
@@ -358,6 +490,10 @@ test("compact device views retain readable controls and entities across availabl
             violations,
           };
         }, mobile);
+      if (tab.path === "allgemein") {
+        await panel.locator(".storage-limit summary").click();
+        await panel.locator(".device-details summary").click();
+      }
       const description = `${tab.path}-${layout.width}x${layout.height}-sidebar${layout.sidebar}`;
       await testInfo.attach(description, {
         body: Buffer.from(
@@ -408,6 +544,7 @@ test("storage requires confirmation in both directions and cancellation keeps th
 }, testInfo) => {
   const panel = page.locator("sax-power-vue-panel");
   const english = testInfo.project.name.endsWith("en");
+  await panel.locator(".device-details summary").click();
   const input = panel.locator("input[role='switch']");
   const target = panel.locator(".entity-control__switch-target");
   const dialog = panel.locator("dialog.entity-control__confirmation");
@@ -495,27 +632,15 @@ test("storage requires confirmation in both directions and cancellation keeps th
   }
 });
 
-test("one dashboard with five complete views, local assets and responsive screenshots", async ({
+test("one dashboard with four main tabs and two subpages, local assets and responsive screenshots", async ({
   page,
 }, testInfo) => {
   const panel = page.locator("sax-power-vue-panel");
   const language = testInfo.project.name.endsWith("en") ? "en" : "de";
   await expect(panel.locator("nav a")).toHaveText(
     language === "de"
-      ? [
-          "Allgemeine Informationen",
-          "Stromtarif",
-          "Tarifvergleich",
-          "Netzdienliches Laden",
-          "Amortisation",
-        ]
-      : [
-          "General information",
-          "Electricity tariff",
-          "Tariff comparison",
-          "Grid-serving charging",
-          "Amortization",
-        ],
+      ? ["Übersicht", "Laden", "Tarif", "Bilanz"]
+      : ["Overview", "Charging", "Tariff", "Savings"],
   );
   expect(
     await panel
@@ -523,9 +648,8 @@ test("one dashboard with five complete views, local assets and responsive screen
       .evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
   ).toEqual([
     "/sax-power-vue/allgemein",
+    "/sax-power-vue/laden",
     "/sax-power-vue/stromtarif",
-    "/sax-power-vue/tarifvergleich",
-    "/sax-power-vue/netzdienliches-laden",
     "/sax-power-vue/ersparnis",
   ]);
   await expect(
@@ -534,13 +658,22 @@ test("one dashboard with five complete views, local assets and responsive screen
       .getByRole("link"),
   ).toHaveCount(1);
   await expect(panel.locator(".header")).toHaveText("SAX Power");
-  for (const tab of tabs) {
-    await panel.locator(`nav a[href='/sax-power-vue/${tab.path}']`).click();
+  for (const tab of pages) {
+    if (tab.path === "netzdienliches-laden") await openPause(panel);
+    else
+      await panel
+        .locator(
+          `nav a[href='/sax-power-vue/${tab.path}'], .page-title a[href='/sax-power-vue/${tab.path}']`,
+        )
+        .click();
     await expect(panel.getByRole("heading", { level: 1 })).toHaveText(
       tab[language],
     );
-    await expect(panel.locator("nav [aria-current='page']")).toHaveText(
-      tab[language],
+    const primary = tabs.find(
+      (item) => item.path === ("parent" in tab ? tab.parent : tab.path),
+    )!;
+    await expect(panel.locator("nav [aria-current]")).toHaveText(
+      primary[language],
     );
     await expect(panel.locator(".placeholder")).toHaveCount(0);
     if (tab.path === "stromtarif") {
@@ -555,7 +688,14 @@ test("one dashboard with five complete views, local assets and responsive screen
     await expect(panel).not.toContainText(
       /Änderung wird an Home Assistant gesendet|Sending change to Home Assistant/,
     );
-    if (tab.path === "ersparnis") {
+    if (tab.path === "allgemein") {
+      await expect(panel.locator(".storage-level")).toBeVisible();
+      await expect(panel.locator(".device-details input")).toBeHidden();
+    } else if (tab.path === "laden") {
+      await expect(panel.locator(".electricity-charging")).toBeVisible();
+      await expect(panel.locator(".electricity-pause")).toBeVisible();
+      await expect(panel.locator(".electricity-price-card")).toHaveCount(0);
+    } else if (tab.path === "ersparnis") {
       await expect(panel.locator(".savings-chart")).toBeVisible();
     } else if (tab.path === "tarifvergleich") {
       await expect(
@@ -906,6 +1046,7 @@ test("confirmed shared values, errors, reconnect and unavailable controls", asyn
   page,
 }) => {
   const panel = page.locator("sax-power-vue-panel");
+  await panel.locator(".storage-limit summary").click();
   const number = panel
     .locator(".entity-control")
     .filter({ has: page.locator("input[type=number]") });
@@ -1045,7 +1186,7 @@ test("tariff months, grid-serving overnight window and guided negative price set
     );
   });
   expect(longNameFits).toBe(true);
-  await panel.locator("nav a[href$='/netzdienliches-laden']").click();
+  await openPause(panel);
   await panel.locator(".month-selection__toggle").click();
   await expect(panel.locator(".charging-view").getByRole("switch")).toHaveCount(
     13,
@@ -1111,7 +1252,8 @@ test("compact month summaries retain gaps, whole-tile controls and errors when c
     ["stromtarif", "timed_charge"],
     ["netzdienliches-laden", "grid_serving"],
   ]) {
-    await panel.locator(`nav a[href$='/${path}']`).click();
+    if (path === "netzdienliches-laden") await openPause(panel);
+    else await panel.locator(`nav a[href$='/${path}']`).click();
     const months =
       kind === "timed_charge"
         ? await openTariffMonths(panel)
@@ -1225,7 +1367,7 @@ test("grid-serving time window supports dragging, keyboard and atomic submission
   const mobile = testInfo.project.name.startsWith("mobile");
   await page.locator("#legacy-times").click();
   if (mobile) await page.setViewportSize({ width: 390, height: 844 });
-  await panel.locator("nav a[href$='/netzdienliches-laden']").click();
+  await openPause(panel);
   const window = panel.locator(".time-window-control");
   const inputs = window.locator("input[type=text]");
   const markers = window.getByRole("slider");
@@ -1355,7 +1497,7 @@ test("failed time-window submission preserves both confirmed values and can be r
   page,
 }) => {
   const panel = page.locator("sax-power-vue-panel");
-  await panel.locator("nav a[href$='/netzdienliches-laden']").click();
+  await openPause(panel);
   const window = panel.locator(".time-window-control");
   const inputs = window.locator("input[type=text]");
   const confirmed = window.locator(".time-window-control__confirmed");
@@ -1434,13 +1576,17 @@ for (const legacyPath of ["ladeautomatik", "dynamisches-laden"]) {
       "href",
       "/sax-power-vue/stromtarif",
     );
-    await expect(panel.locator("nav a")).toHaveCount(5);
+    await expect(panel.locator("nav a")).toHaveCount(4);
     await expect(panel.locator(`nav a[href$='/${legacyPath}']`)).toHaveCount(0);
     await page.reload();
     await expect(panel.locator(".electricity-tariff-view")).toBeVisible();
-    await panel.locator("nav a[href$='/netzdienliches-laden']").click();
+    await openPause(panel);
+    await page.goBack();
+    await expect(page).toHaveURL(/laden$/);
     await page.goBack();
     await expect(page).toHaveURL(/stromtarif$/);
+    await page.goForward();
+    await expect(page).toHaveURL(/laden$/);
     await page.goForward();
     await expect(page).toHaveURL(/netzdienliches-laden$/);
     await expect(page.locator("#actions")).toHaveText("Keine Aktion");

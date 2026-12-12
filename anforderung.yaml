@@ -3160,13 +3160,12 @@ requirement_vue_dashboard:
     Die Integration liefert ausschließlich das Vue-3-/TypeScript-Dashboard
     SAX Power aus. Der Seitenleisten- und UI-Name trägt keinen Vue- oder
     Vorschauzusatz; der bestehende Pfad sax-power-vue bleibt kompatibel.
-    Das Panel enthält die responsive,
-    in Deutsch und Englisch beschriftete Navigation zu
-    Allgemeine Informationen (allgemein), Stromtarif (stromtarif),
-    Tarifvergleich (tarifvergleich), Netzdienliches Laden
-    (netzdienliches-laden) und Amortisation (ersparnis), in dieser Reihenfolge.
-    Die englischen Beschriftungen für Stromtarif, Tarifvergleich und
-    Amortisation lauten Electricity tariff, Tariff comparison und Amortization.
+    Die Hauptnavigation zeigt Übersicht (allgemein, Overview), Laden
+    (laden, Charging), Tarif (stromtarif, Tariff) und Bilanz (ersparnis,
+    Savings). Laden öffnet auch die Unterseite Ladepause (netzdienliches-laden,
+    Charging pause). Stromtarif und Bilanz verlinken zum Tarifvergleich
+    (tarifvergleich, Tariff comparison). Auf Unterseiten bleibt der
+    zugehörige Hauptbereich markiert. Alle sechs Pfade sind direkt erreichbar.
     Der Tarifzugang bleibt unabhängig vom Zustand der Ladeautomatik sichtbar.
     Der gespeicherte Tariftyp bestimmt den Inhalt von Stromtarif, auch bei
     ausgeschalteter Netzladung. Die bisherigen Routen dynamisches-laden und
@@ -3174,7 +3173,7 @@ requirement_vue_dashboard:
     nach stromtarif umgeleitet. Beide alten Tarifansichten und ihre redundante
     Entwicklungsvorschau sind entfernt.
     Entity-Schlüssel bleiben unverändert.
-    Die vier gerätebezogenen Ansichten zeigen die vorhandenen Entitäten und
+    Die gerätebezogenen Ansichten zeigen die vorhandenen Entitäten und
     Bedienfunktionen. Die gemeinsame Datenanbindung ist in
     REQ-VUE-ENTITY-BINDING beschrieben, die Ansichten in REQ-VUE-GENERAL,
     REQ-VUE-CHARGING, REQ-VUE-ELECTRICITY-TARIFF und REQ-VUE-SAVINGS.
@@ -3195,7 +3194,7 @@ requirement_vue_dashboard:
     bereit. Der Speicherschalter verwendet dasselbe 22-Pixel-Kästchen in
     einer mindestens 44 mal 44 Pixel großen Klickfläche; die Sicherheitsabfrage
     bleibt beim Ein- und Ausschalten erhalten;
-    die DOM-/Tastaturreihenfolge bleibt Januar bis Dezember. In der Amortisationsansicht stehen Übersicht und Tarif nebeneinander;
+    die DOM-/Tastaturreihenfolge bleibt Januar bis Dezember. In der Bilanz stehen Übersicht und Tarif nebeneinander;
     Datumsauswahl und Diagramm nutzen die volle Breite.
     Inhalte bleiben vollständig sichtbar; es gibt keine festen Kartenhöhen,
     abgeschnittenen Werte oder verkleinerten normalen Beschriftungen.
@@ -3246,7 +3245,7 @@ requirement_vue_dashboard:
        Batterieintegration betriebsbereit; fremde Panels werden nicht entfernt."
     - "Alte Dashboard-Options-Werte deaktivieren das Panel nicht und erzeugen
        keine zusätzliche Geräteaktion."
-    - "Die fünf Unterpfade funktionieren bei Navigation, direktem Einstieg
+    - "Die sechs Unterpfade funktionieren bei Navigation, direktem Einstieg
        und Browser-Zurück; Mount/Unmount räumt Frontend-Listener auf."
     - "Browserprüfungen belegen geringeren Desktop-Platzbedarf auch mit
        HA-Seitenleiste, vollständige Inhalte, erreichbare Bedienelemente
@@ -3409,7 +3408,23 @@ requirement_vue_general:
     gemeinsamen Kontext aus REQ-VUE-ENTITY-BINDING. Beispielwerte sind nur
     in der getrennten Entwicklungsvorschau erlaubt.
 
-    Zuerst erscheinen Skalen für sensor.soc (0 bis 100 Prozent) und
+    Die Speicherkarte zeigt Ladezustand, aktuelle Lade- oder Entladeleistung,
+    Netzbezug (positiv) oder Einspeisung (negativ), maximale Zelltemperatur
+    und die bestätigte Ladegrenze. Das Eingabefeld für number.max_soc lässt
+    sich direkt dort öffnen. Die Karten für Strompreis
+    (sensor.economics_current_import_price), Ladepause und Bilanz heute
+    führen zu den jeweiligen Seiten. Die Ladepause zeigt Aus oder das
+    bestätigte Zeitfenster. Nur binary_sensor.grid_serving_active meldet
+    eine laufende Pause. Die Tagesbilanz verwendet wie REQ-VUE-SAVINGS
+    die Tagesänderung der Netto-Ersparnis aus dem Recorder. Fehlende
+    Statistiken dürfen nicht als 0 Euro erscheinen. Die Karten entfallen
+    einzeln, wenn die zugehörigen Metadaten fehlen. Bei deaktivierter
+    Wirtschaftlichkeit verweist die Preiskarte bei fehlendem Preis auf
+    die Tarifeinrichtung. Die Bilanz meldet Deaktiviert ohne Statistikabruf.
+    Bei einer verspäteten Fehlermeldung zum Speicherschalter öffnen sich die
+    Gerätedetails wieder.
+
+    Die aufklappbaren Gerätedetails zeigen Skalen für sensor.soc (0 bis 100 Prozent) und
     sensor.storage_max_cell_temp (0 bis 40 Grad Celsius). SOC ist unter
     20 rot, ab 20 gelb und ab 50 grün; Zelltemperatur ist unter 5 rot,
     ab 5 grün und ab 32 rot. Die Anzeige vermittelt den tatsächlichen Wert
@@ -3418,8 +3433,7 @@ requirement_vue_general:
     erscheinen ohne vermeintliche Nullwerte oder Zeigerpositionen.
 
     Danach folgen die Karten Leistung und Gerät in dieser Reihenfolge.
-    Leistung enthält
-    number.max_soc als Bedienfeld sowie sensor.charge_power,
+    Leistung enthält sensor.charge_power,
     sensor.discharge_power und sensor.smartmeter_power (Netzleistung).
     Gerät beginnt mit sensor.battery_capacity (Speicherkapazität, vom Gerät
     gemeldete Gesamtkapazität in Wh), gefolgt von sensor.energy_charged und
@@ -3457,6 +3471,9 @@ requirement_vue_general:
     reagiert auch auf Änderungen über HA-Services oder Automationen und führt
     beim Öffnen, Rendern oder Tabwechsel keine Schreibaktionen aus.
   acceptance_criteria:
+    - "Die Übersicht zeigt Leistungsrichtung, bestätigte Ladegrenze, Strompreis,
+       Pausenstatus und Tagesbilanz vor dem Öffnen der Gerätedetails. Karten
+       und Navigation lösen keine Schreibaktion aus."
     - "Die oben aufgeführten Entitäten und Beschriftungen sind vollständig
        geprüft; Speicherkapazität und Energiezähler stehen zuerst, Speicherschalter zuletzt
        in der Gerätekarte, ohne zusätzliche Energie-Karte."
@@ -3483,17 +3500,17 @@ requirement_vue_charging:
   title: "Zeitvariabler Vue-Tarif und netzdienliche Ladepause mit Status und Monaten (Issue #200)"
   status: done
   description: >
-    Die Ladebedienung für zeitvariable und dynamische Tarife liegt ausschließlich
-    unter stromtarif nach REQ-VUE-ELECTRICITY-TARIFF. Die frühere Ansicht
+    Die Ladebedienung für zeitvariable und dynamische Tarife ist unter
+    laden und stromtarif gemäß REQ-VUE-ELECTRICITY-TARIFF erreichbar. Die frühere Ansicht
     ladeautomatik und ihr separater Aktivierungsschalter sind entfernt.
     Native Entities und ihre Services bleiben erhalten. ChargePlan zeigt die
     Backend-Ladeplanung im dauerhaft sichtbaren Planungsbereich ohne zweiten
     Hauptschalter; Aktivierung und Ladeweise werden gemeinsam in der Karte Netzladung bedient.
-    Tarifpreisfenster sind in Stromtarif und Amortisation dieselbe TarifPlan-Karte
+    Tarifpreisfenster sind in Stromtarif und Bilanz dieselbe TarifPlan-Karte
     nach REQ-VUE-TARIFF-EDITOR. Gemeinsame Bedienkomponenten verwenden den Kontext
     aus REQ-VUE-ENTITY-BINDING und übersetzte HA-Metadaten.
 
-    Netzdienliches Laden beginnt mit switch.grid_serving_enabled. Die Karte
+    Die Unterseite Ladepause beginnt mit switch.grid_serving_enabled. Die Karte
     Ladepause enthält in dieser Reihenfolge time.grid_serving_start,
     time.grid_serving_end, sensor.grid_serving_forecast,
     number.grid_serving_forecast_threshold und sensor.grid_serving_pause_status.
@@ -3617,7 +3634,7 @@ requirement_vue_charging:
     - "Die Ladeplanung erklärt geplante und laufende Aufträge, keinen Bedarf, Teilaufladung und fehlende Daten in DE/EN. Alle Zeiten und Zahlen stammen aus Sensorattributen; die Anzeige erzeugt keine eigenen Ladeaufträge."
     - "frontend/tests/tariff-plan.test.ts prüft die gemeinsame Tarifpreisfenster-Karte:
        Sie erscheint bei time_of_use in
-       Stromtarif und Amortisation; fixed, dynamic, disabled und eine
+       Stromtarif und Bilanz; fixed, dynamic, disabled und eine
        fehlende Entity erzeugen keine Karte. DE/EN, alle acht Fenster,
        Mitternacht, Live-Fenster-/Tarifwechsel, Grundpreis, leere Fensterliste
        und Nichtverfügbarkeit sind ohne Serviceaufruf abgesichert."
@@ -3691,7 +3708,7 @@ requirement_vue_tariff_editor:
   title: "Tarifpreisfenster direkt im Dashboard bearbeiten und Preise in Cent anzeigen"
   status: done
   description: >
-    Die gemeinsame Tarifpreisfenster-Karte in Stromtarif und Amortisation
+    Die gemeinsame Tarifpreisfenster-Karte in Stromtarif und Bilanz
     zeigt zunächst eine kompakte Übersicht. Im Stromtarif heißt sie
     „Preise & Zeiten“, ansonsten „Dein Stromtarif“.
     Gespeicherte tägliche Preiszeiten und Standardpreis sind direkt lesbar;
@@ -3810,7 +3827,14 @@ requirement_vue_electricity_tariff:
   title: "Gemeinsamer Stromtarif mit Tagespreisen und kompakter Bearbeitung"
   status: done
   description: >
-    Der Tab Stromtarif unter stromtarif zeigt ausschließlich den gespeicherten
+    Der Pfad laden bündelt Netzladung, Ladeplanung und eine Zusammenfassung
+    der Ladepause mit Link zu den Einstellungen. Die Ladepause bleibt auch
+    ohne Ladetarif sichtbar. Laden und Stromtarif
+    verwenden dieselbe Komponente. Beim Wechsel bleiben offene Bearbeitungen
+    und laufende Bestätigungen erhalten. Ohne geöffneten Tarifeditor zeigt
+    Laden keine Preiskarte und fordert keinen Tagespreisverlauf an.
+
+    Der Tab Tarif unter stromtarif zeigt ausschließlich den gespeicherten
     aktiven Tariftyp. Tarif wechseln bietet Zeitvariabel und Dynamisch; erst
     Übernehmen speichert die Auswahl. Der Hauptschalter Automatische Netzladung
     ist von der Tarifauswahl unabhängig. Bei ausgeschalteter Automatik bleiben
@@ -4058,7 +4082,7 @@ requirement_vue_electricity_tariff:
     Fehlermeldungen verwenden dieselbe Bezeichnung. Die globale Ladegrenze
     für alle Lademethoden heißt im Eingabefeld „Max SOC (%)“ (DE/EN)
     und bleibt davon ausdrücklich unterscheidbar.
-    Die Übersicht zeigt bei fester Ladeweise „Start nur unter“, „Netzladeziel“
+    Die Karte Netzladung zeigt bei fester Ladeweise „Start nur unter“, „Netzladeziel“
     und „Max SOC“ in dieser Reihenfolge in einer Zeile. Die Beschriftungen
     bleiben über den bestätigten Zahlwerten. Diese Anordnung gilt auch auf
     schmalen Ansichten; bei Verbrauchsplanung entfällt die unwirksame
@@ -4072,8 +4096,8 @@ requirement_vue_electricity_tariff:
     auch die zwölf Monatsfelder stehen ohne „Ändern“ direkt zur Auswahl.
     Lange Erklärungstexte, Auswahlbeschreibungen und „Laderegeln & Ausnahmen“
     entfallen. Der Hinweis zur vorübergehenden Kalibrierungsfreigabe bis 100 %
-    wird im Tab Stromtarif nicht angezeigt. Die Kalibrierungsfunktion und ihre
-    Statusanzeigen unter Allgemeine Informationen bleiben erhalten.
+    wird in der Karte Netzladung nicht angezeigt. Die Kalibrierungsfunktion und ihre
+    Statusanzeigen in der Übersicht bleiben erhalten.
     Die vollständigen Laderegeln bleiben in der Dokumentation.
     Bestätigte Startschwelle und Monatsauswahl sind auch geschlossen sichtbar;
     bei 0 % lautet die Anzeige „Start bei 0 %“. Netzladeziel unter Ladestart und
@@ -4378,7 +4402,7 @@ requirement_vue_savings:
   title: "Vue-Amortisation, Tarifplan und native Recorder-Zeitraumauswertung (Issue #202)"
   status: done
   description: >
-    Der Vue-Pfad ersparnis verwendet dieselbe Wirtschaftlichkeitsbilanz
+    Die Bilanz unter ersparnis verwendet dieselbe Wirtschaftlichkeitsbilanz
     und deren Recorder-Netto-Ersparnis. Er ersetzt die abgelöste
     Lovelace-spezifische REQ-ECONOMICS-SAVINGS-DASHBOARD.
     Die Blöcke erscheinen in der Reihenfolge Amortisation, Kalenderwerte,
@@ -4476,11 +4500,11 @@ requirement_vue_parity:
   title: "Funktionsmatrix, HA-Anbindung, Browser- und isolierte Paketprüfung (Issue #203)"
   status: done
   description: >
-    docs/vue-dashboard-parity.md ordnet alle fünf Vue-Ansichten und deren
+    docs/vue-dashboard-parity.md ordnet alle sechs Vue-Seiten und deren
     Entitäten, Attribute, Sichtbarkeitsregeln, Statistikfunktionen und lokalen
     Tarifvergleich den zugehörigen automatisierten Prüfungen zu. README
-    beschreibt Aktivierung, Seitenleisteneintrag, Deaktivierung, Migration
-    und Reparatur. DEVELOPMENT beschreibt Architektur, Build und Testausführung.
+    beschreibt automatische Einrichtung, Seitenleisteneintrag, Navigation
+    nach dem Update und Reparatur. DEVELOPMENT beschreibt Architektur, Build und Testausführung.
     Unterstützter HA-Mindeststand ist 2026.8.2. CI führt die vollständige
     Python-Testsuite einschließlich Einrichtung, Ladebetrieb und Dashboard-HTTP-/
     WebSocket-Grenzen auf 2026.8.2 und 2026.11.2 mit dem jeweils zugehörigen
@@ -4526,7 +4550,7 @@ requirement_vue_parity:
     - "Die Funktionsmatrix ist vollständig und referenziert vorhandene Tests
        für alle Entity-Schlüssel, Attribute, Sichtbarkeiten und Auswertungen."
     - "Browsertests prüfen 1440x1000 und 390x844 Pixel mit DE/hell und EN/dunkel
-       und erzeugen Bilder aller fünf Tabs ohne zweiten Dashboard-Einstieg."
+       und erzeugen Bilder aller sechs Seiten ohne zweiten Dashboard-Einstieg."
     - "tests/test_vue_dashboard_e2e.py prüft bidirektionale HA-Änderungen
        gegen simuliertes Modbus-TCP ohne zweite Verbindung oder doppelte Aktionen."
     - "tests/test_vue_dashboard_restart.py prüft automatische Einrichtung,
@@ -4652,14 +4676,10 @@ requirement_binary_sensors:
     solange der SunSpec-Modus-Block nicht erreichbar ist (siehe
     REQ-EXTENDED-MODE-RESILIENCE).
 
-    __init__.PLATFORMS enthält Platform.BINARY_SENSOR. Das mitgelieferte
-    Dashboard (REQ-VUE-GENERAL) zeigt keine dieser sieben Entities
-    (mehr) an - die frühere Karte "Status" im Tab "Allgemeine
-    Informationen" mit den vier Lade-/Automatik-Entities ("battery_
-    charging", "timed_charge_active", "price_charge_active",
-    "grid_serving_active") wurde ersatzlos entfernt. Die Entities selbst
-    bleiben unverändert bestehen (z. B. für eigene Anwender-Automationen),
-    nur die Dashboard-Karte fällt weg.
+    __init__.PLATFORMS enthält Platform.BINARY_SENSOR. Die Übersicht
+    (REQ-VUE-GENERAL) verwendet grid_serving_active für den Hinweis auf
+    eine laufende Ladepause. Die übrigen sechs Entitäten bleiben für eigene
+    Automationen verfügbar. Es gibt keine separate Statuskarte.
   acceptance_criteria:
     - "tests/test_binary_sensor.py deckt jede der sieben is_on_fn-Funktionen
        ab: erwarteter Zustand bei vorhandenen Daten, None bei fehlendem
@@ -4668,10 +4688,9 @@ requirement_binary_sensors:
     - "tests/test_binary_sensor.py stellt sicher, dass alle Entity-Keys
        eindeutig sind und jeder Key in strings.json sowie
        translations/de.json und translations/en.json eine Übersetzung hat."
-    - "frontend/tests/general.test.ts deckt ab, dass Tab Allgemeine Informationen
-       keine Karte mit dem Titel \"Status\" mehr enthält und keine der
-       vier Lade-/Automatik-binary_sensor-Entities mehr referenziert, auch
-       wenn sie in der Entity Registry vorhanden sind."
+    - "frontend/tests/general.test.ts prüft den Wegfall der separaten
+       Statuskarte. frontend/browser/dashboard.spec.ts prüft die Anzeige
+       der aktiven Pause unabhängig vom konfigurierten Zeitfenster."
 
 # ==============================================================================
 # ANFORDERUNG: ABSCHLUSSSEITE DER ERSTEINRICHTUNG
@@ -6746,7 +6765,7 @@ requirement_economics_observability:
     davor kennt sie noch nicht und beginnt ihre Zählung transparent bei 0
     ab jetzt (analog zur Herkunftszählung aus REQ-ENERGY-ORIGIN).
 
-    Der Status wird im Amortisations-Tab nach
+    Der Status wird unter Bilanz nach
     REQ-VUE-SAVINGS verständlich eingeordnet; einen eigenen
     technischen Wirtschaftlichkeits-Tab gibt es nicht.
   acceptance_criteria:

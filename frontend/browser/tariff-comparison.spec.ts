@@ -3,7 +3,7 @@ import { expect, test, type Locator } from "@playwright/test";
 const labels = {
   de: {
     tab: "Tarifvergleich",
-    electricityTariff: "Stromtarif",
+    electricityTariff: "Tarif",
     consumption: "Jahresverbrauch (kWh)",
     addTariff: "Tarif hinzufügen",
     removeTariff: "Tarif entfernen",
@@ -50,7 +50,7 @@ const labels = {
   },
   en: {
     tab: "Tariff comparison",
-    electricityTariff: "Electricity tariff",
+    electricityTariff: "Tariff",
     consumption: "Annual consumption (kWh)",
     addTariff: "Add tariff",
     removeTariff: "Remove tariff",

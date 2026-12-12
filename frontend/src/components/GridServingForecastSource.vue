@@ -338,6 +338,9 @@ watch(
   align-items: start;
   gap: 12px;
 }
+.grid-serving-source__header > button {
+  flex: none;
+}
 .grid-serving-source__header > div {
   min-width: 0;
 }

@@ -3,15 +3,16 @@
 Die Integration richtet **SAX Power** unter `/sax-power-vue` automatisch ein.
 Die Matrix verknüpft [Anforderungen](../anforderung.yaml),
 [Views](../frontend/src/views) und Tests.
-Die [Screenshots](#dashboard-screenshots) zeigen alle fünf Bereiche.
+Die [Screenshots](#dashboard-screenshots) zeigen vier Hauptbereiche und zwei Unterseiten.
 
 | Deutsch | Englisch | Pfad unter `/sax-power-vue` |
 | --- | --- | --- |
-| Allgemeine Informationen | General information | `allgemein` |
-| Stromtarif | Electricity tariff | `stromtarif` |
-| Tarifvergleich | Tariff comparison | `tarifvergleich` |
-| Netzdienliches Laden | Grid-serving charging | `netzdienliches-laden` |
-| Amortisation | Amortization | `ersparnis` |
+| Übersicht | Overview | `allgemein` |
+| Laden | Charging | `laden` |
+| Laden → Ladepause | Charging → Charging pause | `netzdienliches-laden` |
+| Tarif → Stromtarif | Tariff → Electricity tariff | `stromtarif` |
+| Tarif → Tarifvergleich | Tariff → Tariff comparison | `tarifvergleich` |
+| Bilanz | Savings | `ersparnis` |
 
 Die folgenden Schlüssel sind **Entity-Domain und Registry-Suffix**, keine
 fest programmierten Entity-IDs. Die tatsächliche ID wird aus dem SAX-Config-Entry
@@ -27,8 +28,8 @@ vier Quartalsgruppen auf dem Smartphone in einer Spalte und bei ausreichendem
 Platz in zwei Spalten, mit mindestens 14 px großen Namen und 44 × 44 px großen
 Bedienflächen. Die sichtbare native Checkbox misst nur 22 × 22 px; ihr
 zugeordnetes Label macht auch den umgebenden Bereich anklickbar. Die Reihenfolge
-Januar bis Dezember bleibt im DOM und bei Tastaturbedienung unverändert. Die Geräteübersicht ordnet Skalen
-und Leistung links neben den Gerätedaten an. Amortisation gruppiert Fortschritt
+Januar bis Dezember bleibt im DOM und bei Tastaturbedienung unverändert. Die Gerätedetails ordnen Skalen
+und Leistung links neben den Gerätedaten an. Die Bilanz gruppiert Fortschritt
 und Kalenderwerte neben dem Tarif; die freie Auswertung nutzt die volle Breite.
 Die Darstellung passt sich der verfügbaren Breite an. Beschriftungen und Werte
 werden nicht abgeschnitten, die Bedienflächen von Eingaben und Schaltflächen
@@ -74,22 +75,35 @@ History-Eintrag nach `stromtarif` umgeleitet. Ein ausgeschalteter Hauptschalter
 ändert weder den ausgewählten Tarif noch dessen Preis-/Bilanzgrundlage.
 [Paneltests][panel-tests] prüfen Navigation und Redirect.
 
-## Allgemeine Informationen
+## Übersicht
 
 `GeneralView.vue`, Pfad `allgemein`, Anforderung `REQ-VUE-GENERAL`.
-Die Tabellenreihenfolge entspricht der Anzeige. Die Gerätekarte fasst
-Energiezähler und Speicherschalter mit den Gerätedaten zusammen.
+Die Speicherkarte und die Direktlinks stehen vor den Gerätedetails.
+Die Gerätekarte fasst Energiezähler und Speicherschalter zusammen.
 
 | Bereich | Domain und Schlüssel | Attribute, Grenzen und Sichtbarkeit | Prüfung |
 | --- | --- | --- | --- |
+| Speicherkarte | `sensor.soc`, `sensor.charge_power`, `sensor.discharge_power`, `sensor.smartmeter_power`, `sensor.storage_max_cell_temp`, `number.max_soc` | Richtung und Betrag der Leistung, Ladezustand, Zelltemperatur und bestätigte Ladegrenze mit ausklappbarer Eingabe. | [Allgemein][general-tests], [Browser][browser-tests] |
+| Strompreis | `sensor.economics_current_import_price` | Aktueller Bezugspreis in ct/kWh, Link zum Tarif. | [Browser][browser-tests] |
+| Ladepause | `switch.grid_serving_enabled`, `time.grid_serving_start`, `time.grid_serving_end`, `binary_sensor.grid_serving_active` | Aus oder gespeicherte Zeiten. Nur ein aktiver Sensor zeigt „Jetzt aktiv“. | [Browser][browser-tests] |
+| Bilanz heute | `sensor.economics_net_savings`, `sensor.economics_status` | Tagesänderung aus der Recorder-Statistik wie in der Bilanz, keine Hochrechnung. | [Browser][browser-tests], [Ersparnis][savings-tests] |
 | Ladezustand | `sensor.soc` | Skala 0–100 %, unter 20 rot, ab 20 gelb, ab 50 grün; tatsächlicher Wert und Bereich zusätzlich als Text. | [Allgemein][general-tests]: Grenzwerte, ungültige Zustände, zugänglicher Meter |
 | Zelltemperatur | `sensor.storage_max_cell_temp` | Skala 0–40 °C, unter 5 rot, 5 bis unter 32 grün, ab 32 rot. Außerhalb der Skala wird nur der Zeiger begrenzt, der tatsächliche Wert bleibt sichtbar. | [Allgemein][general-tests]: 5-/32-°C-Grenzen und Werte außerhalb der Skala |
-| Leistung | `number.max_soc`, `sensor.charge_power`, `sensor.discharge_power`, `sensor.smartmeter_power` | Globaler Max-SOC mit HA-Grenzen; Leistungswerte mit ihren Einheiten. Label für `smartmeter_power`: Netzleistung. | [Allgemein][general-tests], [Ladeansichten][charging-tests]: gemeinsamer Max-SOC |
+| Leistung | `sensor.charge_power`, `sensor.discharge_power`, `sensor.smartmeter_power` | Leistungswerte mit ihren Einheiten. Label für `smartmeter_power`: Netzleistung. | [Allgemein][general-tests], [Ladeansichten][charging-tests]: gemeinsamer Max-SOC |
 | Gerät, erste Zeilen | `sensor.battery_capacity`, `sensor.energy_charged`, `sensor.energy_discharged` | Speicherkapazität und Energiezähler mit ihren Einheiten; keine Frontend-Akkumulation und keine eigene Energie-Karte. | [Allgemein][general-tests]: Anordnung und fehlende optionale Zeilen |
 | Gerät, nach entladener Energie | `sensor.battery_cycles`, `sensor.energy_charged`, `sensor.battery_capacity` | Der Gerätezähler hat Vorrang. Bei gültigen Eingangswerten ergibt geladene Gesamtenergie geteilt durch Speicherkapazität den Ersatzwert „(Errechnet)“. | [Allgemein][general-tests], [Browser][browser-tests] |
 | Gerät | `sensor.sun_version_master`, `sensor.sun_version_gateway`, `sensor.sun_serial_number` | Optionale SunSpec-Daten; fehlende Zeilen und leere Karte werden ausgelassen. | [Allgemein][general-tests]: optionale Geräteinformationen |
 | Gerät, Fortsetzung | `sensor.storage_event_text`, `sensor.ic_control_mode_text`, `binary_sensor.cell_calibration_active`, `sensor.next_cell_calibration` | HA-Zustände/Enum-Texte, Steuermodus, Kalibrierstatus und lokalisiertes Datum ohne Uhrzeit. Hersteller, Modell und entfernte Statuskarten werden nicht wieder eingeführt. | [Allgemein][general-tests]: vollständige Reihenfolge, Live-Werte und Zeitformat |
 | Gerät, letzte Zeile | `switch.storage_switch` | Übersetzungsschlüssel `storage`; Bestätigungsdialog vor EIN und AUS. Abbrechen/Escape sowie Änderungen von Zustand, ID, Bedienrecht oder Verbindung verwerfen die Auswahl ohne Schreiben; Bestätigung sendet genau einen vorhandenen HA-Service. | [Allgemein][general-tests], [Controls][control-tests], [Browser][browser-tests] |
+
+## Laden
+
+`ElectricityTariffView.vue`, Pfad `laden`, Anforderung
+`REQ-VUE-ELECTRICITY-TARIFF`. Die Ansicht bündelt Netzladung, Ladeplanung
+und die bestätigten Werte der Ladepause. Über den Link **Ladepause** lassen
+sich diese Einstellungen ändern. Das Öffnen von **Laden** fordert keine
+Tagespreiskurve an. Die [Browserprüfung][browser-tests] wechselt während einer
+laufenden Aktion zum Tarif und prüft, dass nur ein Auftrag gesendet wird.
 
 ## Stromtarif
 
@@ -152,7 +166,7 @@ Ladegrenze. Fehlende Daten führen zu keiner erfundenen Uhrzeit.
 Der Tarifeditor verwendet zugängliche Textfelder für `12:30` oder `1230`;
 unvollständige Zeiten bleiben sichtbar unvollständig. Vorhandene Sekunden
 werden erhalten. Preisfenster und aktive Preisbewertung kommen aus dem
-Backend. Dieselbe Tarifkarte wird in der Amortisationsansicht verwendet.
+Backend. Dieselbe Tarifkarte wird in der Bilanz verwendet.
 Die Testdateien `time-of-use-charging.test.ts`, `charge-plan.test.ts` und
 `tariff-plan.test.ts` sichern Ladebedienung, Erklärung und Preisfenster ab.
 
@@ -170,7 +184,7 @@ Die Testdateien `time-of-use-charging.test.ts`, `charge-plan.test.ts` und
 | PDF-Export | Lokaler A4-Druckbericht mit Tarifdetails, Vergleich der Jahreskosten und den Kostenkurven für beide Tarifjahre. Der Browser-Druckdialog bietet PDF als Ausgabeziel. | [Browser][tariff-comparison-browser] |
 | Zustand | Home Assistant speichert bis zu vier Tarifentwürfe und den gemeinsamen Jahresverbrauch pro Benutzerkonto und SAX-Config-Entry. Revisionen schützen den Stand bei mehreren Browsern. „Zurücksetzen“ entfernt die gespeicherten Angebote und erhält den Jahresverbrauch. Die Berechnung läuft im Browser ohne Geräteverbindung. | [WebSocket](../tests/test_dashboard_tariff_comparison.py), [Browser][tariff-comparison-browser] |
 
-## Netzdienliches Laden
+## Ladepause
 
 `GridServingView.vue`, Pfad `netzdienliches-laden`, Anforderung `REQ-VUE-CHARGING`.
 
@@ -244,8 +258,8 @@ Schreibversuch aus.
 | Bisheriges Netzladefenster: `timed_charge_start` / `timed_charge_end` | Native HA-Entitäten/Services bleiben für andere Tarifarten erhalten; kein eigener Dashboard-Tab. |
 | Netzdienliche Ladepause: `grid_serving_start` / `grid_serving_end` | Dieselbe Komponente, Übernahme über `set_grid_serving_window`. |
 | Stromtarif, dynamisch: geplanter nächster Start | Nur Anzeige aus HA. |
-| Stromtarif und Amortisation: Tarifpreisfenster | Ausklappbarer Editor für Standardpreis, Einspeisevergütung und bis zu acht tägliche Zeitfenster; atomare Übernahme mit Revisionsprüfung. |
-| Amortisation: Anfangs- und Enddatum | Recorder-Datumsfilter, weiterhin Datumseingaben. |
+| Stromtarif und Bilanz: Tarifpreisfenster | Ausklappbarer Editor für Standardpreis, Einspeisevergütung und bis zu acht tägliche Zeitfenster; atomare Übernahme mit Revisionsprüfung. |
+| Bilanz: Anfangs- und Enddatum | Recorder-Datumsfilter, weiterhin Datumseingaben. |
 | TOU-Preisfelder im HA-Optionsflow | Entfallen; Eingabe ausschließlich im Dashboard. |
 | Einzelzeit in der Controls-Entwicklungsvorschau | Komponentendemonstration, kein weiteres produktives Zeitfenster. |
 
@@ -259,7 +273,7 @@ HA-Servicetests prüfen die Rechte beider Grenzen und die bestehende
 und Screenshots belegen diese neue Bedienung noch nicht; der neue
 Abschlussnachweis wird erst nach dem zugehörigen Testlauf ergänzt.
 
-## Amortisation
+## Bilanz
 
 `SavingsView.vue`, Pfad `ersparnis`, Anforderung `REQ-VUE-SAVINGS`.
 Geldbeträge und Tarifpreise in ct/kWh haben zwei Nachkommastellen; gerundet
@@ -351,7 +365,7 @@ und [requirements_test_2026_11.txt](../requirements_test_2026_11.txt).
 | Frontend | Im Verzeichnis `frontend`: `npm ci`, `npm run check`, `npm test`, `npm run build`; Build enthält den Test des echten ES-Moduls ohne Node-Laufzeitglobals im Browser. |
 | Chromium | `npx playwright install chromium`, dann `npm run test:browser`; [Konfiguration](../frontend/playwright.config.ts) und [Testfälle][browser-tests]. Vier Projekte: Desktop 1440×1000 und Smartphone 390×844, jeweils DE/hell und EN/dunkel. |
 | Browserdaten | `browser/server.mjs` liefert das **Produktionsbundle** unter `127.0.0.1:5190`; eine ausdrücklich als Simulation gekennzeichnete HA-Fixture liefert die Testzustände. Geprüft werden alle Tabs, Bedienung, Fokus/Tastatur, History/Reload, Fehler, Reconnect, Zeitfenster und Datumswahl. |
-| CI-Artefakte | Der Chromium-Browserlauf erzeugt Screenshots aller fünf Ansichten je Projekt sowie Berichte und Fehlertraces im Artefakt `vue-dashboard-browser-report`. Das Vorhandensein einer Testdefinition allein belegt noch keinen erfolgreichen Lauf. |
+| CI-Artefakte | Der Chromium-Browserlauf erzeugt Screenshots aller sechs Seiten je Projekt sowie Berichte und Fehlertraces im Artefakt `vue-dashboard-browser-report`. Das Vorhandensein einer Testdefinition allein belegt noch keinen erfolgreichen Lauf. |
 | Reproduzierbarkeit | CI baut aus `package-lock.json` und vergleicht das komplette Verzeichnis `custom_components/sax_power/frontend` mit Git. Keine nicht eingecheckten Zusatzassets; Vue und Styles sind im lokalen Modul enthalten. |
 | Saubere Installation | [Pakettests][package-tests] installieren ein GitHub-Stable-Quellarchiv mit Wurzelpräfix sowie ein Snapshot-ZIP in getrennte temporäre Bäume und starten isolierte Python-Prozesse. |
 
@@ -392,17 +406,19 @@ beschreibt die verwendete Vorschau.
 
 | Ansicht | Desktop, Deutsch, hell | Smartphone, Englisch, dunkel |
 | --- | --- | --- |
+| Übersicht | [Screenshot](images/vue-allgemein-desktop-light-de.png) | [Screenshot](images/vue-allgemein-mobile-dark-en.png) |
+| Gerätedetails | [Screenshot](images/vue-geraetedetails-desktop-light-de.png) | [Screenshot](images/vue-geraetedetails-mobile-dark-en.png) |
+| Laden | [Screenshot](images/vue-laden-desktop-light-de.png) | [Screenshot](images/vue-laden-mobile-dark-en.png) |
 | Stromtarif: zeitvariabel | [Screenshot](images/vue-stromtarif-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-mobile-dark-en.png) |
 | Zeitvariabel – Ladearten und Monate | [Screenshot](images/vue-stromtarif-ladearten-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-ladearten-mobile-dark-en.png) |
 | Stromtarif: dynamisch | [Screenshot](images/vue-stromtarif-dynamisch-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-dynamisch-mobile-dark-en.png) |
 | Stromtarif: Ladeeinstellungen | [Screenshot](images/vue-stromtarif-ladehilfe-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-ladehilfe-mobile-dark-en.png) |
 | Stromtarif: aktuelle Prognose und Ladeplan | [Screenshot](images/vue-stromtarif-prognose-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-prognose-mobile-dark-en.png) |
-| Allgemeine Informationen | [Screenshot](images/vue-allgemein-desktop-light-de.png) | [Screenshot](images/vue-allgemein-mobile-dark-en.png) |
 | Speicher ausschalten – Bestätigung | [Screenshot](images/vue-storage-confirm-off-desktop-light-de.png) | [Screenshot](images/vue-storage-confirm-off-mobile-dark-en.png) |
 | Speicher einschalten – Bestätigung | [Screenshot](images/vue-storage-confirm-on-desktop-light-de.png) | [Screenshot](images/vue-storage-confirm-on-mobile-dark-en.png) |
 | Tarifvergleich mit Kostenverlauf | [Screenshot](images/vue-tarifvergleich-desktop-light-de.png) | [Screenshot](images/vue-tarifvergleich-mobile-dark-en.png) |
-| Netzdienliches Laden | [Screenshot](images/vue-netzdienliches-laden-desktop-light-de.png) | [Screenshot](images/vue-netzdienliches-laden-mobile-dark-en.png) |
-| Amortisation | [Screenshot](images/vue-ersparnis-desktop-light-de.png) | [Screenshot](images/vue-ersparnis-mobile-dark-en.png) |
+| Ladepause | [Screenshot](images/vue-netzdienliches-laden-desktop-light-de.png) | [Screenshot](images/vue-netzdienliches-laden-mobile-dark-en.png) |
+| Bilanz | [Screenshot](images/vue-ersparnis-desktop-light-de.png) | [Screenshot](images/vue-ersparnis-mobile-dark-en.png) |
 
 <details>
 <summary>Gemeinsamen Stromtarif mit beiden Tarifarten anzeigen</summary>

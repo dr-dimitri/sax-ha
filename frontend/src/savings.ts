@@ -175,6 +175,7 @@ export function useSavingsStatistics(
     ],
     ([connection, entryId], previous, cleanup) => {
       if (entryId !== previous?.[1]) dates = undefined;
+      if (!entryId || !getEntityId()) return;
       let closed = false;
       let unsubscribe: Unsubscribe | undefined;
       let subscription = 0;

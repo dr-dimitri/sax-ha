@@ -88,6 +88,7 @@ for (const [domain, items] of Object.entries(languages.de.entity)) {
       continue;
     if (
       domain === "binary_sensor" &&
+      key !== "grid_serving_active" &&
       key !== "bridge_charge_enabled" &&
       !general.includes(key) &&
       !economics.includes(key)
@@ -177,6 +178,7 @@ function example({ domain, key, entity_id }) {
     grid_serving_forecast: "24.3",
     charging_pv_forecast: "12.4",
     grid_serving_pause_status: "Inaktiv",
+    grid_serving_active: "off",
     grid_serving_forecast_threshold: "10",
     price_charge_active_text: "Inaktiv",
     price_charge_status_text: "Warten auf Preisabfall",

@@ -10,7 +10,8 @@ import {
   useHost,
   watch,
 } from "vue";
-import { messages, tabPath, tabs } from "./tabs";
+import DashboardIcon from "./components/DashboardIcon.vue";
+import { messages, pages, tabPath, tabs } from "./tabs";
 import { SAX_DASHBOARD_KEY, useSaxDashboard } from "./ha";
 import GeneralView from "./views/GeneralView.vue";
 import GridServingView from "./views/GridServingView.vue";
@@ -43,7 +44,6 @@ const showSidebarButton = computed(
 );
 const basePath = computed(() => `/${props.panel?.url_path || "sax-power-vue"}`);
 const path = ref(props.route?.path ?? window.location.pathname);
-const visibleTabs = tabs;
 const requestedPath = computed(() => tabPath(path.value, basePath.value));
 const activePath = computed(() =>
   ["dynamisches-laden", "ladeautomatik"].includes(requestedPath.value)
@@ -76,9 +76,19 @@ watch(
   },
   { immediate: true },
 );
-const activeTab = computed(() =>
-  tabs.find((tab) => tab.path === activePath.value),
+const activePage = computed(() =>
+  pages.find((page) => page.path === activePath.value),
 );
+const activeTab = computed(() => {
+  const page = activePage.value;
+  return page && "parent" in page ? page.parent : page?.path;
+});
+const relatedPage = computed(() => {
+  const path = activePath.value;
+  if (path === "ersparnis")
+    return pages.find((page) => page.path === "tarifvergleich");
+  return pages.find((page) => "parent" in page && page.parent === path);
+});
 const heading = ref<HTMLElement>();
 
 watch(
@@ -147,38 +157,43 @@ function openSidebar(): void {
 
 <template>
   <div class="dashboard" :class="{ narrow }" :lang="language">
-    <header class="header">
-      <button
-        v-if="showSidebarButton"
-        class="menu-button"
-        type="button"
-        :aria-label="text.menu"
-        @click="openSidebar"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 6h16M4 12h16M4 18h16" />
-        </svg>
-      </button>
-      <div class="brand">
-        <svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M9 3h6M8 5h8a1 1 0 0 1 1 1v14H7V6a1 1 0 0 1 1-1Z" />
-          <path d="m13 8-3 5h4l-3 5" />
-        </svg>
-        <span>SAX Power</span>
-      </div>
-    </header>
+    <div class="topbar">
+      <header class="header">
+        <button
+          v-if="showSidebarButton"
+          class="menu-button"
+          type="button"
+          :aria-label="text.menu"
+          @click="openSidebar"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+        <div class="brand">
+          <span class="brand-icon"><DashboardIcon name="battery" /></span>
+          <span>SAX Power</span>
+        </div>
+      </header>
 
-    <nav class="navigation" :aria-label="text.navigation">
-      <a
-        v-for="tab in visibleTabs"
-        :key="tab.path"
-        :href="`${basePath}/${tab.path}`"
-        :aria-current="activePath === tab.path ? 'page' : undefined"
-        @click="navigate($event, `${basePath}/${tab.path}`)"
-      >
-        {{ tab[language] }}
-      </a>
-    </nav>
+      <nav class="navigation" :aria-label="text.navigation">
+        <a
+          v-for="tab in tabs"
+          :key="tab.path"
+          :href="`${basePath}/${tab.path}`"
+          :aria-current="
+            activeTab === tab.path
+              ? activePath === tab.path
+                ? 'page'
+                : 'location'
+              : undefined
+          "
+          @click="navigate($event, `${basePath}/${tab.path}`)"
+        >
+          <DashboardIcon :name="tab.icon" />{{ tab[language] }}
+        </a>
+      </nav>
+    </div>
 
     <main>
       <p
@@ -188,22 +203,26 @@ function openSidebar(): void {
       >
         {{ dashboard.error.value }}
       </p>
-      <p
-        v-if="activePath !== 'stromtarif' && !showTariffComparison"
-        class="introduction"
-      >
-        {{ text.introduction }}
-      </p>
 
       <section
         :key="panel?.config?.entry_id"
         class="section"
-        :class="{ 'section--tariff': activePath === 'stromtarif' }"
+        :class="{ 'section--overview': activePath === 'allgemein' }"
         aria-labelledby="section-heading"
       >
-        <h1 id="section-heading" ref="heading" tabindex="-1">
-          {{ activeTab?.[language] ?? text.notFound }}
-        </h1>
+        <div class="page-title">
+          <h1 id="section-heading" ref="heading" tabindex="-1">
+            {{ activePage?.[language] ?? text.notFound }}
+          </h1>
+          <a
+            v-if="relatedPage"
+            class="section-link"
+            :href="`${basePath}/${relatedPage.path}`"
+            @click="navigate($event, `${basePath}/${relatedPage.path}`)"
+          >
+            {{ relatedPage[language] }}<DashboardIcon name="next" />
+          </a>
+        </div>
         <KeepAlive>
           <TariffComparisonView
             v-if="showTariffComparison"
@@ -217,13 +236,22 @@ function openSidebar(): void {
           <p v-else-if="!panel?.config?.entry_id" class="status" role="status">
             {{ text.missingEntry }}
           </p>
-          <GeneralView v-else-if="activePath === 'allgemein'" :hass="hass" />
+          <GeneralView
+            v-else-if="activePath === 'allgemein'"
+            :hass="hass"
+            :entry-id="panel.config.entry_id"
+            :base-path="basePath"
+            @navigate="navigate"
+          />
           <GridServingView
             v-else-if="activePath === 'netzdienliches-laden'"
             :hass="hass"
           />
           <ElectricityTariffView
-            v-else-if="activePath === 'stromtarif'"
+            v-else-if="activePath === 'stromtarif' || activePath === 'laden'"
+            :charging-only="activePath === 'laden'"
+            :base-path="basePath"
+            @navigate="navigate"
             :hass="hass"
           />
           <SavingsView
@@ -250,52 +278,76 @@ function openSidebar(): void {
 :host {
   display: block;
   height: 100%;
-  color: var(--primary-text-color, #212121);
-  background: var(--primary-background-color, #fafafa);
-  font-family: var(--paper-font-body1_-_font-family, Roboto, sans-serif);
+  color: var(--primary-text-color, #152e32);
+  background: var(--primary-background-color, #f4f7f7);
+  font-family: var(
+    --paper-font-body1_-_font-family,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif
+  );
   font-size: 14px;
 }
-
 * {
   box-sizing: border-box;
 }
-
 .dashboard {
+  --primary-color: var(--sax-green);
+  --text-primary-color: var(--sax-surface);
+  --sax-surface: var(--card-background-color, #fff);
+  --sax-border: var(--ha-card-border-color, var(--divider-color, #dce5e5));
+  --sax-muted: var(--secondary-text-color, #556b70);
+  --sax-green: color-mix(
+    in srgb,
+    #009978 58%,
+    var(--primary-text-color, #152e32)
+  );
+  --sax-radius: var(--ha-card-border-radius, 20px);
+  --sax-shadow: var(--ha-card-box-shadow, 0 2px 6px rgb(31 56 60 / 4%));
   min-height: 100%;
   container: sax-panel / inline-size;
 }
-
-.header {
+.topbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  min-height: 70px;
+  padding: 0 clamp(16px, 3cqi, 40px);
+  background: var(--sax-surface);
+  border-bottom: 1px solid var(--sax-border);
+}
+.header,
+.brand,
+.navigation,
+.navigation a,
+.section-link,
+.page-title {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 64px;
-  padding: 8px 24px;
-  background: var(--app-header-background-color, var(--primary-color, #03a9f4));
-  color: var(--app-header-text-color, #fff);
+  gap: 9px;
 }
-
 .brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  white-space: nowrap;
   font-size: 20px;
-  font-weight: 500;
+  letter-spacing: -0.04em;
+  font-weight: 620;
 }
-
-.header svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .brand-icon {
-  width: 30px;
-  height: 30px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: #006e5c;
+  color: #fff;
 }
-
+.brand-icon svg {
+  width: 23px;
+  height: 23px;
+}
 .menu-button {
   display: grid;
   place-items: center;
@@ -308,172 +360,151 @@ function openSidebar(): void {
   color: inherit;
   cursor: pointer;
 }
-
 .menu-button svg {
   width: 24px;
   height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
 }
-
 .navigation {
-  display: flex;
-  overflow-x: auto;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--divider-color, #e0e0e0);
-  background: var(--card-background-color, #fff);
+  align-self: stretch;
+  gap: clamp(8px, 2.2cqi, 32px);
 }
-
-.navigation a {
-  display: flex;
-  align-items: center;
-  min-height: 56px;
-  padding: 12px 16px;
-  border-bottom: 3px solid transparent;
-  color: var(--secondary-text-color, #666);
+.navigation a,
+.section-link {
+  min-height: 44px;
+  color: var(--sax-muted);
+  font-size: 15px;
+  font-weight: 500;
   text-decoration: none;
-  white-space: nowrap;
+  padding: 8px;
+  gap: 7px;
 }
-
-.navigation a[aria-current="page"] {
-  border-color: var(--primary-color, #03a9f4);
-  color: var(--primary-text-color, #212121);
-  font-weight: 600;
+.navigation a {
+  align-self: stretch;
+  border-bottom: 3px solid transparent;
+  padding-top: 11px;
 }
-
+.navigation a[aria-current] {
+  border-color: var(--sax-green);
+  color: var(--sax-green);
+  font-weight: 650;
+}
+.navigation a:hover,
+.section-link:hover {
+  color: var(--sax-green);
+  background: color-mix(in srgb, var(--sax-green) 6%, transparent);
+}
 a {
-  color: var(--primary-text-color, #212121);
+  color: inherit;
   text-underline-offset: 3px;
 }
-
 a:focus-visible,
-button:focus-visible {
+button:focus-visible,
+summary:focus-visible {
   outline: 2px solid currentColor;
-  outline-offset: -4px;
+  outline-offset: -3px;
 }
-
 main {
-  max-width: 1120px;
+  max-width: 1360px;
   margin: 0 auto;
-  padding: 28px 24px 48px;
+  padding: 22px 24px 36px;
 }
-
-.introduction {
-  margin: 0 0 24px;
-  line-height: 1.6;
-  color: var(--secondary-text-color, #666);
-}
-
 .section {
   container: sax-content / inline-size;
   overflow-wrap: anywhere;
-  padding: 28px;
-  border: var(--ha-card-border-width, 1px) solid
-    var(--ha-card-border-color, var(--divider-color, #e0e0e0));
-  border-radius: var(--ha-card-border-radius, 12px);
-  background: var(--ha-card-background, var(--card-background-color, #fff));
-  box-shadow: var(--ha-card-box-shadow, none);
 }
-
-.section.section--tariff {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  box-shadow: none;
+.page-title {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
 }
-
+.section-link {
+  color: var(--sax-green);
+  border-radius: 11px;
+  background: var(--sax-surface);
+  border: 1px solid var(--sax-border);
+  padding: 8px 14px;
+}
+.section-link svg {
+  width: 16px;
+}
+.section--overview .page-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  margin: 0;
+}
+h1,
+h2 {
+  font-weight: 550;
+  line-height: 1.35;
+  letter-spacing: -0.025em;
+}
 h1 {
   margin: 0;
-  font-size: 24px;
-  font-weight: 500;
-  line-height: 1.35;
+  font-size: 26px;
 }
-
 h1:focus {
   outline: none;
 }
-
 h2 {
   margin: 0 0 12px;
   font-size: 18px;
-  font-weight: 500;
-  line-height: 1.5;
 }
-
 .status {
-  margin-top: 24px;
-  line-height: 1.7;
+  line-height: 1.6;
 }
-
-.narrow .header {
-  padding-right: 16px;
-  padding-left: 16px;
-}
-
-.narrow main {
-  padding: 16px 12px 32px;
-}
-
-@container sax-panel (min-width: 940px) {
-  .header {
-    min-height: 56px;
-    padding: 6px 20px;
+@container sax-panel (max-width:920px) {
+  .topbar {
+    grid-template-columns: 1fr auto;
   }
-
-  .navigation a {
-    min-height: 48px;
-    padding: 8px 14px;
-  }
-
-  main {
-    max-width: 1360px;
-    padding: 16px 20px 20px;
-  }
-
-  .introduction {
-    margin-bottom: 12px;
-  }
-
-  .section {
-    padding: 20px;
-  }
-
-  h1 {
-    font-size: 22px;
-  }
-}
-
-@media (max-width: 600px) {
-  .header {
-    gap: 8px;
-    padding: 8px 16px;
-  }
-
-  .brand {
-    gap: 6px;
-    font-size: 18px;
-  }
-
-  .brand-icon {
-    display: none;
-  }
-
   .navigation {
-    padding: 0 4px;
+    gap: 6px;
   }
-
+}
+@container sax-panel (max-width:735px) {
+  .topbar {
+    grid-template-columns: 1fr;
+    gap: 0;
+    padding: 0 12px;
+  }
+  .header {
+    padding: 8px 2px 2px;
+    min-height: 54px;
+  }
+  .navigation {
+    justify-content: space-between;
+    gap: 2px;
+  }
+  .navigation a {
+    justify-content: center;
+    flex: auto;
+    padding-inline: 4px;
+    font-size: 14px;
+  }
   main {
     padding: 16px 12px 32px;
   }
-
-  .introduction {
-    margin-bottom: 16px;
-  }
-
-  .section {
-    padding: 20px;
-  }
-
   h1 {
     font-size: 22px;
+  }
+  .brand {
+    font-size: 18px;
+  }
+}
+@container sax-panel (max-width:490px) {
+  .navigation svg {
+    display: none;
+  }
+  .section-link {
+    font-size: 14px;
+    padding: 8px;
+    gap: 3px;
   }
 }
 </style>

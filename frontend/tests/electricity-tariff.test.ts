@@ -90,6 +90,7 @@ async function mount(
     language?: string;
     enabled?: boolean;
     series?: TariffPriceSeries;
+    chargingOnly?: boolean;
   } = {},
 ) {
   const sample = chargingSample(options.language ?? "de");
@@ -198,6 +199,7 @@ async function mount(
       return () =>
         h(ElectricityTariffView, {
           hass: hass.value,
+          chargingOnly: options.chargingOnly,
         });
     },
   });
@@ -339,6 +341,29 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
       );
     },
   );
+  it.each(["disabled", "fixed", "time_of_use", "dynamic"])(
+    "shows the charging pause independently of %s tariff setup without loading prices",
+    async (type) => {
+      const { root, callService, callWS } = await mount({
+        type,
+        chargingOnly: true,
+      });
+      expect(
+        root.querySelector(".electricity-active a")?.getAttribute("href"),
+      ).toBe("/sax-power-vue/stromtarif");
+      expect(root.querySelector(".electricity-price-card")).toBeNull();
+      expect(root.querySelector(".electricity-pause")?.textContent).toContain(
+        "Ladepause",
+      );
+      if (type === "disabled" || type === "fixed")
+        expect(root.textContent).toContain("Wähle unter");
+      expect(callWS).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: "sax_power/dashboard/tariff/series" }),
+      );
+      expect(callService).not.toHaveBeenCalled();
+    },
+  );
+
   it.each(["time_of_use", "dynamic"])(
     "keeps the current price visible while editing %s and groups feedback with charging",
     async (type) => {

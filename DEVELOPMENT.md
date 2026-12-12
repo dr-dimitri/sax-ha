@@ -123,17 +123,25 @@ in `hacs.json` angegebene HA-Mindestversion. Der Panel-Adapter erhält
 ordnet die Entity-Anbindung dem Config Entry zu. Die fünf navigierbaren Views
 unter `frontend/src/views/` bilden das einzige mitgelieferte Dashboard **SAX Power**.
 Das Panel wird automatisch eingerichtet. Die [Prüfübersicht](docs/vue-dashboard-parity.md)
-verknüpft die fünf Ansichten mit ihren Datenquellen, Tests und Screenshots.
+verknüpft die sechs Seiten mit ihren Datenquellen, Tests und Screenshots.
 
 | View | Anforderungen | Aufgabe |
 | --- | --- | --- |
-| `GeneralView.vue` | `REQ-VUE-GENERAL` | Skalen, Live-Messwerte, Speicherschalter, Max-SOC und optionale Gerätedaten. |
-| `ElectricityTariffView.vue` | `REQ-VUE-ELECTRICITY-TARIFF` | Gemeinsame Tarifwahl, Tagespreiskurve und kompakt bearbeitbare Tarif-/Ladeeinstellungen für zeitvariablen und dynamischen Tarif. |
+| `GeneralView.vue` | `REQ-VUE-GENERAL` | Speicherkarte mit Ladegrenze, drei Direktlinks und aufklappbare Gerätedetails. |
+| `ElectricityTariffView.vue` | `REQ-VUE-ELECTRICITY-TARIFF` | Laden und Stromtarif teilen sich die Netzladung. Die Tarifseite ergänzt Tarifwahl, Tagespreiskurve und kompakt bearbeitbare Tarif-/Ladeeinstellungen für zeitvariablen und dynamischen Tarif. |
 | `TariffComparisonView.vue` | `REQ-VUE-TARIFF-COMPARISON` | Lokaler Jahreskostenvergleich mit manuellen Angeboten, Verbrauchsanteilen und einmaligem Bonus. |
 | `GridServingView.vue` | `REQ-VUE-CHARGING` | Ladepause, dynamisch benannte PV-Prognose, Schwelle, Status und Monate. |
 | `SavingsView.vue` | `REQ-VUE-SAVINGS` | Amortisation, gemeinsame Tarifpreisfenster, Kalenderwerte und freie Recorder-Auswertung. |
 
-Die Gerätekarte unter **Allgemeine Informationen** beginnt mit
+In der **Übersicht** liest `OverviewCards.vue` die Speicher- und Netzleistung
+aus dem HA-Kontext. Für die Richtungsangabe zählt das Vorzeichen der bereits
+normalisierten Netzleistung. Die Ladegrenze nutzt `EntityControl` mit dem
+bestätigten Wert von `number.max_soc`. Der Preis stammt vom Bezugspreissensor,
+der Hinweis auf eine laufende Ladepause von `binary_sensor.grid_serving_active`.
+Die Tagesbilanz übernimmt `periods.day.change` aus `useSavingsStatistics`.
+Fehlt die Statistik, erscheint kein geschätzter Betrag.
+
+Die Gerätekarte unter **Übersicht → Gerätedetails** beginnt mit
 `sensor.battery_capacity` (Speicherkapazität). Die vorhandene Diagnose-Entity
 liefert die vom Gerät gemeldete Gesamtkapazität in Wh aus SunSpec 40097
 (interne Adresse 97, Slave-ID 100), skaliert mit 40110. Die Ansicht verwendet
@@ -170,9 +178,13 @@ Die Zeile heißt **PV-Ertragsprognose** und unterscheidet Warten, Ertragswert un
 Abruffehler. Der Anzeigecache ist unabhängig von den weiterhin strikt geprüften
 Prognosen der Ladeplanung (siehe `REQ-VUE-ELECTRICITY-TARIFF`).
 
-Die Vue-Navigation zeigt Allgemeine Informationen, Stromtarif (EN: Electricity
-tariff), Tarifvergleich (EN: Tariff comparison), Netzdienliches Laden und
-Amortisation in dieser Reihenfolge.
+In `tabs.ts` stehen die vier Hauptbereiche Übersicht, Laden, Tarif und Bilanz
+sowie die Unterseiten Ladepause und Tarifvergleich. Direktlinks, Zurück und
+die aktive Markierung richten sich nach dem Pfad. `Panel.ce.vue` hält beim
+direkten Wechsel zwischen `laden` und `stromtarif` dieselbe Instanz von
+`ElectricityTariffView.vue` offen. Damit bleiben Entwürfe und Bestätigungen
+erhalten. Ohne offenen Tarifeditor zeigt Laden die Netzladung neben der
+Ladepause und lädt keine Tagespreiskurve.
 Die alten Pfade `dynamisches-laden` und `ladeautomatik` werden ohne Schreibaktion
 und ohne zusätzlichen History-Eintrag nach `stromtarif` weitergeleitet.
 Die früheren separaten Tarifansichten und ihre Entwicklungsvorschau sind entfernt.
@@ -233,7 +245,7 @@ Unbekannte/nicht verfügbare Zustände, englische Werte, Eingabefelder und
 Service-Payloads erhalten keinen Sprachzusatz. Der dynamische Tarif enthält
 keine Monatsschalter.
 
-`GeneralView.vue` ordnet nach den Skalen die Karten Leistung und Gerät an.
+In den Gerätedetails folgen auf die Skalen die Karten Leistung und Gerät.
 `Panel.ce.vue` stellt die CSS-Container `sax-panel` und `sax-content` bereit.
 Die Ansichten wechseln ab 860 px Inhaltsbreite in ihr kompaktes Desktoplayout;
 die HA-Seitenleiste zählt deshalb nicht als nutzbarer Kartenplatz. Normale
@@ -267,7 +279,7 @@ HA-Verbindung übernimmt Anmeldung und Abmeldung; der Befehl liest keine
 Geräteregister und stellt keine eigene Schreibschnittstelle bereit.
 
 `frontend/src/ha.ts` verbindet diese Metadaten mit den reaktiven `hass.states`
-und stellt einen gemeinsamen Kontext für die vier gerätebezogenen Ansichten
+und stellt einen gemeinsamen Kontext für die gerätebezogenen Ansichten
 bereit. HA formatiert Zustände. Fehlende, unbekannte und nicht verfügbare
 Werte erhalten keine erfundenen Ersatzwerte. Verbindungswechsel melden
 Metadaten erneut an, ohne Schreibaktionen zu wiederholen. `EntityValue.vue` zeigt bestätigte Werte;
@@ -292,7 +304,7 @@ Preiskurve und Wirtschaftlichkeit verwenden den ausgewählten Tarif auch bei
 `off`. „Tarif wechseln“ bleibt bis „Tarif übernehmen“ ein lokaler Entwurf.
 Die Navigation bleibt unabhängig vom Tarif sichtbar; beide alten Routen
 `dynamisches-laden` und `ladeautomatik` werden per `replaceState` nach `stromtarif` umgeleitet.
-Der Tab Amortisation (EN: Amortization) behält den Pfad `ersparnis`.
+Der Tab Bilanz (EN: Savings) behält den Pfad `ersparnis`.
 
 Der Stromtarif gruppiert beide Tarifarten in zwei Karten: „Preise & Zeiten“
 bündelt aktuelle Preise, Tarifkonfiguration und den aufklappbaren Preisverlauf.
@@ -423,7 +435,7 @@ Rücksetzfehler mit erneutem Versuch und den Erhalt globaler SOC-Sperren.
 Ein manueller Ladebefehl bewertet bei einem gleichzeitigen Quellenwechsel den
 aktuellen Stand erneut, bevor er Erfolg nach Gerätebestätigung meldet.
 
-`TimeWindowControl.vue` bearbeitet in Netzdienliches Laden das Paar
+`TimeWindowControl.vue` bearbeitet unter Ladepause das Paar
 `time.grid_serving_start`/`time.grid_serving_end`. Die früheren Netzladezeiten
 bleiben native HA-Entitäten; im zeitvariablen Tarif gelten ausschließlich
 Tarifpreisfenster nach `REQ-TIME-OF-USE-CHARGE-SOURCE`.
@@ -470,7 +482,7 @@ dunkle HA-Themes sowie mobile Ansichten und zeigt auf Deutsch den
 Uhr-Zusatz nur an der bestätigten Zeitspanne.
 
 Die geplanten Zeiten im dynamischen Tarif bleiben reine Anzeigen. Die
-Tarifpreisfenster unter Stromtarif und Amortisation besitzen den
+Tarifpreisfenster unter Stromtarif und Bilanz besitzen den
 gemeinsamen ausklappbaren Editor nach REQ-VUE-TARIFF-EDITOR. Die
 Recorder-Datumsfilter bleiben Datumseingaben; die separate Controls-Vorschau
 ist keine produktive Ansicht.
@@ -727,7 +739,7 @@ damit bestehende Konfigurationen und die interne Bilanz unverändert weiterlaufe
 
 `TariffPlan.vue` stellt diese Preisfenster in `ElectricityTariffView.vue` und
 `SavingsView.vue` dar. Im gemeinsamen Stromtarif heißt sie „Preise & Zeiten“,
-unter Amortisation „Dein Stromtarif“.
+unter Bilanz „Dein Stromtarif“.
 Die kompakte Ansicht zeigt gespeicherte tägliche Preiszeiten; günstige Fenster
 und gültige Standardpreislücken werden nur aus übereinstimmenden Backenddaten
 markiert. Ein Profil-/Telemetrievergleich über den bestehenden Fingerprint
@@ -1784,7 +1796,7 @@ Coordinator über seinen Reset-Lock. Die In-Memory-Umstellung nach einem
 erfolgreichen Store-Reset enthält keinen weiteren `await`, damit kein
 Poll einen alten Coordinator-Stand unter der neuen Generation vormerkt.
 
-### Dashboard-Tab "Amortisation" (REQ-VUE-SAVINGS)
+### Dashboard-Tab "Bilanz" (REQ-VUE-SAVINGS)
 
 `SavingsView.vue` verwendet `economics_net_savings` für alle Kalender- und
 freien Zeitraumwerte. Amortisation, Kalenderwerte, die mit Stromtarif

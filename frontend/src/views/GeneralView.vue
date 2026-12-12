@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, inject, useId } from "vue";
+import { computed, inject, ref, useId, watch } from "vue";
+import OverviewCards from "../components/OverviewCards.vue";
+import DashboardIcon from "../components/DashboardIcon.vue";
 import EntityControl from "../components/EntityControl.vue";
 import EntityGauge from "../components/EntityGauge.vue";
 import EntityValue from "../components/EntityValue.vue";
@@ -7,7 +9,12 @@ import { SAX_DASHBOARD_KEY, type DashboardEntity } from "../ha";
 import { finiteValue, formatSavingsNumber } from "../savings";
 import type { EntityDomain, HomeAssistant } from "../types";
 
-const props = defineProps<{ hass?: HomeAssistant }>();
+const props = defineProps<{
+  hass?: HomeAssistant;
+  entryId?: string;
+  basePath?: string;
+}>();
+const emit = defineEmits<{ navigate: [event: MouseEvent, target: string] }>();
 const dashboard = inject(SAX_DASHBOARD_KEY);
 const id = useId();
 const text = computed(() =>
@@ -15,6 +22,7 @@ const text = computed(() =>
     ? {
         power: "Leistung",
         device: "Gerät",
+        details: "Gerätedetails",
         batteryCycles: "Ladezyklen",
         calculated: "Errechnet",
         low: "Niedrig",
@@ -27,6 +35,7 @@ const text = computed(() =>
     : {
         power: "Power",
         device: "Device",
+        details: "Device details",
         batteryCycles: "Battery cycles",
         calculated: "Calculated",
         low: "Low",
@@ -93,7 +102,6 @@ const definitions: {
   {
     title: "power",
     entities: [
-      ["number", "max_soc"],
       ["sensor", "charge_power"],
       ["sensor", "discharge_power"],
       ["sensor", "smartmeter_power"],
@@ -135,7 +143,27 @@ const hasGauge = computed(() =>
     dashboard?.entity("sensor", "storage_max_cell_temp"),
   ),
 );
-const hasEntities = computed(() => hasGauge.value || cards.value.length > 0);
+const hasDetails = computed(() => hasGauge.value || cards.value.length > 0);
+const details = ref<HTMLDetailsElement>();
+const storage = computed(() => dashboard?.entity("switch", "storage_switch"));
+// REQ-VUE-GENERAL: keep device feedback visible after folding or reopening the view.
+watch(
+  [details, () => storage.value?.pending || storage.value?.error],
+  ([element, feedback]) => {
+    if (element && feedback) element.open = true;
+  },
+);
+const storageEvent = computed(() =>
+  dashboard?.entity("sensor", "storage_event_text"),
+);
+const hasEntities = computed(
+  () =>
+    hasDetails.value ||
+    dashboard?.entity("number", "max_soc") ||
+    dashboard?.entity("sensor", "economics_current_import_price") ||
+    dashboard?.entity("sensor", "economics_net_savings") ||
+    dashboard?.entity("switch", "grid_serving_enabled"),
+);
 </script>
 
 <template>
@@ -154,62 +182,129 @@ const hasEntities = computed(() => hasGauge.value || cards.value.length > 0);
     >
       {{ text.empty }}
     </p>
-    <div v-if="hasGauge" class="general-view__gauges">
-      <EntityGauge
-        entity-key="soc"
-        :maximum="100"
-        :segments="[
-          { from: 0, color: 'red', label: text.low },
-          { from: 20, color: 'yellow', label: text.medium },
-          { from: 50, color: 'green', label: text.high },
-        ]"
-      />
-      <EntityGauge
-        entity-key="storage_max_cell_temp"
-        :maximum="40"
-        :segments="[
-          { from: 0, color: 'red', label: text.low },
-          { from: 5, color: 'green', label: text.inRange },
-          { from: 32, color: 'red', label: text.high },
-        ]"
-      />
-    </div>
-    <section
-      v-for="card in cards"
-      :key="card.title"
-      class="general-view__card"
-      :class="`general-view__card--${card.title}`"
-      :aria-labelledby="`${id}-${card.title}`"
-    >
-      <h2 :id="`${id}-${card.title}`">{{ text[card.title] }}</h2>
-      <div class="general-view__rows">
-        <template
-          v-for="[domain, key] in card.entities"
-          :key="`${domain}.${key}`"
+    <OverviewCards
+      v-if="hasEntities"
+      :hass="hass"
+      :entry-id="entryId"
+      :base-path="basePath"
+      @navigate="(event, target) => emit('navigate', event, target)"
+    />
+    <details class="device-details" v-if="hasDetails" ref="details">
+      <summary>
+        <DashboardIcon name="device" />{{ text.details
+        }}<span v-if="storageEvent" class="device-caption">{{
+          storageEvent.displayValue
+        }}</span
+        ><DashboardIcon name="next" />
+      </summary>
+      <div class="device-grid">
+        <div v-if="hasGauge" class="general-view__gauges">
+          <EntityGauge
+            entity-key="soc"
+            :maximum="100"
+            :segments="[
+              { from: 0, color: 'red', label: text.low },
+              { from: 20, color: 'yellow', label: text.medium },
+              { from: 50, color: 'green', label: text.high },
+            ]"
+          />
+          <EntityGauge
+            entity-key="storage_max_cell_temp"
+            :maximum="40"
+            :segments="[
+              { from: 0, color: 'red', label: text.low },
+              { from: 5, color: 'green', label: text.inRange },
+              { from: 32, color: 'red', label: text.high },
+            ]"
+          />
+        </div>
+        <section
+          v-for="card in cards"
+          :key="card.title"
+          class="general-view__card"
+          :class="`general-view__card--${card.title}`"
+          :aria-labelledby="`${id}-${card.title}`"
         >
-          <EntityControl
-            v-if="domain === 'number' || domain === 'switch'"
-            :domain="domain"
-            :entity-key="key"
-            :confirm-switch="domain === 'switch' && key === 'storage_switch'"
-          />
-          <EntityValue
-            v-else
-            :domain="domain"
-            :entity-key="key"
-            :display="key === 'battery_cycles' ? calculatedCycles : undefined"
-          />
-        </template>
+          <h2 :id="`${id}-${card.title}`">{{ text[card.title] }}</h2>
+          <div class="general-view__rows">
+            <template
+              v-for="[domain, key] in card.entities"
+              :key="`${domain}.${key}`"
+            >
+              <EntityControl
+                v-if="domain === 'switch'"
+                :domain="domain"
+                :entity-key="key"
+                :confirm-switch="
+                  domain === 'switch' && key === 'storage_switch'
+                "
+              />
+              <EntityValue
+                v-else
+                :domain="domain"
+                :entity-key="key"
+                :display="
+                  key === 'battery_cycles' ? calculatedCycles : undefined
+                "
+              />
+            </template>
+          </div>
+        </section>
       </div>
-    </section>
+    </details>
   </div>
 </template>
 
 <style>
 .general-view {
   display: grid;
+  min-width: 0;
+  gap: 18px;
+}
+.device-details {
+  min-width: 0;
+}
+.device-details summary {
+  min-height: 64px;
+  gap: 14px;
+  padding: 12px 24px;
+  border-radius: var(--sax-radius);
+}
+.device-caption {
+  margin-left: auto;
+  color: var(--sax-muted);
+  font-weight: 450;
+  text-align: right;
+}
+.device-details summary > .device-caption + svg:last-child {
+  margin-left: 0;
+}
+.device-grid {
+  padding: 0 18px 18px;
+}
+@container sax-content (max-width:679px) {
+  .general-view {
+    gap: 12px;
+  }
+  .device-details summary {
+    min-height: 58px;
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  .device-grid {
+    padding: 0 8px 8px;
+  }
+}
+@container sax-content (max-width:360px) {
+  .device-details summary > svg:first-child {
+    display: none;
+  }
+}
+
+.device-grid {
+  display: grid;
   gap: 20px;
-  margin-top: 24px;
+  margin-top: 0;
   min-width: 0;
 }
 .general-view__gauges {
@@ -254,11 +349,11 @@ const hasEntities = computed(() => hasGauge.value || cards.value.length > 0);
   line-height: 1.6;
 }
 @container sax-content (min-width: 860px) {
-  .general-view {
+  .device-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
     gap: 16px;
-    margin-top: 16px;
+    margin-top: 0;
   }
   .general-view__gauges {
     grid-column: 1;
@@ -278,13 +373,13 @@ const hasEntities = computed(() => hasGauge.value || cards.value.length > 0);
     grid-column: 2;
     grid-row: 1 / span 2;
   }
-  .general-view:not(:has(.general-view__gauges)) .general-view__card--device,
-  .general-view:not(:has(.general-view__card--power))
+  .device-grid:not(:has(.general-view__gauges)) .general-view__card--device,
+  .device-grid:not(:has(.general-view__card--power))
     .general-view__card--device {
     grid-row: 1;
   }
-  .general-view:has(> :only-child),
-  .general-view:not(:has(.general-view__card--device)) {
+  .device-grid:has(> :only-child),
+  .device-grid:not(:has(.general-view__card--device)) {
     grid-template-columns: minmax(0, 1fr);
   }
   .general-view__card:only-child {
@@ -309,7 +404,7 @@ const hasEntities = computed(() => hasGauge.value || cards.value.length > 0);
   }
 }
 @media (max-width: 600px) {
-  .general-view {
+  .device-grid {
     gap: 16px;
   }
   .general-view__gauges {

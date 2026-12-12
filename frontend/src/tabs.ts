@@ -1,18 +1,30 @@
 export const tabs = [
-  {
-    path: "allgemein",
-    de: "Allgemeine Informationen",
-    en: "General information",
-  },
-  { path: "stromtarif", de: "Stromtarif", en: "Electricity tariff" },
-  { path: "tarifvergleich", de: "Tarifvergleich", en: "Tariff comparison" },
+  { path: "allgemein", de: "Übersicht", en: "Overview", icon: "overview" },
+  { path: "laden", de: "Laden", en: "Charging", icon: "battery" },
+  { path: "stromtarif", de: "Tarif", en: "Tariff", icon: "tariff" },
+  { path: "ersparnis", de: "Bilanz", en: "Savings", icon: "balance" },
+] as const;
+
+export const pages = [
+  { path: "allgemein", de: "Übersicht", en: "Overview" },
+  { path: "laden", de: "Laden", en: "Charging" },
   {
     path: "netzdienliches-laden",
-    de: "Netzdienliches Laden",
-    en: "Grid-serving charging",
+    de: "Ladepause",
+    en: "Charging pause",
+    parent: "laden",
   },
-  { path: "ersparnis", de: "Amortisation", en: "Amortization" },
+  { path: "stromtarif", de: "Stromtarif", en: "Electricity tariff" },
+  {
+    path: "tarifvergleich",
+    de: "Tarifvergleich",
+    en: "Tariff comparison",
+    parent: "stromtarif",
+  },
+  { path: "ersparnis", de: "Bilanz", en: "Savings" },
 ] as const;
+
+export type PagePath = (typeof pages)[number]["path"];
 
 export type Language = "de" | "en";
 
@@ -30,8 +42,6 @@ export const messages = {
   de: {
     navigation: "Dashboard-Bereiche",
     menu: "Seitenleiste öffnen",
-    introduction:
-      "Gerätewerte, Ladeeinstellungen und Ersparnis Ihres SAX-Power-Speichers.",
     loading: "Home Assistant wird geladen …",
     missingEntry:
       "Diesem Dashboard ist noch kein SAX-Power-Gerät zugeordnet. Bitte laden Sie die Integration neu.",
@@ -43,8 +53,6 @@ export const messages = {
   en: {
     navigation: "Dashboard sections",
     menu: "Open sidebar",
-    introduction:
-      "Device values, charging settings and savings for your SAX Power battery.",
     loading: "Loading Home Assistant …",
     missingEntry:
       "No SAX Power device is assigned to this dashboard yet. Please reload the integration.",

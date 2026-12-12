@@ -226,7 +226,7 @@ onBeforeUnmount(() => timers.forEach((timer) => window.clearTimeout(timer)));
   <div class="general-preview" :class="{ dark }" :lang="hass.language">
     <main>
       <p class="general-preview__eyebrow">SAX Power · Vue</p>
-      <h1>{{ german ? "Allgemeine Informationen" : "General information" }}</h1>
+      <h1>{{ german ? "Übersicht" : "Overview" }}</h1>
       <p class="general-preview__description">
         {{
           german
@@ -268,6 +268,11 @@ onBeforeUnmount(() => timers.forEach((timer) => window.clearTimeout(timer)));
   box-sizing: border-box;
 }
 .general-preview {
+  --sax-surface: var(--card-background-color);
+  --sax-radius: 18px;
+  --sax-muted: var(--secondary-text-color);
+  --sax-border: var(--divider-color);
+  --sax-green: var(--primary-color);
   min-height: 100vh;
   background: #f5f7fa;
   color: #212121;
@@ -288,6 +293,7 @@ onBeforeUnmount(() => timers.forEach((timer) => window.clearTimeout(timer)));
   --error-color: #ff938a;
 }
 .general-preview main {
+  container: sax-content / inline-size;
   max-width: 1040px;
   margin: 0 auto;
   padding: 40px 24px;

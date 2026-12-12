@@ -1,0 +1,20 @@
+<script setup lang="ts">
+import { computed } from "vue";
+const props = defineProps<{ value: string }>();
+// REQ-VUE-GENERAL: keep the localized HA value intact, including its separator.
+const parts = computed(() =>
+  props.value.match(/^(.*\d)(\s*(?:%|€|[mkM]?W|°[CF]|ct\/kWh))$/),
+);
+</script>
+<template>
+  <strong
+    >{{ parts?.[1] ?? value }}<small v-if="parts">{{ parts[2] }}</small></strong
+  >
+</template>
+<style>
+.overview small {
+  font-size: max(14px, 0.64em);
+  font-weight: 450;
+  letter-spacing: 0;
+}
+</style>

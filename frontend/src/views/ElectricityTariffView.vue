@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DashboardIcon from "../components/DashboardIcon.vue";
 import EditorActions from "../components/EditorActions.vue";
 import {
   computed,
@@ -28,7 +29,15 @@ import type {
   TariffPriceSeries,
   TariffProfile,
 } from "../types";
-const props = defineProps<{ hass?: HomeAssistant }>();
+const props = defineProps<{
+  hass?: HomeAssistant;
+  chargingOnly?: boolean;
+  basePath?: string;
+}>();
+defineEmits<{ navigate: [event: MouseEvent, target: string] }>();
+const tariffPath = computed(
+  () => `${props.basePath ?? "/sax-power-vue"}/stromtarif`,
+);
 const dashboard = inject(SAX_DASHBOARD_KEY);
 const german = computed(() => dashboard?.language.value === "de");
 const text = computed(() =>
@@ -272,6 +281,17 @@ const connected = computed(
 const canConfigure = computed(
   () => profile.value?.can_configure === true && connected.value,
 );
+const pauseRows = computed(() =>
+  (
+    [
+      ["sensor", "grid_serving_pause_status"],
+      ["time", "grid_serving_start"],
+      ["time", "grid_serving_end"],
+      ["sensor", "grid_serving_forecast"],
+      ["number", "grid_serving_forecast_threshold"],
+    ] as const
+  ).filter(([domain, key]) => dashboard?.entity(domain, key)),
+);
 const activeName = computed(() =>
   active.value === "dynamic"
     ? text.value.dynamic
@@ -351,6 +371,14 @@ onBeforeUnmount(() => {
 });
 const editorOpen = computed(
   () => priceEditing.value || touEditing.value || chargingOpen.value,
+);
+// REQ-VUE-ELECTRICITY-TARIFF: Keep an open tariff draft accessible across both entries.
+const showPrices = computed(
+  () =>
+    !props.chargingOnly ||
+    priceEditing.value ||
+    touEditing.value ||
+    changing.value,
 );
 const currentPrice = computed(() =>
   formatSavingsNumber(
@@ -621,7 +649,7 @@ function showError(cause: unknown, owner: "activation" | null = null) {
 }
 async function loadSeries() {
   const request = ++seriesRequest;
-  if (!dashboard || !connected.value || !known.value) {
+  if (!dashboard || !connected.value || !known.value || !showPrices.value) {
     series.value = null;
     seriesLoading.value = false;
     return;
@@ -670,6 +698,7 @@ watch(
     active,
     () => profile.value?.revision,
     day,
+    showPrices,
   ],
   ([connection, source], [previousConnection, previousSource]) => {
     const dynamicSourceUnavailable =
@@ -917,8 +946,17 @@ async function applyCharging(): Promise<void> {
       <div class="electricity-tariff-bar__row">
         <div class="electricity-active">
           <span>{{ text.active }}</span
-          ><strong>{{ activeName }}</strong
-          ><button
+          ><strong>{{ activeName }}</strong>
+          <a
+            v-if="!showPrices"
+            class="section-link"
+            :href="tariffPath"
+            @click="$emit('navigate', $event, tariffPath)"
+            >{{ german ? "Zum Stromtarif" : "View tariff"
+            }}<DashboardIcon name="next"
+          /></a>
+          <button
+            v-else
             type="button"
             :disabled="!canConfigure || pending || editorOpen"
             :aria-expanded="changing"
@@ -998,8 +1036,9 @@ async function applyCharging(): Promise<void> {
       <p v-if="externalTariffChange" role="status">{{ text.tariffChanged }}</p>
       <p v-if="!profile && !error" role="status">{{ text.loading }}</p>
     </section>
-    <div v-if="known" class="electricity-columns">
+    <div v-if="known || (!showPrices && profile)" class="electricity-columns">
       <section
+        v-if="showPrices"
         class="electricity-card electricity-price-card"
         :aria-label="text.prices"
       >
@@ -1481,6 +1520,28 @@ async function applyCharging(): Promise<void> {
           </template>
         </section>
       </section>
+      <section v-else class="electricity-card">
+        <h2>{{ text.charging }}</h2>
+        <p>
+          {{
+            german
+              ? "Wähle unter „Tarif“ zuerst einen zeitvariablen oder dynamischen Stromtarif für die automatische Netzladung."
+              : "Choose a time-of-use or dynamic tariff under Tariff to set up automatic grid charging."
+          }}
+        </p>
+      </section>
+      <section
+        v-if="!showPrices && pauseRows.length"
+        class="electricity-card electricity-pause"
+      >
+        <h2>{{ german ? "Ladepause" : "Charging pause" }}</h2>
+        <EntityValue
+          v-for="[domain, key] in pauseRows"
+          :key="key"
+          :domain="domain"
+          :entity-key="key"
+        />
+      </section>
     </div>
     <section v-else-if="profile" class="electricity-card">
       <header>
@@ -1489,10 +1550,25 @@ async function applyCharging(): Promise<void> {
       </header>
       <p>{{ text.timeOfUseRequired }}</p>
     </section>
-    <p v-if="known" class="electricity-footnote">{{ text.gross }}</p>
+    <p v-if="known && showPrices" class="electricity-footnote">
+      {{ text.gross }}
+    </p>
   </div>
 </template>
 <style>
+.electricity-pause {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+}
+.electricity-pause .entity-value {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--sax-border);
+}
+.electricity-pause .entity-value:last-child {
+  border: 0;
+  padding: 0;
+}
 .electricity-tariff-view {
   display: grid;
   gap: 16px;
@@ -1503,7 +1579,7 @@ async function applyCharging(): Promise<void> {
   min-width: 0;
   padding: 16px 18px;
   border: 1px solid var(--divider-color, #ddd);
-  border-radius: var(--ha-card-border-radius, 12px);
+  border-radius: var(--sax-radius, 12px);
   background: var(--card-background-color, #fff);
 }
 .electricity-card h2 {
@@ -1752,12 +1828,20 @@ async function applyCharging(): Promise<void> {
   min-width: 0;
 }
 .electricity-card.electricity-tariff-bar {
-  padding: 0;
-  border: 0;
-  background: transparent;
+  padding: 10px 18px;
+}
+.electricity-active {
+  flex: 1;
+  width: 100%;
+}
+.electricity-active > :is(a, button) {
+  margin-left: auto;
 }
 .electricity-tariff-bar__row {
-  justify-content: flex-end;
+  align-items: stretch;
+}
+.electricity-active .section-link {
+  font-size: 14px;
 }
 .electricity-active > strong {
   color: var(--primary-text-color, #212121);
@@ -1863,13 +1947,6 @@ async function applyCharging(): Promise<void> {
 @container sax-content (min-width: 860px) {
   .electricity-columns {
     grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
-  }
-  .electricity-tariff-view {
-    margin-top: -36px;
-  }
-  .electricity-tariff-bar__row {
-    padding-left: 260px;
-    min-height: 44px;
   }
 }
 @container sax-tariff-prices (max-width: 560px) {

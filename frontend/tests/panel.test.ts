@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import { SaxPowerVuePanel } from "../src/panel";
-import { tabPath, tabs } from "../src/tabs";
+import { pages, tabPath, tabs } from "../src/tabs";
 import type {
   DashboardMetadata,
   HassConnection,
@@ -54,7 +54,7 @@ function shadow(element: PanelElement): ShadowRoot {
 }
 
 function selectedLink(element: PanelElement): HTMLAnchorElement | null {
-  return shadow(element).querySelector('nav a[aria-current="page"]');
+  return shadow(element).querySelector("nav a[aria-current]");
 }
 
 async function mountTariffs(
@@ -167,12 +167,10 @@ describe("Home Assistant panel", () => {
         "tarifvergleich",
         "allgemein",
       ]) {
-        root
-          .querySelector<HTMLAnchorElement>(`nav a[href$='/${path}']`)!
-          .click();
+        root.querySelector<HTMLAnchorElement>(`a[href$='/${path}']`)!.click();
         await flush();
         expect(selectedLink(element)?.getAttribute("href")).toBe(
-          `/sax-power-vue/${path}`,
+          `/sax-power-vue/${path === "tarifvergleich" ? "stromtarif" : path}`,
         );
         const control = root.querySelector<HTMLFormElement>(
           ".charging-view > .entity-control",
@@ -200,7 +198,7 @@ describe("Home Assistant panel", () => {
     "keeps one electricity tariff tab available independently of switch states (%s/%s)",
     async (timed, dynamic) => {
       const { element, callService } = await mountTariffs(timed, dynamic);
-      expect(shadow(element).querySelectorAll("nav a")).toHaveLength(5);
+      expect(shadow(element).querySelectorAll("nav a")).toHaveLength(4);
       expect(
         shadow(element).querySelector('nav a[href$="/ladeautomatik"]'),
       ).toBeNull();
@@ -251,7 +249,7 @@ describe("Home Assistant panel", () => {
     );
     listeners.get("disconnected")?.();
     await flush();
-    expect(shadow(element).querySelectorAll("nav a")).toHaveLength(5);
+    expect(shadow(element).querySelectorAll("nav a")).toHaveLength(4);
     expect(callService).not.toHaveBeenCalled();
   });
 
@@ -313,43 +311,34 @@ describe("Home Assistant panel", () => {
     expect(shadow(element).querySelector('[role="alert"]')?.textContent).toBe(
       "Die SAX Power Entitäten konnten nicht geladen werden.",
     );
-    expect(shadow(element).querySelectorAll("nav a")).toHaveLength(5);
+    expect(shadow(element).querySelectorAll("nav a")).toHaveLength(4);
     element.remove();
     await flush();
     expect(connection.removeEventListener).toHaveBeenCalledTimes(3);
   });
 
-  it("mounts five stable sections and the general view with isolated styles", async () => {
+  it("mounts four main sections and the general view with isolated styles", async () => {
     const element = await mount();
     const root = shadow(element);
 
     expect(customElements.get("sax-power-vue-panel")).toBe(SaxPowerVuePanel);
-    expect(root.querySelectorAll("nav a")).toHaveLength(5);
+    expect(root.querySelectorAll("nav a")).toHaveLength(4);
     expect(
       [...root.querySelectorAll("nav a")].map((link) =>
         link.getAttribute("href"),
       ),
     ).toEqual([
       "/sax-power-vue/allgemein",
+      "/sax-power-vue/laden",
       "/sax-power-vue/stromtarif",
-      "/sax-power-vue/tarifvergleich",
-      "/sax-power-vue/netzdienliches-laden",
       "/sax-power-vue/ersparnis",
     ]);
     expect(
       [...root.querySelectorAll("nav a")].map((link) =>
         link.textContent?.trim(),
       ),
-    ).toEqual([
-      "Allgemeine Informationen",
-      "Stromtarif",
-      "Tarifvergleich",
-      "Netzdienliches Laden",
-      "Amortisation",
-    ]);
-    expect(selectedLink(element)?.textContent?.trim()).toBe(
-      "Allgemeine Informationen",
-    );
+    ).toEqual(["Übersicht", "Laden", "Tarif", "Bilanz"]);
+    expect(selectedLink(element)?.textContent?.trim()).toBe("Übersicht");
     expect(root.querySelector(".placeholder")).toBeNull();
     expect(root.querySelector('[role="status"]')).not.toBeNull();
     expect(
@@ -360,18 +349,17 @@ describe("Home Assistant panel", () => {
     expect(root.querySelector(".header")?.textContent?.trim()).toBe(
       "SAX Power",
     );
-    expect(root.querySelector(".introduction")?.textContent).toBe(
-      "Gerätewerte, Ladeeinstellungen und Ersparnis Ihres SAX-Power-Speichers.",
-    );
+    expect(root.querySelector(".introduction")).toBeNull();
     expect(element.children).toHaveLength(0);
   });
 
-  it.each(tabs)("opens the $path deep link directly", async ({ path, de }) => {
+  it.each(pages)("opens the $path deep link directly", async (page) => {
+    const { path, de } = page;
     const element = await mount({ pathname: `/sax-power-vue/${path}` });
 
     expect(shadow(element).querySelector("h1")?.textContent?.trim()).toBe(de);
     expect(selectedLink(element)?.getAttribute("href")).toBe(
-      `/sax-power-vue/${path}`,
+      `/sax-power-vue/${"parent" in page ? page.parent : path}`,
     );
   });
 
@@ -395,7 +383,11 @@ describe("Home Assistant panel", () => {
     );
 
     root
-      .querySelector<HTMLAnchorElement>('nav a[href$="/tarifvergleich"]')!
+      .querySelector<HTMLAnchorElement>('nav a[href$="/stromtarif"]')!
+      .click();
+    await flush();
+    root
+      .querySelector<HTMLAnchorElement>('a[href$="/tarifvergleich"]')!
       .click();
     await flush();
     expect(root.querySelector(".tariff-comparison-view input")).toBe(
@@ -404,7 +396,7 @@ describe("Home Assistant panel", () => {
     expect(consumption.value).toBe("3500");
   });
 
-  it("localizes the dashboard description and preserves the open view", async () => {
+  it("localizes the dashboard navigation and preserves the open view", async () => {
     const element = await mount({
       pathname: "/sax-power-vue/ersparnis",
       hass: { language: "de", states: {} },
@@ -416,18 +408,14 @@ describe("Home Assistant panel", () => {
 
     element.hass = { language: "en", states: {} };
     await flush();
-    expect(shadow(element).querySelector(".introduction")?.textContent).toBe(
-      "Device values, charging settings and savings for your SAX Power battery.",
-    );
-    expect(shadow(element).querySelector("h1")?.textContent).toBe(
-      "Amortization",
-    );
+    expect(selectedLink(element)?.textContent?.trim()).toBe("Savings");
+    expect(shadow(element).querySelector("h1")?.textContent).toBe("Savings");
   });
 
   it("uses Home Assistant route properties and reacts to route changes", async () => {
     const element = await mount({ routePath: "/ersparnis" });
     expect(shadow(element).querySelector("h1")?.textContent?.trim()).toBe(
-      "Amortisation",
+      "Bilanz",
     );
 
     element.route = { path: "/dynamisches-laden", prefix: "/sax-power-vue" };
@@ -453,19 +441,13 @@ describe("Home Assistant panel", () => {
     await flush();
 
     expect(shadow(element).querySelector("h1")?.textContent?.trim()).toBe(
-      "General information",
+      "Overview",
     );
     expect(
       [...shadow(element).querySelectorAll("nav a")].map((link) =>
         link.textContent?.trim(),
       ),
-    ).toEqual([
-      "General information",
-      "Electricity tariff",
-      "Tariff comparison",
-      "Grid-serving charging",
-      "Amortization",
-    ]);
+    ).toEqual(["Overview", "Charging", "Tariff", "Savings"]);
     expect(
       shadow(element).querySelector(".dashboard")?.getAttribute("lang"),
     ).toBe("en");
@@ -577,7 +559,7 @@ describe("Home Assistant panel", () => {
     window.dispatchEvent(new PopStateEvent("popstate"));
     await flush();
     expect(shadow(element).querySelector("h1")?.textContent?.trim()).toBe(
-      "Netzdienliches Laden",
+      "Ladepause",
     );
 
     window.history.replaceState(null, "", "/sax-power-vue/ladeautomatik");

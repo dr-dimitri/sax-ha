@@ -3123,6 +3123,7 @@ var bo = ["d"], xo = /*@__PURE__*/ Gn({
 			plug: "M8 3v5m8-5v5M5 8h14M6 8v3a6 6 0 0 0 12 0V8m-6 9v4",
 			plus: "M12 5v14M5 12h14",
 			download: "M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3",
+			cycle: "M20 11a8 8 0 1 0-2 6.3M20 5v6h-6",
 			next: "m9 6 6 6-6 6",
 			device: "M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3",
 			power: "m14 2-11 12h8l-1 8 11-13h-8z",
@@ -4128,218 +4129,682 @@ function $(e) {
 	return t * 3600 + n * 60 + r;
 }
 //#endregion
-//#region src/components/BatteryLevel.vue?vue&type=script&setup=true&lang.ts
-var Ts = ["id"], Es = ["id"], Ds = ["id"], Os = ["id"], ks = ["id"], As = ["id"], js = ["id"], Ms = ["id"], Ns = ["id", "d"], Ps = ["fill"], Fs = ["href"], Is = ["href"], Ls = ["fill"], Rs = { key: 0 }, zs = ["href", "fill"], Bs = ["href", "fill"], Vs = [
-	"href",
+//#region src/batteryStyle.ts
+var Ts = [
+	"ring",
+	"glass",
+	"segments"
+];
+function Es(e) {
+	let t = X(() => "sax_power.battery_style." + (e() ?? "preview")), n = /* @__PURE__ */ z("ring"), r = /* @__PURE__ */ z(!1);
+	V(t, (e) => {
+		r.value = !1;
+		try {
+			let t = window.localStorage.getItem(e);
+			n.value = Ts.find((e) => e === t) ?? "ring";
+		} catch {
+			n.value = "ring";
+		}
+	}, { immediate: !0 });
+	function i() {
+		n.value = Ts[(Ts.indexOf(n.value) + 1) % Ts.length];
+		try {
+			window.localStorage.setItem(t.value, n.value), r.value = !1;
+		} catch {
+			r.value = !0;
+		}
+	}
+	return {
+		variant: n,
+		cycle: i,
+		temporary: r
+	};
+}
+//#endregion
+//#region src/components/EntityGauge.vue?vue&type=script&setup=true&lang.ts
+var Ds = [
+	"role",
+	"aria-label",
+	"aria-valuemin",
+	"aria-valuemax",
+	"aria-valuenow",
+	"aria-valuetext"
+], Os = {
+	viewBox: "0 0 240 124",
+	"aria-hidden": "true"
+}, ks = ["stroke-dasharray", "stroke-dashoffset"], As = ["transform"], js = {
+	class: "entity-gauge__scale",
+	"aria-hidden": "true"
+}, Ms = {
+	key: 0,
+	class: "entity-gauge__range"
+}, Ns = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+	__name: "EntityGauge",
+	props: {
+		entityKey: { type: String },
+		maximum: { type: Number },
+		segments: { type: Array }
+	},
+	setup(e) {
+		let t = e, n = Pn(ys), r = X(() => n?.entity("sensor", t.entityKey)), i = X(() => {
+			let e = r.value?.state?.state.trim();
+			if (!r.value?.available || !e) return null;
+			let t = Number(e);
+			return Number.isFinite(t) ? t : null;
+		}), a = X(() => i.value === null ? null : Math.max(0, Math.min(t.maximum, i.value))), o = X(() => i.value === null ? null : [...t.segments].reverse().find((e) => i.value >= e.from)?.label ?? t.segments[0]?.label), s = X(() => t.segments.map((e, n) => ({
+			...e,
+			offset: -(e.from / t.maximum) * 100,
+			length: ((t.segments[n + 1]?.from ?? t.maximum) - e.from) / t.maximum * 100
+		})));
+		return (t, n) => r.value ? (W(), G("div", {
+			key: 0,
+			class: "entity-gauge",
+			role: a.value === null ? void 0 : "meter",
+			"aria-label": a.value === null ? void 0 : r.value.name,
+			"aria-valuemin": a.value === null ? void 0 : 0,
+			"aria-valuemax": a.value === null ? void 0 : e.maximum,
+			"aria-valuenow": a.value ?? void 0,
+			"aria-valuetext": a.value === null ? void 0 : `${r.value.displayValue} · ${o.value}`
+		}, [(W(), G("svg", Os, [n[1] ||= K("path", {
+			class: "entity-gauge__track",
+			d: "M20 110 A100 100 0 0 1 220 110"
+		}, null, -1), a.value === null ? Y("", !0) : (W(), G(U, { key: 0 }, [
+			(W(!0), G(U, null, H(s.value, (e) => (W(), G("path", {
+				key: e.from,
+				class: I(["entity-gauge__segment", `entity-gauge__segment--${e.color}`]),
+				d: "M20 110 A100 100 0 0 1 220 110",
+				pathLength: "100",
+				"stroke-dasharray": `${e.length} 100`,
+				"stroke-dashoffset": e.offset
+			}, null, 10, ks))), 128)),
+			K("line", {
+				class: "entity-gauge__needle",
+				x1: "120",
+				y1: "110",
+				x2: "120",
+				y2: "33",
+				transform: `rotate(${a.value / e.maximum * 180 - 90} 120 110)`
+			}, null, 8, As),
+			n[0] ||= K("circle", {
+				class: "entity-gauge__pivot",
+				cx: "120",
+				cy: "110",
+				r: "5"
+			}, null, -1)
+		], 64))])), K("div", js, [
+			n[2] ||= K("span", null, "0", -1),
+			o.value ? (W(), G("span", Ms, L(o.value), 1)) : Y("", !0),
+			K("span", null, L(e.maximum), 1)
+		])], 8, Ds)) : Y("", !0);
+	}
+}), [["styles", [".entity-gauge{width:min(100%,160px);margin-top:5px}.entity-gauge svg{fill:none;width:100%;display:block}.entity-gauge__track,.entity-gauge__segment{stroke-width:15px;stroke-linecap:butt}.entity-gauge__track{stroke:var(--divider-color,#e0e0e0)}.entity-gauge__segment--red{stroke:var(--error-color,#db4437)}.entity-gauge__segment--yellow{stroke:var(--warning-color,#f4b400)}.entity-gauge__segment--green{stroke:var(--success-color,#0f9d58)}.entity-gauge__needle{stroke:var(--primary-text-color,#212121);stroke-width:3px;stroke-linecap:round}.entity-gauge__pivot{stroke:none;fill:var(--primary-text-color,#212121)}.entity-gauge__scale{color:var(--secondary-text-color,#666);justify-content:space-between;padding:2px 7px;font-size:12px;display:flex}.entity-gauge__range{font-size:14px}"]]]), Ps = ["data-variant"], Fs = ["id"], Is = ["id"], Ls = ["id"], Rs = ["id"], zs = ["id"], Bs = ["id"], Vs = ["id"], Hs = ["id"], Us = ["id"], Ws = ["id"], Gs = ["id"], Ks = ["id"], qs = ["id"], Js = ["id"], Ys = ["y"], Xs = ["id"], Zs = ["fill"], Qs = ["transform"], $s = ["transform"], ec = ["fill"], tc = { key: 0 }, nc = ["fill"], rc = ["transform"], ic = ["fill"], ac = ["fill", "fill-opacity"], oc = ["fill"], sc = {
+	key: 0,
+	d: "M-19 27 V172",
+	fill: "none",
+	stroke: "var(--sax-charge)",
+	"stroke-width": "3",
+	"stroke-linecap": "round"
+}, cc = {
+	key: 1,
+	transform: "matrix(1 .4915 0 1 -59 -7)"
+}, lc = [
+	"height",
 	"y",
 	"fill"
-], Hs = {
-	fill: "none",
-	stroke: "#d7fff1",
-	"stroke-width": "1.4",
-	opacity: ".57"
-}, Us = ["href", "y"], Ws = ["href", "fill"], Gs = ["href"], Ks = { transform: "translate(125 50)" }, qs = ["fill"], Js = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+], uc = ["d"], dc = ["transform"], fc = ["d"], pc = ["fill"], mc = ["clip-path"], hc = ["fill"], gc = { key: 0 }, _c = [
+	"d",
+	"transform",
+	"opacity",
+	"stroke-width"
+], vc = ["stroke-dasharray"], yc = ["filter"], bc = ["transform"], xc = { key: 1 }, Sc = ["y"], Cc = [
+	"y",
+	"fill",
+	"clip-path"
+], wc = ["d"], Tc = ["fill"], Ec = { key: 2 }, Dc = ["transform"], Oc = ["fill"], kc = ["fill", "opacity"], Ac = ["d"], jc = ["fill"], Mc = ["stroke"], Nc = ["color", "transform"], Pc = ["href"], Fc = ["transform"], Ic = ["fill", "stroke"], Lc = {
+	class: "battery-display",
+	x: "0",
+	y: "6",
+	"text-anchor": "middle",
+	fill: "#f3ffff"
+}, Rc = ["width"], zc = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "BatteryLevel",
-	props: { value: { type: Number } },
+	props: {
+		value: { type: Number },
+		variant: { type: null },
+		display: { type: String }
+	},
 	setup(e) {
-		let t = e, n = "battery-" + Kn(), r = X(() => Math.max(0, Math.min(100, t.value))), i = X(() => 150 * (1 - r.value / 100)), a = X(() => 51 + i.value);
-		return (e, t) => (W(), G("svg", {
+		let t = e, n = "battery-" + Kn(), r = (e) => "url(#" + n + "-" + e + ")", i = X(() => Math.max(0, Math.min(100, t.value))), a = X(() => t.variant === "ring"), o = X(() => t.variant === "segments"), s = {
+			glass: "matrix(.96 -.12 0 .99 87 54)",
+			segments: "matrix(1.055 0 0 1.055 56.5 34)",
+			ring: "matrix(.96 .12 0 .99 45 30)"
+		}, c = X(() => 212 - 2.08 * i.value), l = X(() => Math.min(172, Math.max(0, c.value - 22)));
+		return (t, u) => (W(), G("svg", {
 			class: I(["battery-level", {
-				"battery-level--low": r.value < 20,
-				"battery-level--medium": r.value >= 20 && r.value < 50
+				"battery-level--low": i.value < 20,
+				"battery-level--medium": i.value >= 20 && i.value < 50
 			}]),
-			viewBox: "0 0 250 270",
+			"data-variant": e.variant,
+			viewBox: "0 0 324 294",
 			"aria-hidden": "true"
 		}, [
 			K("defs", null, [
 				K("linearGradient", {
 					id: n + "-shell",
 					x2: "1",
-					y2: "0.35"
-				}, [...t[0] ||= [Di("<stop stop-color=\"#faffff\" stop-opacity=\".83\"></stop><stop offset=\".18\" stop-color=\"#b2e5df\" stop-opacity=\".36\"></stop><stop offset=\".47\" stop-color=\"#fcffff\" stop-opacity=\".74\"></stop><stop offset=\".51\" stop-color=\"#d8fffa\" stop-opacity=\".74\"></stop><stop offset=\".56\" stop-color=\"#87c1c2\" stop-opacity=\".53\"></stop><stop offset=\".9\" stop-color=\"#aaebde\" stop-opacity=\".56\"></stop><stop offset=\"1\" stop-color=\"#fff\" stop-opacity=\".85\"></stop>", 7)]], 8, Ts),
-				K("linearGradient", { id: n + "-energy" }, [...t[1] ||= [Di("<stop stop-color=\"#10bc96\"></stop><stop offset=\".04\" stop-color=\"#28d5ab\"></stop><stop offset=\".37\" stop-color=\"#1ddcaf\"></stop><stop offset=\".48\" stop-color=\"#63efc5\"></stop><stop offset=\".52\" stop-color=\"#08b996\"></stop><stop offset=\".65\" stop-color=\"#009e80\"></stop><stop offset=\".96\" stop-color=\"#008774\"></stop><stop offset=\"1\" stop-color=\"#01b08b\"></stop>", 8)]], 8, Es),
+					y2: ".33"
+				}, [...u[0] ||= [Di("<stop stop-color=\"#f8ffff\" stop-opacity=\".85\"></stop><stop offset=\".04\" stop-color=\"#b9e3ea\" stop-opacity=\".5\"></stop><stop offset=\".26\" stop-color=\"#f6ffff\" stop-opacity=\".75\"></stop><stop offset=\".55\" stop-color=\"#b7e5ed\" stop-opacity=\".5\"></stop><stop offset=\".92\" stop-color=\"#93b9ce\" stop-opacity=\".42\"></stop><stop offset=\"1\" stop-color=\"#daffff\" stop-opacity=\".7\"></stop>", 6)]], 8, Fs),
 				K("linearGradient", {
-					id: n + "-depth",
-					x2: "0",
+					id: n + "-face",
+					x1: "0",
+					x2: ".95",
+					y1: "0",
 					y2: "1"
-				}, [...t[2] ||= [
-					K("stop", {
-						"stop-color": "#ccfff1",
-						"stop-opacity": ".44"
-					}, null, -1),
-					K("stop", {
-						offset: ".56",
-						"stop-color": "#05c793",
-						"stop-opacity": "0"
-					}, null, -1),
-					K("stop", {
-						offset: "1",
-						"stop-color": "#006d65",
-						"stop-opacity": ".68"
-					}, null, -1)
-				]], 8, Ds),
+				}, [...u[1] ||= [Di("<stop stop-color=\"#f8ffff\" stop-opacity=\".68\"></stop><stop offset=\".24\" stop-color=\"#e6fffe\" stop-opacity=\".33\"></stop><stop offset=\".46\" stop-color=\"#d8f8ff\" stop-opacity=\".07\"></stop><stop offset=\".88\" stop-color=\"#bbdbec\" stop-opacity=\".21\"></stop><stop offset=\"1\" stop-color=\"#d6fafb\" stop-opacity=\".55\"></stop>", 5)]], 8, Is),
 				K("linearGradient", {
-					id: n + "-level",
+					id: n + "-edge",
 					x2: "1",
-					y2: ".55"
-				}, [...t[3] ||= [
-					K("stop", { "stop-color": "#bcffe6" }, null, -1),
+					y2: ".07"
+				}, [...u[2] ||= [Di("<stop stop-color=\"#6792a5\"></stop><stop offset=\".055\" stop-color=\"#f6ffff\"></stop><stop offset=\".16\" stop-color=\"#83a6b0\"></stop><stop offset=\".42\" stop-color=\"#badbe0\"></stop><stop offset=\".83\" stop-color=\"#71969e\"></stop><stop offset=\".96\" stop-color=\"#defdff\"></stop><stop offset=\"1\" stop-color=\"#63818e\"></stop>", 7)]], 8, Ls),
+				K("linearGradient", {
+					id: n + "-top",
+					x2: ".4",
+					y2: "1"
+				}, [...u[3] ||= [
 					K("stop", {
-						offset: ".5",
-						"stop-color": "#83fbd9"
+						"stop-color": "#e6fbff",
+						"stop-opacity": ".72"
+					}, null, -1),
+					K("stop", {
+						offset: ".54",
+						"stop-color": "#a8d1dc",
+						"stop-opacity": ".79"
 					}, null, -1),
 					K("stop", {
 						offset: "1",
-						"stop-color": "#3ee2b4"
+						"stop-color": "#efffff",
+						"stop-opacity": ".88"
 					}, null, -1)
-				]], 8, Os),
-				K("linearGradient", { id: n + "-post" }, [...t[4] ||= [Di("<stop stop-color=\"#6c9797\"></stop><stop offset=\".27\" stop-color=\"#c5e1e3\"></stop><stop offset=\".45\" stop-color=\"#efffff\"></stop><stop offset=\".57\" stop-color=\"#9ebdbf\"></stop><stop offset=\".9\" stop-color=\"#598886\"></stop><stop offset=\"1\" stop-color=\"#b9dddb\"></stop>", 6)]], 8, ks),
-				K("radialGradient", { id: n + "-shadow" }, [...t[5] ||= [K("stop", {
-					"stop-color": "#0e6154",
-					"stop-opacity": ".44"
+				]], 8, Rs),
+				K("linearGradient", {
+					id: n + "-rim",
+					x1: ".2",
+					y1: ".1",
+					x2: ".8",
+					y2: "1"
+				}, [...u[4] ||= [Di("<stop stop-color=\"#fff\"></stop><stop offset=\".19\" stop-color=\"#b9dbe5\"></stop><stop offset=\".32\" stop-color=\"#fff\"></stop><stop offset=\".72\" stop-color=\"#78a8af\"></stop><stop offset=\".87\" stop-color=\"#f3ffff\"></stop><stop offset=\"1\" stop-color=\"#a2cacf\"></stop>", 6)]], 8, zs),
+				K("linearGradient", {
+					id: n + "-tint",
+					x1: ".1",
+					y1: "0",
+					x2: ".28",
+					y2: "1"
+				}, [...u[5] ||= [
+					K("stop", { style: { "stop-color": "var(--sax-bright)" } }, null, -1),
+					K("stop", {
+						offset: ".15",
+						style: { "stop-color": "var(--sax-charge)" }
+					}, null, -1),
+					K("stop", {
+						offset: ".52",
+						style: { "stop-color": "var(--sax-mid)" }
+					}, null, -1),
+					K("stop", {
+						offset: "1",
+						style: { "stop-color": "var(--sax-deep)" }
+					}, null, -1)
+				]], 8, Bs),
+				K("linearGradient", { id: n + "-water" }, [...u[6] ||= [
+					K("stop", { style: { "stop-color": "var(--sax-charge)" } }, null, -1),
+					K("stop", {
+						offset: ".52",
+						style: { "stop-color": "var(--sax-bright)" }
+					}, null, -1),
+					K("stop", {
+						offset: ".98",
+						style: { "stop-color": "var(--sax-charge)" }
+					}, null, -1)
+				]], 8, Vs),
+				K("linearGradient", {
+					id: n + "-screen",
+					x2: ".5",
+					y2: ".88"
+				}, [...u[7] ||= [
+					K("stop", { "stop-color": "#364a58" }, null, -1),
+					K("stop", {
+						offset: ".45",
+						"stop-color": "#182831"
+					}, null, -1),
+					K("stop", {
+						offset: ".46",
+						"stop-color": "#0d1a26"
+					}, null, -1),
+					K("stop", {
+						offset: "1",
+						"stop-color": "#061421"
+					}, null, -1)
+				]], 8, Hs),
+				K("linearGradient", {
+					id: n + "-flash",
+					x1: "0",
+					y1: "0",
+					x2: "1",
+					y2: ".5"
+				}, [...u[8] ||= [Di("<stop stop-color=\"#fff\" stop-opacity=\".35\"></stop><stop offset=\".3\" stop-color=\"#fff\" stop-opacity=\".08\"></stop><stop offset=\".31\" stop-color=\"#fff\" stop-opacity=\"0\"></stop><stop offset=\".61\" stop-color=\"#fff\" stop-opacity=\".05\"></stop><stop offset=\".63\" stop-color=\"#fff\" stop-opacity=\".18\"></stop><stop offset=\".76\" stop-color=\"#fff\" stop-opacity=\".04\"></stop><stop offset=\"1\" stop-color=\"#f1ffff\" stop-opacity=\".34\"></stop>", 7)]], 8, Us),
+				K("radialGradient", { id: n + "-floor" }, [...u[9] ||= [K("stop", {
+					style: { "stop-color": "var(--sax-mid)" },
+					"stop-opacity": ".43"
 				}, null, -1), K("stop", {
 					offset: "1",
-					"stop-color": "#218c7f",
+					style: { "stop-color": "var(--sax-mid)" },
 					"stop-opacity": "0"
-				}, null, -1)]], 8, As),
-				K("path", {
-					id: n + "-rim",
-					d: "M53 44 114 14Q125 9 136 14L197 44Q211 51 197 58L136 88Q125 93 114 88L53 58Q39 51 53 44Z"
-				}, null, 8, js),
-				K("path", {
-					id: n + "-edge",
-					d: "M46 51Q46 54.5 53 58L114 88Q125 93 136 88L197 58Q204 54.5 204 51"
-				}, null, 8, Ms),
-				K("path", {
-					id: n + "-fill",
-					d: `M46 ${a.value}V201Q46 204.5 53 208L114 238Q125 243 136 238L197 208Q204 204.5 204 201V${a.value}Z`
-				}, null, 8, Ns)
+				}, null, -1)]], 8, Ws),
+				K("radialGradient", { id: n + "-smoke" }, [...u[10] ||= [
+					K("stop", {
+						"stop-color": "#132f3f",
+						"stop-opacity": ".91"
+					}, null, -1),
+					K("stop", {
+						offset: ".8",
+						"stop-color": "#243d52",
+						"stop-opacity": ".86"
+					}, null, -1),
+					K("stop", {
+						offset: "1",
+						"stop-color": "#50717e",
+						"stop-opacity": ".71"
+					}, null, -1)
+				]], 8, Gs),
+				K("filter", {
+					id: n + "-glow",
+					x: "-.5",
+					y: "-.5",
+					width: "2",
+					height: "2"
+				}, [...u[11] ||= [K("feGaussianBlur", { stdDeviation: "4.3" }, null, -1)]], 8, Ks),
+				K("clipPath", { id: n + "-window" }, [...u[12] ||= [K("rect", {
+					x: "4",
+					y: "4",
+					width: "192",
+					height: "208",
+					rx: "18"
+				}, null, -1)]], 8, qs),
+				o.value ? (W(), G("clipPath", {
+					key: 0,
+					id: n + "-lit"
+				}, [K("rect", {
+					x: "0",
+					width: "200",
+					y: 204 - 1.92 * i.value,
+					height: "204"
+				}, null, 8, Ys)], 8, Js)) : Y("", !0),
+				K("g", {
+					id: n + "-monogram",
+					fill: "none",
+					stroke: "currentColor",
+					"stroke-width": "4.7"
+				}, [...u[13] ||= [K("path", { d: "M-32 -2 A9.1 9.1 0 0 1 -14 -2 M-32 2 A9.1 9.1 0 0 0 -14 2 M-9 -2 A9.1 9.1 0 0 1 9 -2 M-9 1 V11 M9 1 V11 M14 -11 A9 9 0 0 0 32 -11 M14 11 A9 9 0 0 1 32 11" }, null, -1), K("path", {
+					d: "M-35 0H35",
+					"stroke-width": "2.1"
+				}, null, -1)]], 8, Xs)
 			]),
 			K("ellipse", {
-				cx: "125",
-				cy: "210",
-				rx: "125",
-				ry: "57",
-				fill: "url(#" + n + "-shadow)"
-			}, null, 8, Ps),
-			K("use", {
-				href: "#" + n + "-rim",
-				y: "156",
-				fill: "#13765f",
-				opacity: ".19"
-			}, null, 8, Fs),
-			K("use", {
-				href: "#" + n + "-rim",
-				y: "150",
-				fill: "#197468",
-				stroke: "#effffb",
-				"stroke-width": "2"
-			}, null, 8, Is),
-			K("path", {
-				d: "M46 51V201Q46 204.5 53 208L114 238Q125 243 136 238L197 208Q204 204.5 204 201V51Z",
-				fill: "url(#" + n + "-shell)",
-				stroke: "#efffff",
-				"stroke-width": "2"
-			}, null, 8, Ls),
-			r.value > 0 ? (W(), G("g", Rs, [
-				K("use", {
-					href: "#" + n + "-fill",
-					fill: "url(#" + n + "-energy)"
-				}, null, 8, zs),
-				K("use", {
-					href: "#" + n + "-fill",
-					fill: "url(#" + n + "-depth)"
-				}, null, 8, Bs),
-				K("use", {
-					href: "#" + n + "-rim",
-					y: i.value,
-					fill: "url(#" + n + "-level)",
-					stroke: "#baffea",
-					"stroke-width": "1.5"
-				}, null, 8, Vs),
-				K("g", Hs, [(W(), G(U, null, H(9, (e) => jn(K("use", {
-					key: e,
-					href: "#" + n + "-edge",
-					y: 15 * e
-				}, null, 8, Us), [[fa, e * 15 > i.value + 2]])), 64))])
-			])) : Y("", !0),
-			K("use", {
-				href: "#" + n + "-rim",
-				fill: "url(#" + n + "-shell)",
-				stroke: "#f8ffff",
-				"stroke-width": "2.5"
-			}, null, 8, Ws),
-			t[9] ||= K("path", {
-				d: "M49 54V200M124 91V239M201 55V201",
-				stroke: "#fff",
-				"stroke-width": "2.5",
-				opacity: ".52"
-			}, null, -1),
-			K("use", {
-				href: "#" + n + "-edge",
-				y: "6",
-				stroke: "#f5fffe",
-				"stroke-width": "1.5",
-				fill: "none",
-				opacity: ".9"
-			}, null, 8, Gs),
-			K("g", Ks, [
-				t[6] ||= K("ellipse", {
-					rx: "28",
-					ry: "14",
-					cy: "2",
-					fill: "#376464",
-					opacity: ".15"
-				}, null, -1),
-				K("path", {
-					d: "M-23 -10V0A23 11 0 0 0 23 0V-10",
-					fill: "url(#" + n + "-post)"
-				}, null, 8, qs),
-				t[7] ||= K("ellipse", {
-					rx: "23",
-					ry: "11",
-					cy: "-10",
-					fill: "#e1f4f4",
-					stroke: "#fff",
-					"stroke-width": "1.5"
-				}, null, -1),
-				t[8] ||= K("ellipse", {
+				cx: "162",
+				cy: "254",
+				rx: "162",
+				ry: "38",
+				fill: r("floor")
+			}, null, 8, Zs),
+			K("g", { transform: s[e.variant] }, [
+				K("g", { transform: o.value ? "translate(0 -18)" : a.value ? "translate(59 -29)" : "translate(-59 -29)" }, [K("rect", {
+					width: "200",
+					height: "216",
+					rx: "22",
+					fill: r("shell"),
+					stroke: "#d7f0ff",
+					"stroke-width": "2.4"
+				}, null, 8, ec), u[14] ||= K("rect", {
+					x: "8",
+					y: "8",
+					width: "184",
+					height: "200",
+					rx: "15",
+					stroke: "#719aab",
+					"stroke-width": "1.5",
+					fill: "#6c92a5",
+					"fill-opacity": ".09"
+				}, null, -1)], 8, $s),
+				o.value ? (W(), G("g", tc, [K("path", {
+					d: "M0 22 V4 Q0 -18 22 -18 H178 Q200 -18 200 4 V22Z",
+					fill: r("top"),
+					stroke: "#eeffff",
+					"stroke-width": "1.2"
+				}, null, 8, nc), u[15] ||= K("path", {
+					d: "M1 13 Q1 -9 22 -9 H178 Q199 -9 199 13",
+					stroke: "#204d66",
+					opacity: ".5",
+					fill: "none"
+				}, null, -1)])) : (W(), G("g", {
+					key: 1,
+					transform: a.value ? "translate(200 0) scale(-1 1)" : void 0
+				}, [
+					K("path", {
+						d: "M-59 -7Q-59 -29 -37 -29 H119 Q130 -29 139 -24 L192 5 L20 21 L-59 30 Z",
+						fill: r("top"),
+						stroke: "#eeffff",
+						"stroke-width": "1.2"
+					}, null, 8, ic),
+					K("path", {
+						d: "M-59 -7Q-59 -19 -53 -23 L7 6 Q0 12 0 25 V195 Q0 208 11 214 L-48 185 Q-59 179 -59 165 Z",
+						fill: r("edge"),
+						"fill-opacity": a.value ? .96 : .8,
+						stroke: "#eeffff",
+						"stroke-width": "1.2"
+					}, null, 8, ac),
+					K("path", {
+						d: "M-59 -7Q-59 -29 -37 -29 H119 Q130 -29 139 -24 L192 5 Q188 1 176 1 H22 Q0 1 0 23 Z",
+						fill: r("shell"),
+						opacity: ".66"
+					}, null, 8, oc),
+					a.value ? (W(), G("path", sc)) : (W(), G("g", cc, [K("rect", {
+						width: "59",
+						height: 172 - l.value,
+						y: l.value,
+						fill: r("tint"),
+						opacity: ".84"
+					}, null, 8, lc), l.value > 0 && l.value < 172 ? (W(), G("path", {
+						key: 0,
+						d: `M0 ${l.value} H59`,
+						stroke: "var(--sax-bright)",
+						"stroke-width": "2"
+					}, null, 8, uc)) : Y("", !0)])),
+					(W(), G(U, null, H(["-49 -24", "-6 -3"], (e) => K("g", {
+						key: e,
+						transform: `translate(${e})`,
+						fill: "none"
+					}, [...u[16] ||= [K("path", {
+						d: "M180 0H22q-22 0 -22 22v172q0 11 6 16",
+						stroke: "#204d66",
+						"stroke-width": "1.3",
+						opacity: ".5"
+					}, null, -1), K("path", {
+						d: "M181 0H23q-22 0 -22 22v172q0 11 6 16",
+						stroke: "#e5ffff",
+						"stroke-width": "1.4",
+						opacity: ".8"
+					}, null, -1)]], 8, dc)), 64)),
+					(W(), G(U, null, H(8, (e) => K("path", {
+						key: e,
+						d: `M-42 ${13 + e * 5} l25 12`,
+						"stroke-linecap": "round",
+						stroke: "#25475d",
+						opacity: ".54",
+						"stroke-width": "2.1"
+					}, null, 8, fc)), 64)),
+					u[17] ||= K("path", {
+						d: "M-52 -22 L6 6",
+						stroke: "#e5ffff",
+						"stroke-width": "1.4",
+						opacity: ".9"
+					}, null, -1)
+				], 8, rc)),
+				K("rect", {
+					x: "-2",
+					y: "-2",
+					width: "204",
+					height: "220",
+					rx: "25",
+					fill: r("shell"),
+					stroke: "#274b5d",
+					"stroke-opacity": ".44",
+					"stroke-width": "2"
+				}, null, 8, pc),
+				K("g", { "clip-path": r("window") }, [
+					K("rect", {
+						width: "200",
+						height: "216",
+						fill: r(a.value ? "smoke" : "face"),
+						opacity: ".62"
+					}, null, 8, hc),
+					a.value ? (W(), G("g", gc, [
+						u[20] ||= K("circle", {
+							cx: "100",
+							cy: "123",
+							r: "62",
+							fill: "none",
+							stroke: "#a8ccd9",
+							"stroke-opacity": ".28",
+							"stroke-width": "10"
+						}, null, -1),
+						(W(), G(U, null, H(60, (e) => K("path", {
+							key: e,
+							d: e % 5 == 0 ? "M100 48 v5" : "M100 50 v3",
+							transform: `rotate(${e * 6} 100 123)`,
+							stroke: "#e9fcff",
+							opacity: e % 5 == 0 ? .75 : .34,
+							"stroke-width": e % 5 == 0 ? 1.8 : 1
+						}, null, 8, _c)), 64)),
+						i.value > 0 ? (W(), G("g", {
+							key: 0,
+							fill: "none",
+							stroke: "var(--sax-charge)",
+							transform: "rotate(-90 100 123)",
+							"stroke-dasharray": `${i.value} 100`
+						}, [
+							K("circle", {
+								cx: "100",
+								cy: "123",
+								r: "62",
+								pathLength: "100",
+								"stroke-width": "15",
+								opacity: ".95",
+								filter: r("glow")
+							}, null, 8, yc),
+							u[18] ||= K("circle", {
+								cx: "100",
+								cy: "123",
+								r: "62",
+								pathLength: "100",
+								"stroke-width": "10"
+							}, null, -1),
+							u[19] ||= K("circle", {
+								cx: "100",
+								cy: "123",
+								r: "62",
+								pathLength: "100",
+								"stroke-width": "2",
+								stroke: "var(--sax-bright)",
+								opacity: ".65"
+							}, null, -1)
+						], 8, vc)) : Y("", !0),
+						i.value > 0 ? (W(), G("circle", {
+							key: 1,
+							cx: "100",
+							cy: "61",
+							transform: `rotate(${i.value * 3.6} 100 123)`,
+							r: "4.5",
+							fill: "#f1ffff"
+						}, null, 8, bc)) : Y("", !0)
+					])) : o.value ? (W(), G("g", xc, [
+						u[21] ||= K("rect", {
+							width: "200",
+							height: "216",
+							fill: "#214759",
+							opacity: ".27"
+						}, null, -1),
+						(W(), G(U, null, H(10, (e) => K("g", { key: e }, [
+							K("rect", {
+								x: "12",
+								y: 12 + (e - 1) * 19.5,
+								width: "176",
+								height: "16.5",
+								rx: "4",
+								fill: "#264158",
+								opacity: ".42"
+							}, null, 8, Sc),
+							K("rect", {
+								x: "12",
+								y: 12 + (e - 1) * 19.5,
+								width: "176",
+								height: "16.5",
+								rx: "4",
+								fill: r("tint"),
+								"clip-path": r("lit")
+							}, null, 8, Cc),
+							K("path", {
+								d: `M16 ${13 + (e - 1) * 19.5} h168`,
+								stroke: "#daffff",
+								"stroke-width": "1",
+								opacity: ".6"
+							}, null, 8, wc)
+						])), 64)),
+						K("rect", {
+							x: "61",
+							y: "16",
+							width: "78",
+							height: "137",
+							rx: "15",
+							fill: r("shell"),
+							stroke: "#e5ffff",
+							"stroke-opacity": ".67"
+						}, null, 8, Tc)
+					])) : (W(), G("g", Ec, [i.value > 0 ? (W(), G("g", {
+						key: 0,
+						transform: `translate(0 ${c.value})`
+					}, [
+						K("rect", {
+							width: "200",
+							height: "208",
+							fill: r("tint")
+						}, null, 8, Oc),
+						K("path", {
+							d: "M0 0L-59 -29 H141 L200 0Z",
+							fill: r("water"),
+							opacity: Math.min(.84, i.value * .09)
+						}, null, 8, kc),
+						u[22] ||= K("path", {
+							d: "M0 0 H200",
+							stroke: "#e3ffff",
+							"stroke-width": "2",
+							opacity: ".94"
+						}, null, -1)
+					], 8, Dc)) : Y("", !0), (W(), G(U, null, H(9, (e) => K("path", {
+						key: e,
+						d: `M15 ${212 - 20.8 * e} h${e === 5 ? 17 : 8}`,
+						stroke: "#f5ffff",
+						"stroke-width": "2",
+						opacity: ".85",
+						"stroke-linecap": "round"
+					}, null, 8, Ac)), 64))])),
+					K("rect", {
+						width: "200",
+						height: "216",
+						fill: r("flash"),
+						opacity: ".74"
+					}, null, 8, jc)
+				], 8, mc),
+				K("rect", {
+					x: ".5",
+					y: ".5",
+					width: "199",
+					height: "215",
+					rx: "22",
+					fill: "none",
+					stroke: r("rim"),
+					"stroke-width": "4.5"
+				}, null, 8, Mc),
+				u[26] ||= K("rect", {
+					x: "4",
+					y: "4",
+					width: "192",
+					height: "208",
 					rx: "18",
-					ry: "8",
-					cy: "-10",
-					fill: "#d0e7e7"
-				}, null, -1)
-			])
-		], 2));
+					stroke: "#f1ffff",
+					"stroke-opacity": ".85",
+					"stroke-width": "1.4",
+					fill: "none"
+				}, null, -1),
+				u[27] ||= K("path", {
+					d: "M2 62 V24 Q2 2 23 2 H134 M138 2 H160",
+					fill: "none",
+					stroke: "#fff",
+					"stroke-width": "2.2",
+					"stroke-linecap": "round"
+				}, null, -1),
+				K("g", {
+					color: a.value ? "#e9fcff" : "#143958",
+					transform: a.value ? "translate(100 34) scale(.71)" : "translate(100 49) scale(.85)"
+				}, [K("use", { href: "#" + n + "-monogram" }, null, 8, Pc)], 8, Nc),
+				K("g", { transform: a.value ? "translate(100 123)" : "translate(100 112)" }, [
+					u[23] ||= K("rect", {
+						x: "-25",
+						y: "-24",
+						width: "50",
+						height: "50",
+						rx: "4",
+						fill: "#123545",
+						opacity: ".34"
+					}, null, -1),
+					K("rect", {
+						x: "-24.5",
+						y: "-24.5",
+						width: "49",
+						height: "49",
+						rx: "4",
+						fill: r("screen"),
+						stroke: r("rim"),
+						"stroke-width": "1.3"
+					}, null, 8, Ic),
+					u[24] ||= Di("<rect x=\"-20.5\" y=\"-20\" width=\"41\" height=\"40\" rx=\"2\" fill=\"none\" stroke=\"#547b89\" stroke-width=\".6\"></rect><g fill=\"#c6efef\"><circle cx=\"-12\" cy=\"-14\" r=\"1.7\" style=\"fill:var(--sax-charge);\"></circle><rect x=\"-7\" y=\"-15\" width=\"12\" height=\"2\" rx=\"1\"></rect><rect x=\"8\" y=\"-15\" width=\"6\" height=\"2\" rx=\"1\"></rect></g>", 2),
+					K("text", Lc, L(e.display), 1),
+					u[25] ||= K("rect", {
+						x: "-13",
+						y: "12",
+						width: "26",
+						height: "2",
+						rx: "1",
+						fill: "#516879"
+					}, null, -1),
+					K("rect", {
+						x: "-13",
+						y: "12",
+						width: .26 * i.value,
+						height: "2",
+						rx: "1",
+						style: { fill: "var(--sax-charge)" }
+					}, null, 8, Rc)
+				], 8, Fc)
+			], 8, Qs)
+		], 10, Ps));
 	}
-}), [["styles", [".battery-level--low{filter:hue-rotate(-164deg)}.battery-level--medium{filter:hue-rotate(-112deg)}"]]]), Ys = { class: "metric-reading" }, Xs = { key: 0 }, Zs = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}), [["styles", [".battery-level{--sax-bright:#bbfff1;--sax-charge:#49f5c2;--sax-mid:#00c599;--sax-deep:#007563}.battery-level--low{--sax-bright:#ffbdc4;--sax-charge:#ff657a;--sax-mid:#e52c51;--sax-deep:#8f0f39}.battery-level--medium{--sax-bright:#fff3b4;--sax-charge:#ffdb53;--sax-mid:#f29d11;--sax-deep:#b56100}.battery-display{letter-spacing:-.7px;font:500 16px/1 -apple-system,BlinkMacSystemFont,Arial,sans-serif}"]]]), Bc = { class: "metric-reading" }, Vc = { key: 0 }, Hc = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "MetricReading",
 	props: { value: { type: String } },
 	setup(e) {
 		let t = e, n = X(() => t.value.match(/^(.*\d)(\s*(?:%|€|[mkM]?W|°[CF]|ct\/kWh))$/));
-		return (t, r) => (W(), G("strong", Ys, [J(L(n.value?.[1] ?? e.value), 1), n.value ? (W(), G("small", Xs, L(n.value[2]), 1)) : Y("", !0)]));
+		return (t, r) => (W(), G("strong", Bc, [J(L(n.value?.[1] ?? e.value), 1), n.value ? (W(), G("small", Vc, L(n.value[2]), 1)) : Y("", !0)]));
 	}
-}), [["styles", [".metric-reading small{letter-spacing:0;font-size:max(14px,.64em);font-weight:450}"]]]), Qs = ".editor-actions{flex-wrap:nowrap;align-items:center;gap:8px;max-width:100%;display:flex}.editor-actions>button{white-space:nowrap;flex:none}.editor-actions>button:first-child:not(:only-child){background:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff)}", $s = {}, ec = { class: "editor-actions" };
-function tc(e, t) {
-	return W(), G("div", ec, [ur(e.$slots, "default")]);
+}), [["styles", [".metric-reading small{letter-spacing:0;font-size:max(14px,.64em);font-weight:450}"]]]), Uc = ".editor-actions{flex-wrap:nowrap;align-items:center;gap:8px;max-width:100%;display:flex}.editor-actions>button{white-space:nowrap;flex:none}.editor-actions>button:first-child:not(:only-child){background:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff)}", Wc = {}, Gc = { class: "editor-actions" };
+function Kc(e, t) {
+	return W(), G("div", Gc, [ur(e.$slots, "default")]);
 }
-var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-busy"], ic = { class: "entity-control__name" }, ac = [
+var qc = /*#__PURE__*/ Co(Wc, [["render", Kc], ["styles", [Uc]]]), Jc = ["aria-busy"], Yc = { class: "entity-control__name" }, Xc = [
 	"checked",
 	"indeterminate",
 	"disabled"
-], oc = { class: "entity-control__description" }, sc = { key: 0 }, cc = { class: "entity-control__input" }, lc = [
+], Zc = { class: "entity-control__description" }, Qc = { key: 0 }, $c = { class: "entity-control__input" }, el = [
 	"checked",
 	"disabled",
 	"aria-describedby"
-], uc = [
+], tl = [
 	"value",
 	"disabled",
 	"aria-describedby"
-], dc = {
+], nl = {
 	key: 0,
 	value: "",
 	disabled: ""
-}, fc = ["value"], pc = [
+}, rl = ["value"], il = [
 	"value",
 	"type",
 	"min",
@@ -4348,14 +4813,14 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 	"disabled",
 	"aria-describedby",
 	"aria-invalid"
-], mc = ["disabled"], hc = ["disabled"], gc = {
+], al = ["disabled"], ol = ["disabled"], sl = {
 	key: 0,
 	class: "entity-control__error",
 	role: "alert"
-}, _c = {
+}, cl = {
 	key: 1,
 	role: "status"
-}, vc = ["aria-labelledby", "aria-describedby"], yc = ["id"], bc = ["id"], xc = ["disabled"], Sc = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}, ll = ["aria-labelledby", "aria-describedby"], ul = ["id"], dl = ["id"], fl = ["disabled"], pl = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "EntityControl",
 	props: {
 		domain: { type: String },
@@ -4472,7 +4937,7 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 				key: 0,
 				for: a,
 				class: "entity-control__switch-target entity-control__month-target"
-			}, [K("span", ic, L(e.label ?? r.value.name), 1), K("input", {
+			}, [K("span", Yc, L(e.label ?? r.value.name), 1), K("input", {
 				id: a,
 				type: "checkbox",
 				role: "switch",
@@ -4481,14 +4946,14 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 				disabled: y.value,
 				"aria-describedby": o,
 				onChange: j
-			}, null, 40, ac)])) : (W(), G(U, { key: 1 }, [K("div", oc, [K("label", {
+			}, null, 40, Xc)])) : (W(), G(U, { key: 1 }, [K("div", Zc, [K("label", {
 				for: a,
 				class: "entity-control__name"
 			}, L(e.label ?? r.value.name), 1), e.domain === "switch" ? Y("", !0) : (W(), G("p", {
 				key: 0,
 				id: s,
 				class: "entity-control__value"
-			}, [e.hideConfirmedLabel ? Y("", !0) : (W(), G("span", sc, L(v.value.confirmed) + ":", 1)), J(" " + L(_.value), 1)]))]), K("div", cc, [e.domain === "switch" ? (W(), G("label", {
+			}, [e.hideConfirmedLabel ? Y("", !0) : (W(), G("span", Qc, L(v.value.confirmed) + ":", 1)), J(" " + L(_.value), 1)]))]), K("div", $c, [e.domain === "switch" ? (W(), G("label", {
 				key: 0,
 				for: a,
 				class: "entity-control__switch-target"
@@ -4500,17 +4965,17 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 				disabled: y.value,
 				"aria-describedby": g.value,
 				onChange: j
-			}, null, 40, lc)])) : e.domain === "select" ? (W(), G("select", {
+			}, null, 40, el)])) : e.domain === "select" ? (W(), G("select", {
 				key: 1,
 				id: a,
 				value: r.value.available ? f.value : "",
 				disabled: y.value,
 				"aria-describedby": g.value,
 				onChange: M
-			}, [r.value.available ? Y("", !0) : (W(), G("option", dc, L(v.value.unavailable), 1)), (W(!0), G(U, null, H(m.value, (e) => (W(), G("option", {
+			}, [r.value.available ? Y("", !0) : (W(), G("option", nl, L(v.value.unavailable), 1)), (W(!0), G(U, null, H(m.value, (e) => (W(), G("option", {
 				key: e,
 				value: e
-			}, L(T(e)), 9, fc))), 128))], 40, uc)) : (W(), G(U, { key: 2 }, [K("input", {
+			}, L(T(e)), 9, rl))), 128))], 40, tl)) : (W(), G(U, { key: 2 }, [K("input", {
 				ref_key: "draftInput",
 				ref: u,
 				id: a,
@@ -4525,21 +4990,21 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 				required: "",
 				onInput: C,
 				onInvalid: lo(D, ["prevent"])
-			}, null, 40, pc), q(nc, null, {
+			}, null, 40, il), q(qc, null, {
 				default: An(() => [K("button", {
 					type: "submit",
 					disabled: y.value || e.domain === "time" && c.value === ""
-				}, L(v.value.apply), 9, mc), K("button", {
+				}, L(v.value.apply), 9, al), K("button", {
 					type: "button",
 					disabled: r.value.pending,
 					onClick: E
-				}, L(v.value.cancel), 9, hc)]),
+				}, L(v.value.cancel), 9, ol)]),
 				_: 1
 			})], 64))])], 64)),
 			K("div", {
 				id: o,
 				class: "entity-control__feedback"
-			}, [r.value.error ? (W(), G("p", gc, L(r.value.error), 1)) : b.value ? (W(), G("p", _c, L(b.value), 1)) : Y("", !0)]),
+			}, [r.value.error ? (W(), G("p", sl, L(r.value.error), 1)) : b.value ? (W(), G("p", cl, L(b.value), 1)) : Y("", !0)]),
 			e.confirmSwitch ? (W(), G("dialog", {
 				key: 2,
 				ref_key: "dialog",
@@ -4550,42 +5015,49 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 				onCancel: lo(O, ["prevent"]),
 				onClose: k
 			}, [
-				K("h3", { id: `${B(i)}-confirmation-title` }, L(v.value.confirmationTitle), 9, yc),
-				K("p", { id: `${B(i)}-confirmation-question` }, L(v.value.confirmationQuestion), 9, bc),
-				q(nc, { class: "entity-control__confirmation-actions" }, {
+				K("h3", { id: `${B(i)}-confirmation-title` }, L(v.value.confirmationTitle), 9, ul),
+				K("p", { id: `${B(i)}-confirmation-question` }, L(v.value.confirmationQuestion), 9, dl),
+				q(qc, { class: "entity-control__confirmation-actions" }, {
 					default: An(() => [K("button", {
 						type: "button",
 						disabled: y.value || !d.value,
 						onClick: A
-					}, L(v.value.apply), 9, xc), K("button", {
+					}, L(v.value.apply), 9, fl), K("button", {
 						type: "button",
 						autofocus: "",
 						onClick: O
 					}, L(v.value.cancel), 1)]),
 					_: 1
 				})
-			], 40, vc)) : Y("", !0)
-		], 42, rc)) : Y("", !0);
+			], 40, ll)) : Y("", !0)
+		], 42, Jc)) : Y("", !0);
 	}
-}), [["styles", [".entity-control{color:var(--primary-text-color,#212121);flex-wrap:wrap;align-items:center;gap:12px 24px;padding:20px;display:flex}.entity-control__description{overflow-wrap:anywhere;flex:200px;min-width:0}.entity-control__name{font-weight:500;line-height:1.5;display:block}.entity-control__value{color:var(--secondary-text-color,#666);margin:4px 0 0;font-size:.9em;line-height:1.5}.entity-control__input{flex-wrap:wrap;align-items:center;gap:8px;max-width:100%;display:flex}.entity-control__switch-target{cursor:pointer;justify-content:center;align-items:center;min-width:44px;min-height:44px;display:flex}.entity-control__switch-target:has(:disabled){cursor:not-allowed}.entity-control input,.entity-control select,.entity-control button{border:1px solid var(--divider-color,#767676);max-width:100%;min-height:44px;color:inherit;background:var(--card-background-color,#fff);font:inherit;border-radius:6px;padding:8px 12px}.entity-control input[type=number]{width:120px}.entity-control input[type=checkbox]{width:22px;height:22px;min-height:22px;accent-color:var(--primary-color,#03a9f4);cursor:pointer;flex-shrink:0;margin:0;padding:0}.entity-control button{border-color:var(--primary-color,#03a9f4);color:var(--primary-text-color,#212121);cursor:pointer}.entity-control :disabled{cursor:not-allowed;opacity:.6}.entity-control input:focus-visible,.entity-control select:focus-visible,.entity-control button:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:2px}.entity-control__feedback{color:var(--secondary-text-color,#666);flex-basis:100%;line-height:1.5}.entity-control__feedback:empty{display:none}.entity-control__feedback p{margin:0}.entity-control__error{color:var(--error-color,#b71c1c)}.entity-control__confirmation{border:1px solid var(--divider-color,#767676);background:var(--card-background-color,#fff);width:min(440px,100vw - 32px);max-height:calc(100vh - 32px);color:var(--primary-text-color,#212121);border-radius:12px;padding:24px;overflow:auto}.entity-control__confirmation::backdrop{background:#0000008c}.entity-control__confirmation h3{margin:0;font-size:20px;line-height:1.4}.entity-control__confirmation p{margin:16px 0 24px;line-height:1.6}.entity-control__confirmation-actions{justify-content:flex-end}@container sax-content (width>=860px){.entity-control{gap:8px 12px;padding:14px}.entity-control__description{flex-basis:140px}.entity-control__value{margin-top:2px;font-size:14px}.entity-control input[type=number]{width:104px}}"]]]), Cc = {
+}), [["styles", [".entity-control{color:var(--primary-text-color,#212121);flex-wrap:wrap;align-items:center;gap:12px 24px;padding:20px;display:flex}.entity-control__description{overflow-wrap:anywhere;flex:200px;min-width:0}.entity-control__name{font-weight:500;line-height:1.5;display:block}.entity-control__value{color:var(--secondary-text-color,#666);margin:4px 0 0;font-size:.9em;line-height:1.5}.entity-control__input{flex-wrap:wrap;align-items:center;gap:8px;max-width:100%;display:flex}.entity-control__switch-target{cursor:pointer;justify-content:center;align-items:center;min-width:44px;min-height:44px;display:flex}.entity-control__switch-target:has(:disabled){cursor:not-allowed}.entity-control input,.entity-control select,.entity-control button{border:1px solid var(--divider-color,#767676);max-width:100%;min-height:44px;color:inherit;background:var(--card-background-color,#fff);font:inherit;border-radius:6px;padding:8px 12px}.entity-control input[type=number]{width:120px}.entity-control input[type=checkbox]{width:22px;height:22px;min-height:22px;accent-color:var(--primary-color,#03a9f4);cursor:pointer;flex-shrink:0;margin:0;padding:0}.entity-control button{border-color:var(--primary-color,#03a9f4);color:var(--primary-text-color,#212121);cursor:pointer}.entity-control :disabled{cursor:not-allowed;opacity:.6}.entity-control input:focus-visible,.entity-control select:focus-visible,.entity-control button:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:2px}.entity-control__feedback{color:var(--secondary-text-color,#666);flex-basis:100%;line-height:1.5}.entity-control__feedback:empty{display:none}.entity-control__feedback p{margin:0}.entity-control__error{color:var(--error-color,#b71c1c)}.entity-control__confirmation{border:1px solid var(--divider-color,#767676);background:var(--card-background-color,#fff);width:min(440px,100vw - 32px);max-height:calc(100vh - 32px);color:var(--primary-text-color,#212121);border-radius:12px;padding:24px;overflow:auto}.entity-control__confirmation::backdrop{background:#0000008c}.entity-control__confirmation h3{margin:0;font-size:20px;line-height:1.4}.entity-control__confirmation p{margin:16px 0 24px;line-height:1.6}.entity-control__confirmation-actions{justify-content:flex-end}@container sax-content (width>=860px){.entity-control{gap:8px 12px;padding:14px}.entity-control__description{flex-basis:140px}.entity-control__value{margin-top:2px;font-size:14px}.entity-control input[type=number]{width:104px}}"]]]), ml = {
 	key: 0,
 	class: "overview"
-}, wc = {
+}, hl = {
 	key: 0,
 	class: "storage-summary sax-card"
-}, Tc = {
+}, gl = {
 	key: 0,
 	class: "storage-main"
-}, Ec = { class: "storage-info" }, Dc = {
+}, _l = { class: "storage-info" }, vl = {
+	key: 0,
+	class: "storage-soc"
+}, yl = {
 	key: 1,
 	class: "storage-flow"
-}, Oc = {
+}, bl = ["aria-label", "title"], xl = {
 	key: 1,
+	class: "battery-warning",
+	role: "status"
+}, Sl = {
+	key: 2,
 	class: "storage-facts"
-}, kc = { key: 0 }, Ac = { key: 1 }, jc = {
+}, Cl = { key: 0 }, wl = { key: 1 }, Tl = {
 	key: 1,
 	class: "overview-links"
-}, Mc = ["href", "onClick"], Nc = { class: "overview-value" }, Pc = { key: 0 }, Fc = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}, El = ["href", "onClick"], Dl = { class: "overview-value" }, Ol = { key: 0 }, kl = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "OverviewCards",
 	props: {
 		hass: { type: Object },
@@ -4594,7 +5066,17 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 	},
 	emits: ["navigate"],
 	setup(e) {
-		let t = e, n = Pn(ys), r = X(() => n.language.value === "de"), i = X(() => r.value ? {
+		let t = e, n = Pn(ys), { variant: r, cycle: i, temporary: a } = Es(() => t.entryId), o = X(() => n.language.value === "de"), s = X(() => o.value ? {
+			change: "Speicherbild wechseln",
+			styles: {
+				ring: "Leuchtring",
+				glass: "Glasgehäuse",
+				segments: "Lichtsegmente"
+			},
+			temporary: "Der Browser konnte die Bildauswahl nicht speichern.",
+			low: "Niedrig",
+			medium: "Mittel",
+			high: "Hoch",
 			charging: "Lädt mit",
 			discharging: "Entlädt mit",
 			idle: "Weder Ladung noch Entladung",
@@ -4615,6 +5097,16 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 			setup: "Tarif einrichten",
 			disabled: "Deaktiviert"
 		} : {
+			change: "Change battery image",
+			styles: {
+				ring: "Light ring",
+				glass: "Glass case",
+				segments: "Light segments"
+			},
+			temporary: "The browser could not save the image choice.",
+			low: "Low",
+			medium: "Medium",
+			high: "High",
 			charging: "Charging at",
 			discharging: "Discharging at",
 			idle: "No power flow",
@@ -4634,17 +5126,20 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 			partial: "Incomplete data",
 			setup: "Set up tariff",
 			disabled: "Disabled"
-		}), a = (e) => X(() => n.entity("sensor", e)), o = a("soc"), s = a("smartmeter_power"), c = a("storage_max_cell_temp"), l = X(() => n.entity("number", "max_soc")), u = /* @__PURE__ */ z();
-		V([u, () => l.value?.pending || l.value?.error], ([e, t]) => {
+		}), c = X(() => s.value.change + " · " + s.value.styles[r.value]), l = (e) => X(() => n.entity("sensor", e)), u = l("soc"), d = l("smartmeter_power"), f = l("storage_max_cell_temp"), p = X(() => n.entity("number", "max_soc")), m = /* @__PURE__ */ z();
+		V([m, () => p.value?.pending || p.value?.error], ([e, t]) => {
 			t && e && (e.open = !0);
 		});
-		let d = a("charge_power"), f = a("discharge_power"), p = a("economics_current_import_price"), m = a("economics_net_savings"), h = a("economics_status"), g = X(() => h.value?.available && h.value.state?.state === "disabled"), _ = X(() => n.entity("switch", "grid_serving_enabled")), v = X(() => n.entity("binary_sensor", "grid_serving_active")), y = X(() => n.entity("time", "grid_serving_start")), b = X(() => n.entity("time", "grid_serving_end")), x = (e) => e?.available ? Q(e.state?.state) : null, S = (e) => e.available && x(e) === null ? i.value.unknown : e.displayValue, C = X(() => x(o.value)), w = X(() => x(s.value)), T = X(() => {
-			let e = w.value;
-			return e === null || e === 0 ? i.value.grid : e < 0 ? i.value.feed : i.value.draw;
+		let h = l("charge_power"), g = l("discharge_power"), _ = l("economics_current_import_price"), v = l("economics_net_savings"), y = l("economics_status"), b = X(() => y.value?.available && y.value.state?.state === "disabled"), x = X(() => n.entity("switch", "grid_serving_enabled")), S = X(() => n.entity("binary_sensor", "grid_serving_active")), C = X(() => n.entity("time", "grid_serving_start")), w = X(() => n.entity("time", "grid_serving_end")), T = (e) => e?.available ? Q(e.state?.state) : null, E = (e) => e.available && T(e) === null ? s.value.unknown : e.displayValue, D = X(() => T(u.value)), O = X(() => {
+			let e = D.value;
+			return e === null || e < 0 || e > 100 ? "–" : ps(e, t.hass, +!Number.isInteger(e)) ?? "–";
+		}), k = X(() => T(d.value)), A = X(() => {
+			let e = k.value;
+			return e === null || e === 0 ? s.value.grid : e < 0 ? s.value.feed : s.value.draw;
 		});
-		function E(e) {
-			let n = x(e);
-			if (n === null) return S(e);
+		function j(e) {
+			let n = T(e);
+			if (n === null) return E(e);
 			let r = e.state?.attributes.unit_of_measurement;
 			if (r === "W" || r === "kW" || r === "MW") {
 				let e = Math.abs(n) * (r === "MW" ? 1e6 : r === "kW" ? 1e3 : 1);
@@ -4652,175 +5147,131 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 			}
 			return e.displayValue;
 		}
-		let D = X(() => {
-			let e = x(d.value), t = x(f.value);
-			return e !== null && e > 0 && !(t !== null && t > 0) ? i.value.charging + " " + E(d.value) : t !== null && t > 0 && !(e !== null && e > 0) ? i.value.discharging + " " + E(f.value) : e === 0 && t === 0 ? i.value.idle : null;
+		let M = X(() => {
+			let e = T(h.value), t = T(g.value);
+			return e !== null && e > 0 && !(t !== null && t > 0) ? s.value.charging + " " + j(h.value) : t !== null && t > 0 && !(e !== null && e > 0) ? s.value.discharging + " " + j(g.value) : e === 0 && t === 0 ? s.value.idle : [h.value, g.value].filter((e) => !!e).map((e) => e.name + " " + E(e)).join(" · ");
 		});
-		function O(e) {
+		function ee(e) {
 			let t = e?.available ? e.state?.state : void 0;
 			return !t || $(t) === null ? null : t.endsWith(":00") && t.length === 8 ? t.slice(0, 5) : t;
 		}
-		let k = X(() => {
-			let e = _.value?.available ? _.value.state?.state : null;
-			if (e === "off") return i.value.off;
-			if (e !== "on") return i.value.missing;
-			let t = O(y.value), n = O(b.value);
-			return t && n ? t + " – " + n : i.value.missing;
-		}), A = _s(() => t.hass, () => t.entryId, () => g.value ? void 0 : m.value?.metadata.entity_id), j = X(() => {
-			if (g.value) return i.value.disabled;
-			let e = A.data.value;
-			if (A.loading.value) return i.value.loading;
-			if (!m.value?.available || e?.status !== "ok" || e.entity_id !== m.value.metadata.entity_id) return i.value.missing;
+		let N = X(() => {
+			let e = x.value?.available ? x.value.state?.state : null;
+			if (e === "off") return s.value.off;
+			if (e !== "on") return s.value.missing;
+			let t = ee(C.value), n = ee(w.value);
+			return t && n ? t + " – " + n : s.value.missing;
+		}), te = _s(() => t.hass, () => t.entryId, () => b.value ? void 0 : v.value?.metadata.entity_id), ne = X(() => {
+			if (b.value) return s.value.disabled;
+			let e = te.data.value;
+			if (te.loading.value) return s.value.loading;
+			if (!v.value?.available || e?.status !== "ok" || e.entity_id !== v.value.metadata.entity_id) return s.value.missing;
 			let n = ps(e.periods.day.change, t.hass);
-			return n === null ? i.value.missing : n + " €";
-		}), M = X(() => {
+			return n === null ? s.value.missing : n + " €";
+		}), P = X(() => {
 			let e = [];
-			if (p.value) {
-				let n = ps(x(p.value), t.hass);
+			if (_.value) {
+				let n = ps(T(_.value), t.hass);
 				e.push({
 					path: "stromtarif",
 					icon: "tariff",
-					label: i.value.tariff,
-					value: n === null ? g.value ? i.value.setup : S(p.value) : n + " ct/kWh"
+					label: s.value.tariff,
+					value: n === null ? b.value ? s.value.setup : E(_.value) : n + " ct/kWh"
 				});
 			}
-			return _.value && e.push({
+			return x.value && e.push({
 				path: "netzdienliches-laden",
 				icon: "sun",
-				label: i.value.pause,
-				value: k.value,
-				note: v.value?.available && v.value.state?.state === "on" ? i.value.active : null
-			}), m.value && e.push({
+				label: s.value.pause,
+				value: N.value,
+				note: S.value?.available && S.value.state?.state === "on" ? s.value.active : null
+			}), v.value && e.push({
 				path: "ersparnis",
 				icon: "savings",
-				label: i.value.today,
-				value: j.value,
-				note: !g.value && !A.loading.value && h.value && h.value.state?.state !== "active" && j.value !== i.value.missing ? i.value.partial : null
+				label: s.value.today,
+				value: ne.value,
+				note: !b.value && !te.loading.value && y.value && y.value.state?.state !== "active" && ne.value !== s.value.missing ? s.value.partial : null
 			}), e;
-		}), ee = X(() => o.value || s.value || c.value || l.value || D.value), N = (e) => (t.basePath ?? "/sax-power-vue") + "/" + e;
-		return (e, t) => ee.value || M.value.length ? (W(), G("div", Cc, [ee.value ? (W(), G("div", wc, [B(o) || D.value || l.value ? (W(), G("div", Tc, [K("div", Ec, [
-			B(o) ? (W(), G(U, { key: 0 }, [K("h2", null, L(B(o).name), 1), q(Zs, {
-				class: I(["storage-level", { "storage-level--missing": C.value === null }]),
-				value: S(B(o))
-			}, null, 8, ["class", "value"])], 64)) : Y("", !0),
-			D.value ? (W(), G("div", Dc, [q(Z, { name: "power" }), J(L(D.value), 1)])) : Y("", !0),
-			l.value ? (W(), G("details", {
-				key: 2,
-				class: "storage-limit",
-				ref_key: "editor",
-				ref: u
-			}, [K("summary", null, [J(L(i.value.limit) + " " + L(S(l.value)), 1), q(Z, { name: "next" })]), q(Sc, {
-				class: "sax-card",
-				domain: "number",
-				"entity-key": "max_soc"
-			})], 512)) : Y("", !0)
-		]), C.value === null ? Y("", !0) : (W(), yi(Js, {
-			key: 0,
-			value: C.value
-		}, null, 8, ["value"]))])) : Y("", !0), B(s) || B(c) ? (W(), G("div", Oc, [B(s) ? (W(), G("div", kc, [K("span", null, [q(Z, {
-			name: "grid",
-			class: I({ "grid-import": w.value !== null && w.value > 0 })
-		}, null, 8, ["class"]), J(L(T.value), 1)]), q(Zs, { value: E(B(s)) }, null, 8, ["value"])])) : Y("", !0), B(c) ? (W(), G("div", Ac, [K("span", null, [q(Z, { name: "temperature" }), J(L(i.value.temperature), 1)]), q(Zs, { value: S(B(c)) }, null, 8, ["value"])])) : Y("", !0)])) : Y("", !0)])) : Y("", !0), M.value.length ? (W(), G("div", jc, [(W(!0), G(U, null, H(M.value, (t) => (W(), G("a", {
+		}), re = X(() => u.value || d.value || f.value || p.value || M.value), ie = (e) => (t.basePath ?? "/sax-power-vue") + "/" + e;
+		return (e, t) => re.value || P.value.length ? (W(), G("div", ml, [re.value ? (W(), G("div", hl, [
+			B(u) || M.value || p.value ? (W(), G("div", gl, [K("div", _l, [
+				B(u) ? (W(), G("details", vl, [K("summary", null, [K("span", null, [J(L(B(u).name), 1), q(Z, { name: "next" })]), q(Hc, {
+					class: I(["storage-level", { "storage-level--missing": D.value === null }]),
+					value: E(B(u))
+				}, null, 8, ["class", "value"])]), q(Ns, {
+					"entity-key": "soc",
+					maximum: 100,
+					segments: [
+						{
+							from: 0,
+							color: "red",
+							label: s.value.low
+						},
+						{
+							from: 20,
+							color: "yellow",
+							label: s.value.medium
+						},
+						{
+							from: 50,
+							color: "green",
+							label: s.value.high
+						}
+					]
+				}, null, 8, ["segments"])])) : Y("", !0),
+				M.value ? (W(), G("div", yl, [q(Z, { name: "power" }), J(L(M.value), 1)])) : Y("", !0),
+				p.value ? (W(), G("details", {
+					key: 2,
+					class: "storage-limit",
+					ref_key: "editor",
+					ref: m
+				}, [K("summary", null, [J(L(s.value.limit) + " " + L(E(p.value)), 1), q(Z, { name: "next" })]), q(pl, {
+					class: "sax-card",
+					domain: "number",
+					"entity-key": "max_soc"
+				})], 512)) : Y("", !0)
+			]), D.value === null ? Y("", !0) : (W(), G(U, { key: 0 }, [q(zc, {
+				value: D.value,
+				variant: B(r),
+				display: O.value
+			}, null, 8, [
+				"value",
+				"variant",
+				"display"
+			]), K("button", {
+				type: "button",
+				class: "battery-cycle",
+				"aria-label": c.value,
+				title: c.value,
+				onClick: t[0] ||= (...e) => B(i) && B(i)(...e)
+			}, [q(Z, { name: "cycle" })], 8, bl)], 64))])) : Y("", !0),
+			B(a) ? (W(), G("p", xl, L(s.value.temporary), 1)) : Y("", !0),
+			B(d) || B(f) ? (W(), G("div", Sl, [B(d) ? (W(), G("div", Cl, [K("span", null, [q(Z, {
+				name: "grid",
+				class: I({ "grid-import": k.value !== null && k.value > 0 })
+			}, null, 8, ["class"]), J(L(A.value), 1)]), q(Hc, { value: j(B(d)) }, null, 8, ["value"])])) : Y("", !0), B(f) ? (W(), G("div", wl, [K("span", null, [q(Z, { name: "temperature" }), J(L(s.value.temperature), 1)]), q(Hc, { value: E(B(f)) }, null, 8, ["value"])])) : Y("", !0)])) : Y("", !0)
+		])) : Y("", !0), P.value.length ? (W(), G("div", Tl, [(W(!0), G(U, null, H(P.value, (t) => (W(), G("a", {
 			class: "sax-card",
 			key: t.path,
-			href: N(t.path),
-			onClick: (n) => e.$emit("navigate", n, N(t.path))
+			href: ie(t.path),
+			onClick: (n) => e.$emit("navigate", n, ie(t.path))
 		}, [
 			q(Z, {
 				name: t.icon,
 				badge: ""
 			}, null, 8, ["name"]),
-			K("span", Nc, [
+			K("span", Dl, [
 				K("span", null, L(t.label), 1),
-				q(Zs, { value: t.value }, null, 8, ["value"]),
-				t.note ? (W(), G("span", Pc, L(t.note), 1)) : Y("", !0)
+				q(Hc, { value: t.value }, null, 8, ["value"]),
+				t.note ? (W(), G("span", Ol, L(t.note), 1)) : Y("", !0)
 			]),
 			q(Z, { name: "next" })
-		], 8, Mc))), 128))])) : Y("", !0)])) : Y("", !0);
+		], 8, El))), 128))])) : Y("", !0)])) : Y("", !0);
 	}
-}), [["styles", [".overview{--inset:clamp(18px, 3cqi, 36px);font-variant-numeric:tabular-nums;gap:18px;line-height:1.35;display:grid}.overview>*,.storage-info,.storage-facts>*,.overview-value{min-width:0}.storage-summary{background:linear-gradient(112deg, color-mix(in srgb, #00bb85 5%, var(--sax-surface)), color-mix(in srgb, #00b09c 19%, var(--sax-surface)));border-color:color-mix(in srgb, #00bb85 14%, var(--sax-border));flex-direction:column;display:flex}.storage-main{padding:18px 1% 18px var(--inset);flex:1;justify-content:space-between;align-items:center;display:flex;position:relative}.storage-main:before{content:\"\";pointer-events:none;background:repeating-linear-gradient(26deg,#0000 0 23px,#559a8e18 23px 24px),repeating-linear-gradient(-26deg,#0000 0 23px,#559a8e18 23px 24px);position:absolute;inset:0;-webkit-mask-image:linear-gradient(90deg,#0000 28%,#000);mask-image:linear-gradient(90deg,#0000 28%,#000)}.storage-info{flex-direction:column;align-items:start;gap:10px;display:flex;position:relative}.storage-info h2{margin:0;font-size:17px;font-weight:500}.storage-level{letter-spacing:-.06em;font-size:clamp(40px,6.8cqi,80px);font-weight:550;line-height:1.05}.storage-level--missing{letter-spacing:-.03em;font-size:23px}.storage-flow,.storage-facts span,.storage-limit summary,.device-details summary,.device-caption{align-items:center;gap:7px;display:flex}.storage-flow{color:var(--sax-green);font-size:16px;font-weight:500}.storage-flow svg{fill:currentColor;width:17px}.storage-limit{max-width:100%;margin-top:7px}.storage-limit summary,.device-details summary{cursor:pointer;min-height:44px;font-weight:500;list-style:none}.storage-limit summary::-webkit-details-marker{display:none}.device-details summary::-webkit-details-marker{display:none}.storage-limit summary{background:var(--sax-surface);border:1px solid var(--sax-border);border-radius:12px;width:-moz-fit-content;width:fit-content;padding:0 12px}.storage-limit summary svg{width:16px}.storage-limit[open] summary svg,.device-details[open] summary>svg:last-child{transform:rotate(90deg)}.storage-limit[open] .entity-control{margin-top:12px}.storage-main:has(.storage-limit[open]){padding-right:var(--inset)}.storage-main:has(.storage-limit[open]) .storage-info{width:100%}.storage-main:has(.storage-limit[open]) .battery-level{display:none}.battery-level{flex:none;width:47%;max-width:280px;position:relative}.storage-facts{padding:20px var(--inset);background:color-mix(in srgb, var(--sax-surface) 56%, transparent);border-top:1px solid var(--sax-border);border-radius:0 0 var(--sax-radius) var(--sax-radius);grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;display:grid}.storage-facts>div:only-child{grid-column:1/-1}.storage-facts>div+div{border-left:1px solid var(--sax-border);padding-left:var(--inset)}.storage-facts span,.overview-value span{color:var(--sax-muted);letter-spacing:0;font-size:14px}.storage-facts .dashboard-icon{width:17px}.grid-import{transform:rotate(180deg)}.storage-facts strong,.overview-value strong{letter-spacing:-.035em;margin-top:3px;font-size:clamp(22px,2.7cqi,29px);font-weight:500;display:block}.overview-links{grid-auto-rows:1fr;gap:14px;display:grid}.overview-links a{color:inherit;align-items:center;gap:clamp(12px,1.8cqi,22px);min-height:88px;padding:16px clamp(14px,2.4cqi,26px);text-decoration:none;display:flex}.overview-links a:hover,.storage-limit summary:hover,.device-details summary:hover{background:color-mix(in srgb, var(--sax-green) 5%, var(--sax-surface))}.overview-links a>svg:last-child,.device-details summary>svg:last-child{color:var(--sax-muted);margin-left:auto}@container sax-content (width>=680px){.overview:has(>:nth-child(2)){grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}}@container sax-content (width<=679px){.overview{gap:12px}.storage-main{padding-block:15px}.storage-info{gap:7px}.storage-level:not(.storage-level--missing){font-size:clamp(36px,11cqi,54px)}.storage-info h2,.storage-flow{font-size:14px}.storage-limit summary{gap:3px;padding:4px 8px;font-size:14px}.storage-facts{padding:14px var(--inset);grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.storage-facts>div+div{padding-left:12px}.storage-facts span{gap:4px}.storage-facts strong{font-size:21px}.overview-links{gap:9px}.overview-links a{min-height:76px;padding:11px 16px}.overview-value strong{font-size:20px}}@container sax-content (width<=360px){.storage-facts span svg{display:none}.storage-flow{gap:4px;font-size:13px}.battery-level{width:41%}}"]]]), Ic = [
-	"role",
-	"aria-labelledby",
-	"aria-valuemin",
-	"aria-valuemax",
-	"aria-valuenow",
-	"aria-valuetext"
-], Lc = {
-	viewBox: "0 0 240 124",
-	"aria-hidden": "true"
-}, Rc = ["stroke-dasharray", "stroke-dashoffset"], zc = ["transform"], Bc = {
-	class: "entity-gauge__scale",
-	"aria-hidden": "true"
-}, Vc = { class: "entity-gauge__value" }, Hc = {
-	key: 0,
-	class: "entity-gauge__range"
-}, Uc = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
-	__name: "EntityGauge",
-	props: {
-		entityKey: { type: String },
-		maximum: { type: Number },
-		segments: { type: Array }
-	},
-	setup(e) {
-		let t = e, n = Pn(ys), r = X(() => n?.entity("sensor", t.entityKey)), i = `sax-gauge-${Kn()}`, a = X(() => {
-			let e = r.value?.state?.state.trim();
-			if (!r.value?.available || !e) return null;
-			let t = Number(e);
-			return Number.isFinite(t) ? t : null;
-		}), o = X(() => a.value === null ? null : Math.max(0, Math.min(t.maximum, a.value))), s = X(() => a.value === null ? null : [...t.segments].reverse().find((e) => a.value >= e.from)?.label ?? t.segments[0]?.label), c = X(() => r.value?.available && a.value === null ? n?.language.value === "de" ? "Unbekannt" : "Unknown" : r.value?.displayValue), l = X(() => t.segments.map((e, n) => ({
-			...e,
-			offset: -(e.from / t.maximum) * 100,
-			length: ((t.segments[n + 1]?.from ?? t.maximum) - e.from) / t.maximum * 100
-		})));
-		return (t, n) => r.value ? (W(), G("section", {
-			key: 0,
-			class: "entity-gauge sax-card",
-			"aria-labelledby": i
-		}, [K("h2", { id: i }, L(r.value.name), 1), K("div", {
-			class: "entity-gauge__meter",
-			role: o.value === null ? void 0 : "meter",
-			"aria-labelledby": o.value === null ? void 0 : i,
-			"aria-valuemin": o.value === null ? void 0 : 0,
-			"aria-valuemax": o.value === null ? void 0 : e.maximum,
-			"aria-valuenow": o.value ?? void 0,
-			"aria-valuetext": o.value === null ? void 0 : `${c.value} · ${s.value}`
-		}, [
-			(W(), G("svg", Lc, [n[1] ||= K("path", {
-				class: "entity-gauge__track",
-				d: "M20 110 A100 100 0 0 1 220 110"
-			}, null, -1), o.value === null ? Y("", !0) : (W(), G(U, { key: 0 }, [
-				(W(!0), G(U, null, H(l.value, (e) => (W(), G("path", {
-					key: e.from,
-					class: I(["entity-gauge__segment", `entity-gauge__segment--${e.color}`]),
-					d: "M20 110 A100 100 0 0 1 220 110",
-					pathLength: "100",
-					"stroke-dasharray": `${e.length} 100`,
-					"stroke-dashoffset": e.offset
-				}, null, 10, Rc))), 128)),
-				K("line", {
-					class: "entity-gauge__needle",
-					x1: "120",
-					y1: "110",
-					x2: "120",
-					y2: "33",
-					transform: `rotate(${o.value / e.maximum * 180 - 90} 120 110)`
-				}, null, 8, zc),
-				n[0] ||= K("circle", {
-					class: "entity-gauge__pivot",
-					cx: "120",
-					cy: "110",
-					r: "5"
-				}, null, -1)
-			], 64))])),
-			K("div", Bc, [n[2] ||= K("span", null, "0", -1), K("span", null, L(e.maximum), 1)]),
-			K("p", Vc, L(c.value), 1),
-			s.value ? (W(), G("p", Hc, L(s.value), 1)) : Y("", !0)
-		], 8, Ic)])) : Y("", !0);
-	}
-}), [["styles", [".entity-gauge{min-width:0;color:var(--primary-text-color,#212121);text-align:center;padding:24px}.entity-gauge h2{overflow-wrap:anywhere;margin:0 0 20px;font-size:16px;font-weight:500;line-height:1.5}.entity-gauge__meter{max-width:260px;margin:0 auto}.entity-gauge svg{fill:none;width:100%;display:block}.entity-gauge__track,.entity-gauge__segment{stroke-width:15px;stroke-linecap:butt}.entity-gauge__track{stroke:var(--divider-color,#e0e0e0)}.entity-gauge__segment--red{stroke:var(--error-color,#db4437)}.entity-gauge__segment--yellow{stroke:var(--warning-color,#f4b400)}.entity-gauge__segment--green{stroke:var(--success-color,#0f9d58)}.entity-gauge__needle{stroke:var(--primary-text-color,#212121);stroke-width:3px;stroke-linecap:round}.entity-gauge__pivot{stroke:none;fill:var(--primary-text-color,#212121)}.entity-gauge__scale{color:var(--secondary-text-color,#666);justify-content:space-between;padding:2px 7px;font-size:12px;display:flex}.entity-gauge__value{overflow-wrap:anywhere;margin:10px 0 0;font-size:28px;font-weight:500;line-height:1.4}.entity-gauge__range{color:var(--secondary-text-color,#666);margin:4px 0 0;font-size:14px;line-height:1.5}@container sax-content (width>=860px){.entity-gauge{padding:16px}.entity-gauge h2{margin-bottom:8px}.entity-gauge__meter{max-width:180px}.entity-gauge__value{margin-top:6px;font-size:24px}.entity-gauge__range{margin-top:2px}}"]]]), Wc = {
+}), [["styles", [".overview{--inset:clamp(18px, 3cqi, 36px);font-variant-numeric:tabular-nums;gap:18px;line-height:1.35;display:grid}.overview>*,.storage-info,.storage-facts>*,.overview-value{min-width:0}.storage-summary{background:linear-gradient(112deg, color-mix(in srgb, #00bb85 5%, var(--sax-surface)), color-mix(in srgb, #00b09c 19%, var(--sax-surface)));border-color:color-mix(in srgb, #00bb85 14%, var(--sax-border));flex-direction:column;display:flex}.storage-main{padding:18px 1% 18px var(--inset);flex:1;justify-content:space-between;align-items:center;display:flex;position:relative}.storage-main:before{content:\"\";pointer-events:none;background:repeating-linear-gradient(26deg,#0000 0 23px,#559a8e18 23px 24px),repeating-linear-gradient(-26deg,#0000 0 23px,#559a8e18 23px 24px);position:absolute;inset:0;-webkit-mask-image:linear-gradient(90deg,#0000 28%,#000);mask-image:linear-gradient(90deg,#0000 28%,#000)}.storage-info{flex-direction:column;align-items:start;gap:10px;display:flex;position:relative}.storage-soc{max-width:100%}.storage-soc summary{cursor:pointer;overflow-wrap:anywhere;list-style:none}.storage-soc summary::-webkit-details-marker{display:none}.storage-soc summary>span{align-items:center;gap:6px;margin:0;font-size:17px;font-weight:500;display:flex}.storage-soc summary svg{width:16px;transform:rotate(90deg)}.storage-soc[open] summary svg{transform:rotate(-90deg)}.storage-soc[open] .storage-level{font-size:30px}.storage-level{letter-spacing:-.06em;margin-top:8px;font-size:clamp(40px,6.8cqi,80px);font-weight:550;line-height:1.05;display:block}.storage-level--missing{letter-spacing:-.03em;font-size:23px}.storage-flow,.storage-facts span,.storage-limit summary,.device-details summary,.device-caption{align-items:center;gap:7px;display:flex}.storage-flow{overflow-wrap:anywhere;max-width:100%;color:var(--sax-green);font-size:16px;font-weight:500}.storage-flow svg{fill:currentColor;width:17px}.storage-limit{max-width:100%;margin-top:7px}.storage-limit summary,.device-details summary{cursor:pointer;min-height:44px;font-weight:500;list-style:none}.storage-limit summary::-webkit-details-marker{display:none}.device-details summary::-webkit-details-marker{display:none}.storage-limit summary{background:var(--sax-surface);border:1px solid var(--sax-border);border-radius:12px;width:-moz-fit-content;width:fit-content;padding:0 12px}.storage-limit summary svg{width:16px}.storage-limit[open] summary svg,.device-details[open] summary>svg:last-child{transform:rotate(90deg)}.storage-limit[open] .entity-control{margin-top:12px}.storage-main:has(.storage-limit[open]){padding-right:var(--inset)}.storage-main:has(.storage-limit[open]) .storage-info{width:100%}.battery-cycle{color:var(--sax-muted);cursor:pointer;width:44px;height:44px;font:inherit;background:0 0;border:0;border-radius:50%;place-items:center;padding:0;display:grid;position:absolute;top:3px;right:3px}.battery-cycle:hover,.battery-cycle:focus-visible{background:color-mix(in srgb, var(--sax-green) 10%, transparent);color:var(--sax-green)}.battery-cycle svg{width:18px;height:18px}.battery-warning{margin:0 var(--inset) 12px}.storage-main:has(.storage-limit[open]) :is(.battery-level,.battery-cycle){display:none}.battery-level{flex:none;width:49%;max-width:320px;margin-top:16px;margin-right:2%;position:relative}.storage-facts{padding:20px var(--inset);background:color-mix(in srgb, var(--sax-surface) 56%, transparent);border-top:1px solid var(--sax-border);border-radius:0 0 var(--sax-radius) var(--sax-radius);grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;display:grid}.storage-facts>div:only-child{grid-column:1/-1}.storage-facts>div+div{border-left:1px solid var(--sax-border);padding-left:var(--inset)}.storage-facts span,.overview-value span{color:var(--sax-muted);letter-spacing:0;font-size:14px}.storage-facts .dashboard-icon{width:17px}.grid-import{transform:rotate(180deg)}.storage-facts strong,.overview-value strong{letter-spacing:-.035em;margin-top:3px;font-size:clamp(22px,2.7cqi,29px);font-weight:500;display:block}.overview-links{grid-auto-rows:1fr;gap:14px;display:grid}.overview-links a{color:inherit;align-items:center;gap:clamp(12px,1.8cqi,22px);min-height:88px;padding:16px clamp(14px,2.4cqi,26px);text-decoration:none;display:flex}.overview-links a:hover,.storage-limit summary:hover,.device-details summary:hover{background:color-mix(in srgb, var(--sax-green) 5%, var(--sax-surface))}.overview-links a>svg:last-child,.device-details summary>svg:last-child{color:var(--sax-muted);margin-left:auto}@container sax-content (width>=680px){.overview:has(>:nth-child(2)){grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}}@container sax-content (width<=679px){.overview{gap:12px}.storage-main{padding-block:15px}.storage-info{gap:7px}.storage-level:not(.storage-level--missing){font-size:clamp(36px,11cqi,54px)}.storage-soc summary>span,.storage-flow{font-size:14px}.storage-limit summary{gap:3px;padding:4px 8px;font-size:14px}.storage-facts{padding:14px var(--inset);grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.storage-facts>div+div{padding-left:12px}.storage-facts span{gap:4px}.storage-facts strong{font-size:21px}.overview-links{gap:9px}.overview-links a{min-height:76px;padding:11px 16px}.overview-value strong{font-size:20px}}@container sax-content (width<=360px){.storage-facts span svg{display:none}.storage-flow{gap:4px;font-size:13px}.battery-level{width:42%;margin-right:0}}"]]]), Al = {
 	key: 0,
 	class: "entity-value"
-}, Gc = { class: "entity-value__name" }, Kc = { class: "entity-value__state" }, qc = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}, jl = { class: "entity-value__name" }, Ml = { class: "entity-value__state" }, Nl = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "EntityValue",
 	props: {
 		domain: { type: null },
@@ -4829,23 +5280,20 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 	},
 	setup(e) {
 		let t = e, n = Pn(ys), r = X(() => t.display ?? n?.entity(t.domain, t.entityKey));
-		return (e, t) => r.value ? (W(), G("div", Wc, [K("span", Gc, L(r.value.name), 1), K("span", Kc, L(r.value.displayValue), 1)])) : Y("", !0);
+		return (e, t) => r.value ? (W(), G("div", Al, [K("span", jl, L(r.value.name), 1), K("span", Ml, L(r.value.displayValue), 1)])) : Y("", !0);
 	}
-}), [["styles", [".entity-value{color:var(--primary-text-color,#212121);overflow-wrap:anywhere;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 20px;line-height:1.5;display:flex}.entity-value__name{color:var(--secondary-text-color,#666)}.entity-value__state{font-weight:500}"]]]), Jc = { class: "general-view" }, Yc = {
+}), [["styles", [".entity-value{color:var(--primary-text-color,#212121);overflow-wrap:anywhere;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 20px;line-height:1.5;display:flex}.entity-value__name{color:var(--secondary-text-color,#666)}.entity-value__state{font-weight:500}"]]]), Pl = { class: "general-view" }, Fl = {
 	key: 0,
 	class: "general-view__status",
 	role: "status"
-}, Xc = {
+}, Il = {
 	key: 1,
 	class: "general-view__status",
 	role: "status"
-}, Zc = {
+}, Ll = {
 	key: 0,
 	class: "device-caption"
-}, Qc = { class: "device-grid" }, $c = {
-	key: 0,
-	class: "general-view__gauges"
-}, el = ["aria-labelledby"], tl = ["id"], nl = { class: "general-view__rows" }, rl = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}, Rl = { class: "device-grid" }, zl = ["aria-labelledby"], Bl = ["id"], Vl = { class: "general-view__rows" }, Hl = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "GeneralView",
 	props: {
 		hass: { type: Object },
@@ -4855,27 +5303,19 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 	emits: ["navigate"],
 	setup(e, { emit: t }) {
 		let n = e, r = t, i = Pn(ys), a = Kn(), o = X(() => i?.language.value === "de" ? {
-			power: "Leistung",
-			device: "Gerät",
+			energy: "Speicher und Energie",
+			device: "System und Betrieb",
 			details: "Gerätedetails",
 			batteryCycles: "Ladezyklen",
 			calculated: "Errechnet",
-			low: "Niedrig",
-			medium: "Mittel",
-			high: "Hoch",
-			inRange: "Im Bereich",
 			loading: "Die Entitäten werden geladen …",
 			empty: "Für diese Ansicht sind keine Entitäten verfügbar."
 		} : {
-			power: "Power",
-			device: "Device",
+			energy: "Battery and energy",
+			device: "System and operation",
 			details: "Device details",
 			batteryCycles: "Battery cycles",
 			calculated: "Calculated",
-			low: "Low",
-			medium: "Medium",
-			high: "High",
-			inRange: "In range",
 			loading: "Loading entities …",
 			empty: "No entities are available for this view."
 		}), s = /* @__PURE__ */ new Map([
@@ -4910,39 +5350,42 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 				displayValue: `${s} (${o.value.calculated})`
 			};
 		}), u = [{
-			title: "power",
-			entities: [
-				["sensor", "charge_power"],
-				["sensor", "discharge_power"],
-				["sensor", "smartmeter_power"]
-			]
-		}, {
-			title: "device",
+			title: "energy",
 			entities: [
 				["sensor", "battery_capacity"],
 				["sensor", "energy_charged"],
 				["sensor", "energy_discharged"],
 				["sensor", "battery_cycles"],
+				["binary_sensor", "cell_calibration_active"],
+				["sensor", "next_cell_calibration"]
+			]
+		}, {
+			title: "device",
+			entities: [
+				["sensor", "sun_serial_number"],
 				["sensor", "sun_version_master"],
 				["sensor", "sun_version_gateway"],
-				["sensor", "sun_serial_number"],
 				["sensor", "storage_event_text"],
 				["sensor", "ic_control_mode_text"],
-				["binary_sensor", "cell_calibration_active"],
-				["sensor", "next_cell_calibration"],
 				["switch", "storage_switch"]
 			]
 		}], d = X(() => u.map((e) => ({
 			...e,
 			entities: e.entities.filter(([e, t]) => i?.entity(e, t) || t === "battery_cycles" && l.value)
-		})).filter((e) => e.entities.length)), f = X(() => !!(i?.entity("sensor", "soc") || i?.entity("sensor", "storage_max_cell_temp"))), p = X(() => f.value || d.value.length > 0), m = /* @__PURE__ */ z(), h = X(() => i?.entity("switch", "storage_switch"));
-		V([m, () => h.value?.pending || h.value?.error], ([e, t]) => {
+		})).filter((e) => e.entities.length)), f = X(() => d.value.length > 0), p = /* @__PURE__ */ z(), m = X(() => i?.entity("switch", "storage_switch"));
+		V([p, () => m.value?.pending || m.value?.error], ([e, t]) => {
 			e && t && (e.open = !0);
 		});
-		let g = X(() => i?.entity("sensor", "storage_event_text")), _ = X(() => p.value || i?.entity("number", "max_soc") || i?.entity("sensor", "economics_current_import_price") || i?.entity("sensor", "economics_net_savings") || i?.entity("switch", "grid_serving_enabled"));
-		return (t, n) => (W(), G("div", Jc, [
-			!B(i)?.ready.value && !B(i)?.error.value ? (W(), G("p", Yc, L(o.value.loading), 1)) : B(i)?.ready.value && !_.value ? (W(), G("p", Xc, L(o.value.empty), 1)) : Y("", !0),
-			_.value ? (W(), yi(Fc, {
+		let h = X(() => i?.entity("sensor", "storage_event_text")), g = X(() => f.value || [
+			"soc",
+			"storage_max_cell_temp",
+			"charge_power",
+			"discharge_power",
+			"smartmeter_power"
+		].some((e) => i?.entity("sensor", e)) || i?.entity("number", "max_soc") || i?.entity("sensor", "economics_current_import_price") || i?.entity("sensor", "economics_net_savings") || i?.entity("switch", "grid_serving_enabled"));
+		return (t, n) => (W(), G("div", Pl, [
+			!B(i)?.ready.value && !B(i)?.error.value ? (W(), G("p", Fl, L(o.value.loading), 1)) : B(i)?.ready.value && !g.value ? (W(), G("p", Il, L(o.value.empty), 1)) : Y("", !0),
+			g.value ? (W(), yi(kl, {
 				key: 2,
 				hass: e.hass,
 				"entry-id": e.entryId,
@@ -4953,67 +5396,21 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 				"entry-id",
 				"base-path"
 			])) : Y("", !0),
-			p.value ? (W(), G("details", {
+			f.value ? (W(), G("details", {
 				key: 3,
 				class: "device-details sax-card",
 				ref_key: "details",
-				ref: m
+				ref: p
 			}, [K("summary", null, [
 				q(Z, { name: "device" }),
 				J(L(o.value.details), 1),
-				g.value ? (W(), G("span", Zc, L(g.value.displayValue), 1)) : Y("", !0),
+				h.value ? (W(), G("span", Ll, L(h.value.displayValue), 1)) : Y("", !0),
 				q(Z, { name: "next" })
-			]), K("div", Qc, [f.value ? (W(), G("div", $c, [q(Uc, {
-				"entity-key": "soc",
-				maximum: 100,
-				segments: [
-					{
-						from: 0,
-						color: "red",
-						label: o.value.low
-					},
-					{
-						from: 20,
-						color: "yellow",
-						label: o.value.medium
-					},
-					{
-						from: 50,
-						color: "green",
-						label: o.value.high
-					}
-				]
-			}, null, 8, ["segments"]), q(Uc, {
-				"entity-key": "storage_max_cell_temp",
-				maximum: 40,
-				segments: [
-					{
-						from: 0,
-						color: "red",
-						label: o.value.low
-					},
-					{
-						from: 5,
-						color: "green",
-						label: o.value.inRange
-					},
-					{
-						from: 32,
-						color: "red",
-						label: o.value.high
-					}
-				]
-			}, null, 8, ["segments"])])) : Y("", !0), (W(!0), G(U, null, H(d.value, (e) => (W(), G("section", {
+			]), K("div", Rl, [(W(!0), G(U, null, H(d.value, (e) => (W(), G("section", {
 				key: e.title,
-				class: I(["general-view__card sax-card", `general-view__card--${e.title}`]),
+				class: I(["general-view__card", `general-view__card--${e.title}`]),
 				"aria-labelledby": `${B(a)}-${e.title}`
-			}, [K("h2", {
-				class: "card-heading",
-				id: `${B(a)}-${e.title}`
-			}, [q(Z, {
-				name: e.title,
-				badge: ""
-			}, null, 8, ["name"]), J(L(o.value[e.title]), 1)], 8, tl), K("div", nl, [(W(!0), G(U, null, H(e.entities, ([e, t]) => (W(), G(U, { key: `${e}.${t}` }, [e === "switch" ? (W(), yi(Sc, {
+			}, [K("h2", { id: `${B(a)}-${e.title}` }, L(o.value[e.title]), 9, Bl), K("div", Vl, [(W(!0), G(U, null, H(e.entities, ([e, t]) => (W(), G(U, { key: `${e}.${t}` }, [e === "switch" ? (W(), yi(pl, {
 				key: 0,
 				domain: e,
 				"entity-key": t,
@@ -5022,7 +5419,7 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 				"domain",
 				"entity-key",
 				"confirm-switch"
-			])) : (W(), yi(qc, {
+			])) : (W(), yi(Nl, {
 				key: 1,
 				domain: e,
 				"entity-key": t,
@@ -5031,32 +5428,32 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 				"domain",
 				"entity-key",
 				"display"
-			]))], 64))), 128))])], 10, el))), 128))])], 512)) : Y("", !0)
+			]))], 64))), 128))])], 10, zl))), 128))])], 512)) : Y("", !0)
 		]));
 	}
-}), [["styles", [".general-view{gap:18px;min-width:0;display:grid}.device-details{min-width:0}.device-details summary{border-radius:var(--sax-radius);gap:14px;min-height:64px;padding:12px 24px}.device-caption{color:var(--sax-muted);text-align:right;margin-left:auto;font-weight:450}.device-details summary>.device-caption+svg:last-child{margin-left:0}.device-grid{padding:0 18px 18px}@container sax-content (width<=679px){.general-view{gap:12px}.device-details summary{gap:8px;min-height:58px;padding:10px 14px}.device-grid{padding:0 8px 8px}}@container sax-content (width<=360px){.device-details summary>svg:first-child{display:none}}.device-grid{gap:20px;min-width:0;margin-top:0;display:grid}.general-view__gauges{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:20px;display:grid}.general-view__card{min-width:0;color:var(--primary-text-color,#212121);padding:24px}.general-view__card h2{margin:0 0 20px;font-size:18px;font-weight:500;line-height:1.5}.general-view__rows{gap:16px;display:grid}.general-view__rows .entity-control{border:0;border-bottom:1px solid var(--divider-color,#e0e0e0);box-shadow:none;border-radius:0;padding:0 0 16px}.general-view__rows .entity-control:last-child{border-bottom:0;padding-bottom:0}.general-view__status{color:var(--secondary-text-color,#666);margin:0;line-height:1.6}@container sax-content (width>=860px){.device-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px;margin-top:0}.general-view__gauges{grid-column:1;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.general-view__gauges:has(>:only-child){grid-template-columns:minmax(0,1fr)}.general-view__card{padding:18px}.general-view__card--power{grid-column:1}.general-view__card--device{grid-area:1/2/span 2}:is(.device-grid:not(:has(.general-view__gauges)) .general-view__card--device,.device-grid:not(:has(.general-view__card--power)) .general-view__card--device){grid-row:1}:is(.device-grid:has(>:only-child),.device-grid:not(:has(.general-view__card--device))){grid-template-columns:minmax(0,1fr)}.general-view__card:only-child{grid-area:auto}.general-view__card h2{margin-bottom:12px;font-size:16px}.general-view__rows{gap:10px}.general-view__rows .entity-control{padding:0 0 10px}.general-view__rows .entity-control:last-child{padding-bottom:0}.general-view__status{grid-column:1/-1}}@media (max-width:600px){.device-grid,.general-view__gauges{gap:16px}.general-view__card{padding:20px}}"]]]), il = ["aria-busy"], al = { class: "month-selection__header" }, ol = {
+}), [["styles", [".general-view{gap:18px;min-width:0;display:grid}.device-details{min-width:0}.device-details summary{border-radius:var(--sax-radius);gap:14px;min-height:64px;padding:12px 24px}.device-caption{color:var(--sax-muted);text-align:right;margin-left:auto;font-weight:450}.device-details summary>.device-caption+svg:last-child{margin-left:0}.device-grid{border-top:1px solid var(--divider-color,#dce5e5);min-width:0;padding:16px 0;display:grid}.general-view__card{min-width:0;padding-inline:24px}.general-view__card+.general-view__card{border-inline-start:1px solid var(--sax-border)}.general-view__card h2{color:var(--sax-green,var(--primary-color));margin:0 0 6px;font-size:15px;font-weight:550;line-height:1.5}.general-view__rows>.entity-value{min-height:36px;padding-block:7px}.general-view__rows>*+*{border-top:1px solid var(--divider-color,#dce5e5)}.general-view__rows .entity-control{padding:4px 0 0}.general-view__status{color:var(--secondary-text-color,#666);margin:0;line-height:1.6}@container sax-content (width>=680px){.device-grid:has(>:nth-child(2)){grid-template-columns:repeat(2,minmax(0,1fr))}}@container sax-content (width<=679px){.general-view{gap:12px}.device-details summary{gap:8px;min-height:58px;padding:10px 14px}.general-view__card{padding-inline:14px}.general-view__card+.general-view__card{border-inline-start:0;border-top:1px solid var(--sax-border);margin-top:8px;padding-top:14px}}@container sax-content (width<=360px){.device-details summary>svg:first-child{display:none}}"]]]), Ul = ["aria-busy"], Wl = { class: "month-selection__header" }, Gl = {
 	class: "month-selection__overview",
 	"aria-live": "polite",
 	"aria-atomic": "true"
-}, sl = { class: "month-selection__summary" }, cl = { class: "month-selection__count" }, ll = ["aria-expanded"], ul = { class: "month-selection__feedback" }, dl = {
+}, Kl = { class: "month-selection__summary" }, ql = { class: "month-selection__count" }, Jl = ["aria-expanded"], Yl = { class: "month-selection__feedback" }, Xl = {
 	key: 0,
 	role: "status"
-}, fl = {
+}, Zl = {
 	key: 1,
 	role: "status"
-}, pl = {
+}, Ql = {
 	key: 2,
 	role: "status"
-}, ml = {
+}, $l = {
 	key: 3,
 	role: "status"
-}, hl = {
+}, eu = {
 	key: 0,
 	class: "month-selection__hint"
-}, gl = { class: "month-selection__quarters" }, _l = { class: "month-selection__options" }, vl = {
+}, tu = { class: "month-selection__quarters" }, nu = { class: "month-selection__options" }, ru = {
 	key: 1,
 	class: "month-selection__missing"
-}, yl = { class: "month-selection__missing-target" }, bl = ["aria-describedby"], xl = ["id"], Sl = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}, iu = { class: "month-selection__missing-target" }, au = ["aria-describedby"], ou = ["id"], su = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "MonthSelection",
 	props: {
 		entityKeys: { type: Array },
@@ -5124,7 +5521,7 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 			class: "month-selection",
 			"aria-busy": m.value
 		}, [
-			K("div", al, [K("div", ol, [K("p", sl, L(f.value), 1), K("p", cl, L(p.value), 1)]), e.alwaysExpanded ? Y("", !0) : (W(), G("button", {
+			K("div", Wl, [K("div", Gl, [K("p", Kl, L(f.value), 1), K("p", ql, L(p.value), 1)]), e.alwaysExpanded ? Y("", !0) : (W(), G("button", {
 				key: 0,
 				type: "button",
 				class: "month-selection__toggle",
@@ -5137,39 +5534,39 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 				height: "18",
 				"aria-hidden": "true",
 				class: I({ "month-selection__chevron--expanded": r.value })
-			}, [...o[1] ||= [K("path", { d: "m6 9 6 6 6-6" }, null, -1)]], 2))], 8, ll))]),
-			K("div", ul, [
+			}, [...o[1] ||= [K("path", { d: "m6 9 6 6 6-6" }, null, -1)]], 2))], 8, Jl))]),
+			K("div", Yl, [
 				i.value ? Y("", !0) : (W(), G(U, { key: 0 }, [(W(!0), G(U, null, H(h.value, (e) => (W(), G("p", {
 					key: e,
 					class: "month-selection__error",
 					role: "alert"
-				}, L(e), 1))), 128)), m.value ? (W(), G("p", dl, L(s.value.pending), 1)) : Y("", !0)], 64)),
-				B(n)?.connected.value ? Y("", !0) : (W(), G("p", fl, L(s.value.disconnected), 1)),
-				d.value.length ? (W(), G("p", pl, L(s.value.unknown) + ": " + L(d.value.map((e) => e.name).join(", ")), 1)) : Y("", !0),
-				g.value.length ? (W(), G("p", ml, L(s.value.readOnly) + ": " + L(g.value.map((e) => e.name).join(", ")), 1)) : Y("", !0)
+				}, L(e), 1))), 128)), m.value ? (W(), G("p", Xl, L(s.value.pending), 1)) : Y("", !0)], 64)),
+				B(n)?.connected.value ? Y("", !0) : (W(), G("p", Zl, L(s.value.disconnected), 1)),
+				d.value.length ? (W(), G("p", Ql, L(s.value.unknown) + ": " + L(d.value.map((e) => e.name).join(", ")), 1)) : Y("", !0),
+				g.value.length ? (W(), G("p", $l, L(s.value.readOnly) + ": " + L(g.value.map((e) => e.name).join(", ")), 1)) : Y("", !0)
 			]),
 			jn(K("div", {
 				id: a,
 				class: "month-selection__details"
-			}, [e.alwaysExpanded ? Y("", !0) : (W(), G("p", hl, L(s.value.hint), 1)), K("div", gl, [(W(!0), G(U, null, H(l.value, (e) => (W(), G("fieldset", {
+			}, [e.alwaysExpanded ? Y("", !0) : (W(), G("p", eu, L(s.value.hint), 1)), K("div", tu, [(W(!0), G(U, null, H(l.value, (e) => (W(), G("fieldset", {
 				key: e.index,
 				class: "month-selection__quarter"
-			}, [K("legend", null, L(e.name), 1), K("div", _l, [(W(!0), G(U, null, H(e.months, (e) => (W(), G(U, { key: e.index }, [e.entity && e.key ? (W(), yi(Sc, {
+			}, [K("legend", null, L(e.name), 1), K("div", nu, [(W(!0), G(U, null, H(e.months, (e) => (W(), G(U, { key: e.index }, [e.entity && e.key ? (W(), yi(pl, {
 				key: 0,
 				domain: "switch",
 				"entity-key": e.key,
 				label: e.name,
 				"month-tile": ""
-			}, null, 8, ["entity-key", "label"])) : (W(), G("div", vl, [K("label", yl, [K("span", null, L(e.name), 1), K("input", {
+			}, null, 8, ["entity-key", "label"])) : (W(), G("div", ru, [K("label", iu, [K("span", null, L(e.name), 1), K("input", {
 				type: "checkbox",
 				role: "switch",
 				disabled: "",
 				indeterminate: !0,
 				"aria-describedby": `${a}-${e.index}-missing`
-			}, null, 8, bl)]), K("p", { id: `${a}-${e.index}-missing` }, L(s.value.unavailable), 9, xl)]))], 64))), 128))])]))), 128))])], 512), [[fa, i.value]])
-		], 8, il));
+			}, null, 8, au)]), K("p", { id: `${a}-${e.index}-missing` }, L(s.value.unavailable), 9, ou)]))], 64))), 128))])]))), 128))])], 512), [[fa, i.value]])
+		], 8, Ul));
 	}
-}), [["styles", [".month-selection{min-width:0}.month-selection__header{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;display:flex}.month-selection__overview{overflow-wrap:anywhere;flex:180px;min-width:0}.month-selection__summary{margin:0;font-size:16px;font-weight:500;line-height:1.5}.month-selection__count,.month-selection__hint{color:var(--secondary-text-color,#666);margin:4px 0 0;font-size:14px;line-height:1.5}.month-selection__toggle{border:1px solid var(--divider-color,#e0e0e0);background:var(--card-background-color,#fff);min-height:44px;color:var(--primary-text-color,#212121);font:inherit;cursor:pointer;border-radius:8px;flex-shrink:0;justify-content:center;align-items:center;gap:8px;padding:8px 12px;font-size:14px;display:inline-flex}.month-selection__toggle:hover{background:var(--secondary-background-color,#f5f5f5)}:is(.month-selection__toggle:focus-visible,.month-selection .entity-control__month-target:has(input:focus-visible)){outline:2px solid var(--primary-color,#03a9f4);outline-offset:2px}.month-selection__toggle svg{fill:none;stroke:currentColor;stroke-width:2px;stroke-linecap:round;stroke-linejoin:round}.month-selection__chevron--expanded{transform:rotate(180deg)}.month-selection__details{border-top:1px solid var(--divider-color,#e0e0e0);margin-top:16px;padding-top:16px}.month-selection__hint{margin:0 0 16px}.month-selection__quarters{grid-template-columns:minmax(0,1fr);gap:16px;display:grid}.month-selection__quarter{border:0;min-width:0;margin:0;padding:0}.month-selection__quarter legend{color:var(--secondary-text-color,#666);margin-bottom:8px;padding:0;font-size:13px;font-weight:500}.month-selection__options{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;display:grid}.month-selection .entity-control.entity-control--month,.month-selection__missing{border:1px solid var(--divider-color,#e0e0e0);background:var(--card-background-color,#fff);border-radius:8px;flex-flow:column;align-items:stretch;gap:0;min-width:0;padding:0;display:flex}.month-selection .entity-control.entity-control--selected{border-color:color-mix(in srgb, var(--primary-color,#03a9f4) 55%, var(--divider-color,#e0e0e0));background:color-mix(in srgb, var(--primary-color,#03a9f4) 12%, var(--card-background-color,#fff))}.month-selection .entity-control__month-target,.month-selection__missing-target{cursor:pointer;border-radius:7px;flex-direction:column-reverse;flex:auto;justify-content:center;align-items:center;gap:8px;min-height:44px;padding:10px 6px;display:flex}.month-selection__missing-target{cursor:not-allowed}.month-selection .entity-control__month-target:has(:disabled){cursor:not-allowed}.month-selection .entity-control__name,.month-selection__missing-target span{text-align:center;overflow-wrap:anywhere;min-width:0;max-width:100%;font-size:14px;font-weight:500;line-height:1.4}.month-selection__missing input[type=checkbox]{width:22px;height:22px;min-height:22px;accent-color:var(--primary-color,#03a9f4);flex-shrink:0;margin:0;padding:0}.month-selection .entity-control__feedback,.month-selection__missing p{overflow-wrap:anywhere;min-width:0;color:var(--secondary-text-color,#666);flex:none;margin:0;padding:0 12px 10px;font-size:13px;line-height:1.5}.month-selection__feedback{color:var(--secondary-text-color,#666);overflow-wrap:anywhere;gap:8px;margin-top:12px;font-size:14px;line-height:1.5;display:grid}.month-selection__feedback:empty{display:none}.month-selection__feedback p{margin:0}.month-selection__error{color:var(--error-color,#b71c1c)}@container sax-content (width>=600px){.month-selection__quarters{grid-template-columns:repeat(2,minmax(0,1fr))}}"]]]), Cl = ["aria-busy"], wl = { class: "time-window-control__inputs" }, Tl = ["for"], El = [
+}), [["styles", [".month-selection{min-width:0}.month-selection__header{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;display:flex}.month-selection__overview{overflow-wrap:anywhere;flex:180px;min-width:0}.month-selection__summary{margin:0;font-size:16px;font-weight:500;line-height:1.5}.month-selection__count,.month-selection__hint{color:var(--secondary-text-color,#666);margin:4px 0 0;font-size:14px;line-height:1.5}.month-selection__toggle{border:1px solid var(--divider-color,#e0e0e0);background:var(--card-background-color,#fff);min-height:44px;color:var(--primary-text-color,#212121);font:inherit;cursor:pointer;border-radius:8px;flex-shrink:0;justify-content:center;align-items:center;gap:8px;padding:8px 12px;font-size:14px;display:inline-flex}.month-selection__toggle:hover{background:var(--secondary-background-color,#f5f5f5)}:is(.month-selection__toggle:focus-visible,.month-selection .entity-control__month-target:has(input:focus-visible)){outline:2px solid var(--primary-color,#03a9f4);outline-offset:2px}.month-selection__toggle svg{fill:none;stroke:currentColor;stroke-width:2px;stroke-linecap:round;stroke-linejoin:round}.month-selection__chevron--expanded{transform:rotate(180deg)}.month-selection__details{border-top:1px solid var(--divider-color,#e0e0e0);margin-top:16px;padding-top:16px}.month-selection__hint{margin:0 0 16px}.month-selection__quarters{grid-template-columns:minmax(0,1fr);gap:16px;display:grid}.month-selection__quarter{border:0;min-width:0;margin:0;padding:0}.month-selection__quarter legend{color:var(--secondary-text-color,#666);margin-bottom:8px;padding:0;font-size:13px;font-weight:500}.month-selection__options{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;display:grid}.month-selection .entity-control.entity-control--month,.month-selection__missing{border:1px solid var(--divider-color,#e0e0e0);background:var(--card-background-color,#fff);border-radius:8px;flex-flow:column;align-items:stretch;gap:0;min-width:0;padding:0;display:flex}.month-selection .entity-control.entity-control--selected{border-color:color-mix(in srgb, var(--primary-color,#03a9f4) 55%, var(--divider-color,#e0e0e0));background:color-mix(in srgb, var(--primary-color,#03a9f4) 12%, var(--card-background-color,#fff))}.month-selection .entity-control__month-target,.month-selection__missing-target{cursor:pointer;border-radius:7px;flex-direction:column-reverse;flex:auto;justify-content:center;align-items:center;gap:8px;min-height:44px;padding:10px 6px;display:flex}.month-selection__missing-target{cursor:not-allowed}.month-selection .entity-control__month-target:has(:disabled){cursor:not-allowed}.month-selection .entity-control__name,.month-selection__missing-target span{text-align:center;overflow-wrap:anywhere;min-width:0;max-width:100%;font-size:14px;font-weight:500;line-height:1.4}.month-selection__missing input[type=checkbox]{width:22px;height:22px;min-height:22px;accent-color:var(--primary-color,#03a9f4);flex-shrink:0;margin:0;padding:0}.month-selection .entity-control__feedback,.month-selection__missing p{overflow-wrap:anywhere;min-width:0;color:var(--secondary-text-color,#666);flex:none;margin:0;padding:0 12px 10px;font-size:13px;line-height:1.5}.month-selection__feedback{color:var(--secondary-text-color,#666);overflow-wrap:anywhere;gap:8px;margin-top:12px;font-size:14px;line-height:1.5;display:grid}.month-selection__feedback:empty{display:none}.month-selection__feedback p{margin:0}.month-selection__error{color:var(--error-color,#b71c1c)}@container sax-content (width>=600px){.month-selection__quarters{grid-template-columns:repeat(2,minmax(0,1fr))}}"]]]), cu = ["aria-busy"], lu = { class: "time-window-control__inputs" }, uu = ["for"], du = [
 	"id",
 	"name",
 	"value",
@@ -5179,7 +5576,7 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 	"onInput",
 	"onChange",
 	"onBlur"
-], Dl = ["disabled"], Ol = ["disabled"], kl = ["id"], Al = ["id"], jl = ["aria-label"], Ml = [
+], fu = ["disabled"], pu = ["disabled"], mu = ["id"], hu = ["id"], gu = ["aria-label"], _u = [
 	"disabled",
 	"aria-label",
 	"aria-valuenow",
@@ -5187,17 +5584,17 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 	"aria-describedby",
 	"onKeydown",
 	"onPointerdown"
-], Nl = {
+], vu = {
 	class: "time-window-control__marker-label",
 	"aria-hidden": "true"
-}, Pl = { class: "time-window-control__duration" }, Fl = ["id"], Il = ["id"], Ll = {
+}, yu = { class: "time-window-control__duration" }, bu = ["id"], xu = ["id"], Su = {
 	key: 0,
 	class: "time-window-control__error",
 	role: "alert"
-}, Rl = {
+}, Cu = {
 	key: 1,
 	role: "status"
-}, zl = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}, wu = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "TimeWindowControl",
 	props: { kind: { type: String } },
 	setup(e) {
@@ -5415,7 +5812,7 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 			"aria-busy": k.value,
 			onSubmit: lo(me, ["prevent"])
 		}, [
-			K("div", wl, [(W(!0), G(U, null, H(P.value, (e) => (W(), G("label", {
+			K("div", lu, [(W(!0), G(U, null, H(P.value, (e) => (W(), G("label", {
 				key: e.key,
 				for: `${a}-${e.key}`,
 				class: "time-window-control__field"
@@ -5433,27 +5830,27 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 				onInput: (t) => ae(e.key, t),
 				onChange: (t) => F(e.key),
 				onBlur: (t) => F(e.key)
-			}, null, 40, El)], 8, Tl))), 128)), q(nc, null, {
+			}, null, 40, du)], 8, uu))), 128)), q(qc, null, {
 				default: An(() => [K("button", {
 					class: "time-window-control__apply",
 					type: "submit",
 					disabled: A.value
-				}, L(s.value.apply), 9, Dl), K("button", {
+				}, L(s.value.apply), 9, fu), K("button", {
 					class: "time-window-control__cancel",
 					type: "button",
 					disabled: k.value,
 					onClick: pe
-				}, L(s.value.cancel), 9, Ol)]),
+				}, L(s.value.cancel), 9, pu)]),
 				_: 1
 			})]),
 			K("p", {
 				id: `${a}-time-hint`,
 				class: "time-window-control__hint"
-			}, L(s.value.timeHint), 9, kl),
+			}, L(s.value.timeHint), 9, mu),
 			K("p", {
 				id: `${a}-confirmed`,
 				class: "time-window-control__confirmed"
-			}, L(s.value.confirmed) + ": " + L(E.value), 9, Al),
+			}, L(s.value.confirmed) + ": " + L(E.value), 9, hu),
 			K("div", {
 				class: "time-window-control__timeline",
 				"aria-label": s.value.timeline,
@@ -5486,10 +5883,10 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 				onPointerup: fe,
 				onPointercancel: re,
 				onLostpointercapture: re
-			}, [K("span", Nl, L(e.shortName), 1), t[0] ||= K("span", {
+			}, [K("span", vu, L(e.shortName), 1), t[0] ||= K("span", {
 				class: "time-window-control__marker-dot",
 				"aria-hidden": "true"
-			}, null, -1)], 46, Ml))), 128))], 8, jl),
+			}, null, -1)], 46, _u))), 128))], 8, gu),
 			t[1] ||= K("div", {
 				class: "time-window-control__ticks",
 				"aria-hidden": "true"
@@ -5500,29 +5897,29 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 				K("span", null, "18"),
 				K("span", null, "24")
 			], -1),
-			K("p", Pl, [K("span", null, L(O.value ? s.value.draft : s.value.duration) + ":", 1), J(" " + L(te.value), 1)]),
+			K("p", yu, [K("span", null, L(O.value ? s.value.draft : s.value.duration) + ":", 1), J(" " + L(te.value), 1)]),
 			K("p", {
 				id: `${a}-help`,
 				class: "time-window-control__sr-only"
-			}, L(s.value.help), 9, Fl),
+			}, L(s.value.help), 9, bu),
 			K("div", {
 				id: `${a}-status`,
 				class: "time-window-control__feedback"
-			}, [j.value ? (W(), G("p", Ll, L(j.value), 1)) : M.value ? (W(), G("p", Rl, L(M.value), 1)) : Y("", !0)], 8, Il)
-		], 40, Cl)) : Y("", !0);
+			}, [j.value ? (W(), G("p", Su, L(j.value), 1)) : M.value ? (W(), G("p", Cu, L(M.value), 1)) : Y("", !0)], 8, xu)
+		], 40, cu)) : Y("", !0);
 	}
-}), [["styles", [".time-window-control{min-width:0;color:var(--primary-text-color,#212121)}.time-window-control__inputs{flex-wrap:wrap;align-items:end;gap:10px;display:flex}.time-window-control__field{flex:136px;gap:5px;min-width:0;font-size:14px;display:grid}.time-window-control__field input,.time-window-control__apply,.time-window-control__cancel{box-sizing:border-box;border:1px solid var(--divider-color,#767676);min-width:0;max-width:100%;min-height:44px;color:inherit;background:var(--card-background-color,#fff);font:inherit;border-radius:6px;padding:8px 10px;font-size:16px}.time-window-control__field input{width:100%}.time-window-control__field input[aria-invalid=true]{border-color:var(--error-color,#db4437)}.time-window-control__apply,.time-window-control__cancel{border-color:var(--primary-color,#03a9f4);cursor:pointer;flex:none;padding-inline:7px}.time-window-control__hint,.time-window-control__confirmed,.time-window-control__duration{color:var(--secondary-text-color,#666);overflow-wrap:anywhere;margin:9px 0 0;font-size:14px;line-height:1.5}.time-window-control__timeline{height:94px;margin:6px 22px 0;position:relative}.time-window-control__rail{background:var(--divider-color,#ddd);border-radius:3px;height:6px;position:absolute;top:44px;left:0;right:0;overflow:hidden}.time-window-control__segment{background:var(--primary-color,#03a9f4);height:100%;position:absolute}.time-window-control__rail--draft .time-window-control__segment{background-image:repeating-linear-gradient(135deg,#0000 0 5px,#ffffff3d 5px 8px)}.time-window-control__handle{width:44px;height:44px;min-height:0;color:inherit;font:inherit;cursor:ew-resize;touch-action:none;background:0 0;border:0;border-radius:6px;padding:0;display:block;position:absolute;transform:translate(-50%)}.time-window-control__handle--start{top:0}.time-window-control__handle--end{top:50px}.time-window-control__marker-label{white-space:nowrap;width:max-content;font-size:12px;line-height:16px;position:absolute;left:50%;transform:translate(-50%)}.time-window-control__handle--start .time-window-control__marker-label{top:0}.time-window-control__handle--end .time-window-control__marker-label{bottom:0}.time-window-control__marker-dot{box-sizing:border-box;border:2px solid var(--primary-color,#03a9f4);background:var(--card-background-color,#fff);border-radius:50%;width:18px;height:18px;position:absolute;left:13px}.time-window-control__handle--start .time-window-control__marker-dot{bottom:3px}.time-window-control__handle--end .time-window-control__marker-dot{top:3px}.time-window-control__marker-dot:after{content:\"\";background:var(--primary-color,#03a9f4);width:2px;height:6px;position:absolute;left:6px}.time-window-control__handle--start .time-window-control__marker-dot:after{top:14px}.time-window-control__handle--end .time-window-control__marker-dot:after{bottom:14px}.time-window-control__ticks{height:18px;color:var(--secondary-text-color,#666);margin:0 22px;font-size:12px;position:relative}.time-window-control__ticks span{white-space:nowrap;position:absolute;left:0}.time-window-control__ticks span:nth-child(2){left:25%;transform:translate(-50%)}.time-window-control__ticks span:nth-child(3){left:50%;transform:translate(-50%)}.time-window-control__ticks span:nth-child(4){left:75%;transform:translate(-50%)}.time-window-control__ticks span:last-child{left:auto;right:0}.time-window-control :disabled{opacity:.6;cursor:not-allowed}.time-window-control input:focus-visible,.time-window-control button:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:2px}.time-window-control__feedback{color:var(--secondary-text-color,#666);overflow-wrap:anywhere;margin-top:6px;font-size:14px;line-height:1.5}.time-window-control__feedback:empty{display:none}.time-window-control__feedback p{margin:0}.time-window-control__error{color:var(--error-color,#b71c1c)}.time-window-control__sr-only{clip-path:inset(50%);white-space:nowrap;border:0;width:1px;height:1px;margin:-1px;padding:0;position:absolute;overflow:hidden}"]]]), Bl = { class: "charging-view" }, Vl = {
+}), [["styles", [".time-window-control{min-width:0;color:var(--primary-text-color,#212121)}.time-window-control__inputs{flex-wrap:wrap;align-items:end;gap:10px;display:flex}.time-window-control__field{flex:136px;gap:5px;min-width:0;font-size:14px;display:grid}.time-window-control__field input,.time-window-control__apply,.time-window-control__cancel{box-sizing:border-box;border:1px solid var(--divider-color,#767676);min-width:0;max-width:100%;min-height:44px;color:inherit;background:var(--card-background-color,#fff);font:inherit;border-radius:6px;padding:8px 10px;font-size:16px}.time-window-control__field input{width:100%}.time-window-control__field input[aria-invalid=true]{border-color:var(--error-color,#db4437)}.time-window-control__apply,.time-window-control__cancel{border-color:var(--primary-color,#03a9f4);cursor:pointer;flex:none;padding-inline:7px}.time-window-control__hint,.time-window-control__confirmed,.time-window-control__duration{color:var(--secondary-text-color,#666);overflow-wrap:anywhere;margin:9px 0 0;font-size:14px;line-height:1.5}.time-window-control__timeline{height:94px;margin:6px 22px 0;position:relative}.time-window-control__rail{background:var(--divider-color,#ddd);border-radius:3px;height:6px;position:absolute;top:44px;left:0;right:0;overflow:hidden}.time-window-control__segment{background:var(--primary-color,#03a9f4);height:100%;position:absolute}.time-window-control__rail--draft .time-window-control__segment{background-image:repeating-linear-gradient(135deg,#0000 0 5px,#ffffff3d 5px 8px)}.time-window-control__handle{width:44px;height:44px;min-height:0;color:inherit;font:inherit;cursor:ew-resize;touch-action:none;background:0 0;border:0;border-radius:6px;padding:0;display:block;position:absolute;transform:translate(-50%)}.time-window-control__handle--start{top:0}.time-window-control__handle--end{top:50px}.time-window-control__marker-label{white-space:nowrap;width:max-content;font-size:12px;line-height:16px;position:absolute;left:50%;transform:translate(-50%)}.time-window-control__handle--start .time-window-control__marker-label{top:0}.time-window-control__handle--end .time-window-control__marker-label{bottom:0}.time-window-control__marker-dot{box-sizing:border-box;border:2px solid var(--primary-color,#03a9f4);background:var(--card-background-color,#fff);border-radius:50%;width:18px;height:18px;position:absolute;left:13px}.time-window-control__handle--start .time-window-control__marker-dot{bottom:3px}.time-window-control__handle--end .time-window-control__marker-dot{top:3px}.time-window-control__marker-dot:after{content:\"\";background:var(--primary-color,#03a9f4);width:2px;height:6px;position:absolute;left:6px}.time-window-control__handle--start .time-window-control__marker-dot:after{top:14px}.time-window-control__handle--end .time-window-control__marker-dot:after{bottom:14px}.time-window-control__ticks{height:18px;color:var(--secondary-text-color,#666);margin:0 22px;font-size:12px;position:relative}.time-window-control__ticks span{white-space:nowrap;position:absolute;left:0}.time-window-control__ticks span:nth-child(2){left:25%;transform:translate(-50%)}.time-window-control__ticks span:nth-child(3){left:50%;transform:translate(-50%)}.time-window-control__ticks span:nth-child(4){left:75%;transform:translate(-50%)}.time-window-control__ticks span:last-child{left:auto;right:0}.time-window-control :disabled{opacity:.6;cursor:not-allowed}.time-window-control input:focus-visible,.time-window-control button:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:2px}.time-window-control__feedback{color:var(--secondary-text-color,#666);overflow-wrap:anywhere;margin-top:6px;font-size:14px;line-height:1.5}.time-window-control__feedback:empty{display:none}.time-window-control__feedback p{margin:0}.time-window-control__error{color:var(--error-color,#b71c1c)}.time-window-control__sr-only{clip-path:inset(50%);white-space:nowrap;border:0;width:1px;height:1px;margin:-1px;padding:0;position:absolute;overflow:hidden}"]]]), Tu = { class: "charging-view" }, Eu = {
 	key: 0,
 	class: "charging-view__status",
 	role: "status"
-}, Hl = {
+}, Du = {
 	key: 1,
 	class: "charging-view__status",
 	role: "status"
-}, Ul = {
+}, Ou = {
 	key: 3,
 	class: "charging-view__cards"
-}, Wl = ["aria-labelledby"], Gl = ["id"], Kl = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}, ku = ["aria-labelledby"], Au = ["id"], ju = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "ChargingLayout",
 	props: {
 		switchKey: { type: String },
@@ -5543,15 +5940,15 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 			loading: "Loading entities …",
 			empty: "No entities are available for this view."
 		});
-		return (t, c) => (W(), G("div", Bl, [
-			!B(n)?.ready.value && !B(n)?.error.value ? (W(), G("p", Vl, L(s.value.loading), 1)) : B(n)?.ready.value && !o.value && !a.value.length ? (W(), G("p", Hl, L(s.value.empty), 1)) : Y("", !0),
-			o.value ? (W(), yi(Sc, {
+		return (t, c) => (W(), G("div", Tu, [
+			!B(n)?.ready.value && !B(n)?.error.value ? (W(), G("p", Eu, L(s.value.loading), 1)) : B(n)?.ready.value && !o.value && !a.value.length ? (W(), G("p", Du, L(s.value.empty), 1)) : Y("", !0),
+			o.value ? (W(), yi(pl, {
 				key: 2,
 				class: "sax-card",
 				domain: "switch",
 				"entity-key": e.switchKey
 			}, null, 8, ["entity-key"])) : Y("", !0),
-			a.value.length ? (W(), G("div", Ul, [(W(!0), G(U, null, H(a.value, (e) => (W(), G("section", {
+			a.value.length ? (W(), G("div", Ou, [(W(!0), G(U, null, H(a.value, (e) => (W(), G("section", {
 				key: e.key,
 				class: "charging-view__card sax-card",
 				"aria-labelledby": `${B(r)}-${e.key}`
@@ -5562,8 +5959,8 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 				}, [q(Z, {
 					name: e.layout === "months" ? "calendar" : "sun",
 					badge: ""
-				}, null, 8, ["name"]), J(L(e.title[i.value]), 1)], 8, Gl),
-				e.showTimeWindow && e.timeWindow ? (W(), yi(zl, {
+				}, null, 8, ["name"]), J(L(e.title[i.value]), 1)], 8, Au),
+				e.showTimeWindow && e.timeWindow ? (W(), yi(wu, {
 					key: 0,
 					kind: e.timeWindow
 				}, null, 8, ["kind"])) : Y("", !0),
@@ -5574,28 +5971,28 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 						"charging-view__rows--columns": e.layout === "columns",
 						"charging-view__rows--months": e.layout === "months"
 					}])
-				}, [e.layout === "months" ? (W(), yi(Sl, {
+				}, [e.layout === "months" ? (W(), yi(su, {
 					key: 0,
 					"entity-keys": e.entities.map(([, e]) => e)
-				}, null, 8, ["entity-keys"])) : (W(!0), G(U, { key: 1 }, H(e.entities, ([e, t]) => (W(), G(U, { key: `${e}.${t}` }, [e === "switch" || e === "number" || e === "time" || e === "select" ? (W(), yi(Sc, {
+				}, null, 8, ["entity-keys"])) : (W(!0), G(U, { key: 1 }, H(e.entities, ([e, t]) => (W(), G(U, { key: `${e}.${t}` }, [e === "switch" || e === "number" || e === "time" || e === "select" ? (W(), yi(pl, {
 					key: 0,
 					domain: e,
 					"entity-key": t
-				}, null, 8, ["domain", "entity-key"])) : (W(), yi(qc, {
+				}, null, 8, ["domain", "entity-key"])) : (W(), yi(Nl, {
 					key: 1,
 					domain: e,
 					"entity-key": t
 				}, null, 8, ["domain", "entity-key"]))], 64))), 128))], 2)) : Y("", !0)
-			], 8, Wl))), 128))])) : Y("", !0)
+			], 8, ku))), 128))])) : Y("", !0)
 		]));
 	}
-}), [["styles", [".charging-view{gap:20px;min-width:0;margin-top:12px;display:grid}.charging-view__cards{align-content:start;gap:20px;min-width:0;display:grid}.charging-view__card{min-width:0;color:var(--primary-text-color,#212121);padding:24px}.charging-view__card h2{margin:0 0 20px;font-size:18px;font-weight:500;line-height:1.5}.charging-view__rows{gap:16px;display:grid}.charging-view__card>.time-window-control+.charging-view__rows{border-top:1px solid var(--divider-color,#e0e0e0);margin-top:20px;padding-top:16px}.charging-view__rows>.entity-control{border:0;border-bottom:1px solid var(--divider-color,#e0e0e0);box-shadow:none;border-radius:0;padding:0 0 16px}.charging-view__rows>.entity-control:last-child{border-bottom:0;padding-bottom:0}.charging-view__status{color:var(--secondary-text-color,#666);margin:0;line-height:1.6}@media (max-width:600px){.charging-view,.charging-view__cards{gap:16px}.charging-view__card{padding:20px}}@container sax-content (width>=860px){.charging-view{gap:14px;margin-top:16px}.charging-view__cards{align-items:start;gap:16px}.charging-view__card{padding:18px}.charging-view__card h2{margin-bottom:12px;font-size:16px}.charging-view__rows{gap:12px}.charging-view__rows>.entity-control{gap:8px 12px;padding-bottom:12px}.charging-view__rows>.entity-control:last-child{padding-bottom:0}.charging-view__rows>.entity-control .entity-control__description{flex-basis:120px}.charging-view__rows--columns{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;column-gap:24px}.charging-view__rows--columns>:last-child:nth-child(odd){grid-column:1/-1}.charging-view__rows--columns .entity-value{min-height:44px;padding-block:8px}}"]]]), ql = { class: "sensor-picker" }, Jl = [
+}), [["styles", [".charging-view{gap:20px;min-width:0;margin-top:12px;display:grid}.charging-view__cards{align-content:start;gap:20px;min-width:0;display:grid}.charging-view__card{min-width:0;color:var(--primary-text-color,#212121);padding:24px}.charging-view__card h2{margin:0 0 20px;font-size:18px;font-weight:500;line-height:1.5}.charging-view__rows{gap:16px;display:grid}.charging-view__card>.time-window-control+.charging-view__rows{border-top:1px solid var(--divider-color,#e0e0e0);margin-top:20px;padding-top:16px}.charging-view__rows>.entity-control{border:0;border-bottom:1px solid var(--divider-color,#e0e0e0);box-shadow:none;border-radius:0;padding:0 0 16px}.charging-view__rows>.entity-control:last-child{border-bottom:0;padding-bottom:0}.charging-view__status{color:var(--secondary-text-color,#666);margin:0;line-height:1.6}@media (max-width:600px){.charging-view,.charging-view__cards{gap:16px}.charging-view__card{padding:20px}}@container sax-content (width>=860px){.charging-view{gap:14px;margin-top:16px}.charging-view__cards{align-items:start;gap:16px}.charging-view__card{padding:18px}.charging-view__card h2{margin-bottom:12px;font-size:16px}.charging-view__rows{gap:12px}.charging-view__rows>.entity-control{gap:8px 12px;padding-bottom:12px}.charging-view__rows>.entity-control:last-child{padding-bottom:0}.charging-view__rows>.entity-control .entity-control__description{flex-basis:120px}.charging-view__rows--columns{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;column-gap:24px}.charging-view__rows--columns>:last-child:nth-child(odd){grid-column:1/-1}.charging-view__rows--columns .entity-value{min-height:44px;padding-block:8px}}"]]]), Mu = { class: "sensor-picker" }, Nu = [
 	"value",
 	"disabled",
 	"name",
 	"aria-invalid",
 	"aria-describedby"
-], Yl = { value: "" }, Xl = ["value"], Zl = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+], Pu = { value: "" }, Fu = ["value"], Iu = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "SensorPicker",
 	props: {
 		hass: { type: Object },
@@ -5618,28 +6015,28 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 				name: n.modelValue
 			}), e.sort((e, t) => e.name.localeCompare(t.name));
 		});
-		return (t, n) => (W(), G("label", ql, [J(L(e.label), 1), K("select", {
+		return (t, n) => (W(), G("label", Mu, [J(L(e.label), 1), K("select", {
 			value: e.modelValue ?? "",
 			disabled: e.disabled,
 			name: e.name,
 			"aria-invalid": e.invalid || void 0,
 			"aria-describedby": e.describedBy,
 			onChange: n[0] ||= (e) => r("update:modelValue", e.target.value || null)
-		}, [K("option", Yl, L(e.hass?.language?.startsWith("de") ? "Nicht konfiguriert" : "Not configured"), 1), (W(!0), G(U, null, H(i.value, (e) => (W(), G("option", {
+		}, [K("option", Pu, L(e.hass?.language?.startsWith("de") ? "Nicht konfiguriert" : "Not configured"), 1), (W(!0), G(U, null, H(i.value, (e) => (W(), G("option", {
 			key: e.id,
 			value: e.id
-		}, L(e.name), 9, Xl))), 128))], 40, Jl)]));
+		}, L(e.name), 9, Fu))), 128))], 40, Nu)]));
 	}
-}), [["styles", [".sensor-picker{flex-direction:column;gap:6px;min-width:0;font-size:14px;display:flex}.sensor-picker select{width:100%;min-width:0;max-width:100%;min-height:44px;font:inherit;color:var(--primary-text-color,#222);background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#ccc);border-radius:6px;padding:10px}"]]]), Ql = ["aria-labelledby", "aria-busy"], $l = { class: "grid-serving-source__header" }, eu = ["id"], tu = {
+}), [["styles", [".sensor-picker{flex-direction:column;gap:6px;min-width:0;font-size:14px;display:flex}.sensor-picker select{width:100%;min-width:0;max-width:100%;min-height:44px;font:inherit;color:var(--primary-text-color,#222);background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#ccc);border-radius:6px;padding:10px}"]]]), Lu = ["aria-labelledby", "aria-busy"], Ru = { class: "grid-serving-source__header" }, zu = ["id"], Bu = {
 	key: 0,
 	class: "grid-serving-source__confirmed"
-}, nu = ["disabled"], ru = ["id"], iu = { key: 0 }, au = { key: 1 }, ou = {
+}, Vu = ["disabled"], Hu = ["id"], Uu = { key: 0 }, Wu = { key: 1 }, Gu = {
 	key: 2,
 	role: "status"
-}, su = {
+}, Ku = {
 	key: 3,
 	role: "status"
-}, cu = ["id"], lu = ["disabled"], uu = ["disabled"], du = ["disabled"], fu = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}, qu = ["id"], Ju = ["disabled"], Yu = ["disabled"], Xu = ["disabled"], Zu = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "GridServingForecastSource",
 	props: { hass: { type: Object } },
 	setup(e) {
@@ -5758,38 +6155,38 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 			"aria-labelledby": `${r}-title`,
 			"aria-busy": !!u.value
 		}, [
-			K("div", $l, [K("div", null, [K("h3", { id: `${r}-title` }, [q(Z, {
+			K("div", Ru, [K("div", null, [K("h3", { id: `${r}-title` }, [q(Z, {
 				name: "sun",
 				class: "heading-icon"
-			}), J(L(g.value.title), 1)], 8, eu), o.value ? (W(), G("p", tu, L(v.value), 1)) : Y("", !0)]), o.value?.can_edit && !l.value ? (W(), G("button", {
+			}), J(L(g.value.title), 1)], 8, zu), o.value ? (W(), G("p", Bu, L(v.value), 1)) : Y("", !0)]), o.value?.can_edit && !l.value ? (W(), G("button", {
 				key: 0,
 				ref_key: "editButton",
 				ref: a,
 				type: "button",
 				disabled: !!u.value || !h.value,
 				onClick: t[0] ||= (e) => x(!0)
-			}, L(g.value.edit), 9, nu)) : Y("", !0)]),
-			K("p", { id: `${r}-hint` }, L(g.value.hint), 9, ru),
-			o.value && !o.value.pv_sensor && !l.value ? (W(), G("p", iu, L(g.value.missing), 1)) : Y("", !0),
-			o.value && !o.value.can_edit ? (W(), G("p", au, L(g.value.readonly), 1)) : Y("", !0),
-			u.value ? (W(), G("p", ou, L(u.value === "loading" ? g.value.loading : g.value.saving), 1)) : Y("", !0),
-			f.value ? (W(), G("p", su, L(g.value.saved), 1)) : Y("", !0),
+			}, L(g.value.edit), 9, Vu)) : Y("", !0)]),
+			K("p", { id: `${r}-hint` }, L(g.value.hint), 9, Hu),
+			o.value && !o.value.pv_sensor && !l.value ? (W(), G("p", Uu, L(g.value.missing), 1)) : Y("", !0),
+			o.value && !o.value.can_edit ? (W(), G("p", Wu, L(g.value.readonly), 1)) : Y("", !0),
+			u.value ? (W(), G("p", Gu, L(u.value === "loading" ? g.value.loading : g.value.saving), 1)) : Y("", !0),
+			f.value ? (W(), G("p", Ku, L(g.value.saved), 1)) : Y("", !0),
 			_.value ? (W(), G("p", {
 				key: 4,
 				id: `${r}-error`,
 				class: "grid-serving-source__error",
 				role: "alert"
-			}, L(_.value), 9, cu)) : Y("", !0),
+			}, L(_.value), 9, qu)) : Y("", !0),
 			d.value === "conflict" || !o.value && _.value ? (W(), G("button", {
 				key: 5,
 				type: "button",
 				disabled: !!u.value || !h.value,
 				onClick: t[1] ||= (e) => x(l.value)
-			}, L(g.value.reload), 9, lu)) : Y("", !0),
+			}, L(g.value.reload), 9, Ju)) : Y("", !0),
 			l.value ? (W(), G("form", {
 				key: 6,
 				onSubmit: lo(S, ["prevent"])
-			}, [q(Zl, {
+			}, [q(Iu, {
 				hass: y.value,
 				modelValue: s.value,
 				"onUpdate:modelValue": t[2] ||= (e) => s.value = e,
@@ -5805,20 +6202,20 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 				"disabled",
 				"invalid",
 				"described-by"
-			]), q(nc, null, {
+			]), q(qc, null, {
 				default: An(() => [K("button", {
 					type: "submit",
 					disabled: !!u.value || !h.value || !o.value?.can_edit || d.value === "conflict"
-				}, L(g.value.save), 9, uu), K("button", {
+				}, L(g.value.save), 9, Yu), K("button", {
 					type: "button",
 					disabled: !!u.value,
 					onClick: C
-				}, L(g.value.cancel), 9, du)]),
+				}, L(g.value.cancel), 9, Xu)]),
 				_: 1
 			})], 32)) : Y("", !0)
-		], 8, Ql));
+		], 8, Lu));
 	}
-}), [["styles", [".grid-serving-source{border-block:1px solid var(--divider-color,#ddd);gap:12px;min-width:0;margin-block:20px;padding-block:16px;display:grid}.grid-serving-source__header{justify-content:space-between;align-items:start;gap:12px;display:flex}.grid-serving-source__header>button{flex:none}.grid-serving-source__header>div{min-width:0}.grid-serving-source h3{margin:0 0 6px;font-size:16px;font-weight:500}.grid-serving-source p{color:var(--secondary-text-color,#666);overflow-wrap:anywhere;margin:0;font-size:14px;line-height:1.6}.grid-serving-source .grid-serving-source__confirmed{color:var(--primary-text-color,#222)}.grid-serving-source .grid-serving-source__error{color:var(--error-color,#b00020)}.grid-serving-source form{gap:12px;display:grid}.grid-serving-source button{border:1px solid var(--divider-color,#ccc);min-height:44px;color:var(--primary-color,#0077a3);background:var(--card-background-color,#fff);font:inherit;cursor:pointer;border-radius:6px;padding:8px 10px}.grid-serving-source button:disabled{opacity:.5;cursor:default}.grid-serving-source button:focus-visible{outline:2px solid var(--primary-color,#0077a3);outline-offset:2px}"]]]), pu = /* @__PURE__ */ Gn({
+}), [["styles", [".grid-serving-source{border-block:1px solid var(--divider-color,#ddd);gap:12px;min-width:0;margin-block:20px;padding-block:16px;display:grid}.grid-serving-source__header{justify-content:space-between;align-items:start;gap:12px;display:flex}.grid-serving-source__header>button{flex:none}.grid-serving-source__header>div{min-width:0}.grid-serving-source h3{margin:0 0 6px;font-size:16px;font-weight:500}.grid-serving-source p{color:var(--secondary-text-color,#666);overflow-wrap:anywhere;margin:0;font-size:14px;line-height:1.6}.grid-serving-source .grid-serving-source__confirmed{color:var(--primary-text-color,#222)}.grid-serving-source .grid-serving-source__error{color:var(--error-color,#b00020)}.grid-serving-source form{gap:12px;display:grid}.grid-serving-source button{border:1px solid var(--divider-color,#ccc);min-height:44px;color:var(--primary-color,#0077a3);background:var(--card-background-color,#fff);font:inherit;cursor:pointer;border-radius:6px;padding:8px 10px}.grid-serving-source button:disabled{opacity:.5;cursor:default}.grid-serving-source button:focus-visible{outline:2px solid var(--primary-color,#0077a3);outline-offset:2px}"]]]), Qu = /* @__PURE__ */ Gn({
 	__name: "GridServingView",
 	props: { hass: { type: Object } },
 	setup(e) {
@@ -5846,18 +6243,18 @@ var nc = /*#__PURE__*/ Co($s, [["render", tc], ["styles", [Qs]]]), rc = ["aria-b
 			},
 			entities: Array.from({ length: 12 }, (e, t) => ["switch", `grid_serving_month_${t + 1}`])
 		}];
-		return (n, r) => (W(), yi(Kl, {
+		return (n, r) => (W(), yi(ju, {
 			"switch-key": "grid_serving_enabled",
 			cards: t
 		}, {
-			"pause-settings": An(() => [q(fu, { hass: e.hass }, null, 8, ["hass"])]),
+			"pause-settings": An(() => [q(Zu, { hass: e.hass }, null, 8, ["hass"])]),
 			_: 1
 		}));
 	}
 });
 //#endregion
 //#region src/storage-prices.ts
-function mu(e) {
+function $u(e) {
 	return {
 		tariff_type: e.tariff_type,
 		base_price_eur_kwh: e.base_price_ct_kwh === null ? null : e.base_price_ct_kwh / 100,
@@ -5868,7 +6265,7 @@ function mu(e) {
 		}))
 	};
 }
-function hu(e) {
+function ed(e) {
 	if (!e.tariff_type) return null;
 	let t = (e) => {
 		let t = Q(e);
@@ -5885,16 +6282,16 @@ function hu(e) {
 		windows: r
 	});
 }
-function gu(e) {
+function td(e) {
 	let t = X(() => {
 		let t = e?.tariff.value;
 		return t?.tariff_type === "time_of_use" ? t : null;
 	}), n = X(() => t.value?.storage_charging?.use_efficiency === !0 && t.value.storage_charging.only_profitable), r = (e) => {
 		let n = Q(e);
 		return n === null ? void 0 : t.value?.storage_prices?.find((e) => Math.abs(e.import_ct_kwh - n) < 1e-7);
-	}, i = X(() => t.value ? hu(mu(t.value)) : null), a = X(() => {
+	}, i = X(() => t.value ? ed($u(t.value)) : null), a = X(() => {
 		let t = e?.entity("sensor", "economics_current_import_price");
-		return t?.available && e?.connected.value && t.state && i.value && hu(t.state.attributes) === i.value ? r(t.state.state) : void 0;
+		return t?.available && e?.connected.value && t.state && i.value && ed(t.state.attributes) === i.value ? r(t.state.state) : void 0;
 	});
 	return {
 		restricted: n,
@@ -5909,27 +6306,27 @@ function gu(e) {
 }
 //#endregion
 //#region src/components/ChargePlan.vue?vue&type=script&setup=true&lang.ts
-var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
+var nd = ["aria-labelledby"], rd = ["id"], id = { role: "status" }, ad = {
 	key: 0,
 	class: "charge-plan__description charge-plan__forecast"
-}, xu = ["aria-labelledby"], Su = ["id"], Cu = {
+}, od = ["aria-labelledby"], sd = ["id"], cd = {
 	key: 0,
 	class: "charge-plan__demand charge-plan__demand--charging",
 	"aria-live": "polite"
-}, wu = { class: "charge-plan__description" }, Tu = { key: 0 }, Eu = ["aria-labelledby"], Du = ["id"], Ou = { key: 0 }, ku = { key: 0 }, Au = {
+}, ld = { class: "charge-plan__description" }, ud = { key: 0 }, dd = ["aria-labelledby"], fd = ["id"], pd = { key: 0 }, md = { key: 0 }, hd = {
 	key: 1,
 	class: "charge-plan__description"
-}, ju = { key: 0 }, Mu = { key: 2 }, Nu = { key: 3 }, Pu = {
+}, gd = { key: 0 }, _d = { key: 2 }, vd = { key: 3 }, yd = {
 	key: 4,
 	class: "charge-plan__target"
-}, Fu = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}, bd = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "ChargePlan",
 	props: {
 		hass: { type: Object },
 		automatic: { type: [Boolean, null] }
 	},
 	setup(e) {
-		let t = e, n = Pn(ys), r = Kn(), { status: i } = gu(n), a = X(() => n?.language.value === "de"), o = X(() => n?.entity("sensor", "bridge_charge_plan")), s = X(() => {
+		let t = e, n = Pn(ys), r = Kn(), { status: i } = td(n), a = X(() => n?.language.value === "de"), o = X(() => n?.entity("sensor", "bridge_charge_plan")), s = X(() => {
 			let e = n?.tariff.value;
 			return e?.tariff_type === "time_of_use" && e.all_low_tariffs_enabled === !0;
 		}), c = X(() => n?.entity("switch", "bridge_charge_enabled")), l = X(() => n?.tariff.value?.fixed_time_charging?.enabled === !0), u = X(() => n?.tariff.value?.tariff_type === "time_of_use" && !l.value && !s.value && c.value?.available && c.value.state?.state === "off"), d = X(() => {
@@ -6232,11 +6629,11 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 					class: "heading-icon"
 				}),
 				J(L(y.value ? `${_.value.title}: ` : _.value.title), 1),
-				y.value ? (W(), G("span", Cu, L(_.value.charging), 1)) : Y("", !0)
-			], 8, Su),
-			K("p", wu, L(y.value ? ie.value : B(i) ?? _.value.allLowTariffs), 1),
-			y.value && B(i) ? (W(), G("p", Tu, L(B(i)), 1)) : Y("", !0)
-		], 8, xu)) : (o.value || c.value || M.value || l.value) && (te.value || ue.value || g.value || B(i)) ? (W(), G("section", {
+				y.value ? (W(), G("span", cd, L(_.value.charging), 1)) : Y("", !0)
+			], 8, sd),
+			K("p", ld, L(y.value ? ie.value : B(i) ?? _.value.allLowTariffs), 1),
+			y.value && B(i) ? (W(), G("p", ud, L(B(i)), 1)) : Y("", !0)
+		], 8, od)) : (o.value || c.value || M.value || l.value) && (te.value || ue.value || g.value || B(i)) ? (W(), G("section", {
 			key: 2,
 			class: "charge-plan",
 			"aria-labelledby": `${B(r)}-charge-plan`
@@ -6252,19 +6649,19 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 					class: I(["charge-plan__demand", `charge-plan__demand--${N.value}`]),
 					"aria-live": "polite"
 				}, L(te.value), 3)) : Y("", !0)
-			], 8, Du),
-			B(i) ? (W(), G("p", Ou, L(B(i)), 1)) : Y("", !0),
-			l.value ? (W(), G(U, { key: 1 }, [y.value && m.value ? (W(), G("p", ku, L(m.value), 1)) : Y("", !0), y.value ? (W(), G("p", Au, L(ie.value), 1)) : Y("", !0)], 64)) : (W(), G(U, { key: 2 }, [
-				g.value ? (W(), G("p", ju, L(g.value), 1)) : Y("", !0),
+			], 8, fd),
+			B(i) ? (W(), G("p", pd, L(B(i)), 1)) : Y("", !0),
+			l.value ? (W(), G(U, { key: 1 }, [y.value && m.value ? (W(), G("p", md, L(m.value), 1)) : Y("", !0), y.value ? (W(), G("p", hd, L(ie.value), 1)) : Y("", !0)], 64)) : (W(), G(U, { key: 2 }, [
+				g.value ? (W(), G("p", gd, L(g.value), 1)) : Y("", !0),
 				ue.value ? (W(), G("p", {
 					key: 1,
 					class: I(["charge-plan__description", { "charge-plan__forecast": M.value }])
 				}, L(ue.value), 3)) : Y("", !0),
-				ae.value ? (W(), G("p", Mu, L(ae.value), 1)) : Y("", !0),
-				oe.value ? (W(), G("p", Nu, L(oe.value), 1)) : Y("", !0),
-				de.value ? (W(), G("p", Pu, L(de.value), 1)) : Y("", !0)
+				ae.value ? (W(), G("p", _d, L(ae.value), 1)) : Y("", !0),
+				oe.value ? (W(), G("p", vd, L(oe.value), 1)) : Y("", !0),
+				de.value ? (W(), G("p", yd, L(de.value), 1)) : Y("", !0)
 			], 64))
-		], 8, Eu)) : Y("", !0) : (W(), G("section", {
+		], 8, dd)) : Y("", !0) : (W(), G("section", {
 			key: 0,
 			class: "charge-plan",
 			"aria-labelledby": `${B(r)}-charge-plan`
@@ -6272,64 +6669,64 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 			K("h3", { id: `${B(r)}-charge-plan` }, [q(Z, {
 				name: "clock",
 				class: "heading-icon"
-			}), J(L(_.value.title), 1)], 8, vu),
-			K("p", yu, L(e.automatic === !1 ? _.value.automaticOff : _.value.automaticUnknown), 1),
-			B(n)?.tariff.value?.tariff_type === "time_of_use" && j.value ? (W(), G("p", bu, L(j.value.description), 1)) : Y("", !0)
-		], 8, _u));
+			}), J(L(_.value.title), 1)], 8, rd),
+			K("p", id, L(e.automatic === !1 ? _.value.automaticOff : _.value.automaticUnknown), 1),
+			B(n)?.tariff.value?.tariff_type === "time_of_use" && j.value ? (W(), G("p", ad, L(j.value.description), 1)) : Y("", !0)
+		], 8, nd));
 	}
-}), [["styles", [".charge-plan{border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--divider-color,#e0e0e0));border-radius:var(--ha-card-border-radius,12px);background:var(--ha-card-background,var(--card-background-color,#fff));min-width:0;box-shadow:var(--ha-card-box-shadow,none);color:var(--primary-text-color,#212121);padding:24px}.charge-plan h2,.charge-plan h3{margin:0 0 20px;font-size:18px;font-weight:500;line-height:1.5}.charge-plan__demand--not-needed{color:color-mix(in srgb, var(--success-color,#008f35) 70%, var(--primary-text-color,#212121))}.charge-plan__demand--needed,.charge-plan__demand--fixed-time,.charge-plan__demand--charging{color:color-mix(in srgb, var(--info-color,#1475e8) 70%, var(--primary-text-color,#212121))}.charge-plan__demand--unknown,.charge-plan__demand--conflict{color:color-mix(in srgb, var(--warning-color,#ef6c00) 70%, var(--primary-text-color,#212121))}.charge-plan p{overflow-wrap:anywhere;line-height:1.6}.charge-plan p:last-child{margin-bottom:0}.charge-plan__target{color:var(--secondary-text-color,#666)}@media (max-width:600px){.charge-plan{padding:20px}}@container sax-content (width>=860px){.charge-plan{padding:18px}.charge-plan h2,.charge-plan h3{margin-bottom:12px;font-size:16px}}"]]]), Iu = ["aria-labelledby"], Lu = { class: "tariff-plan__header" }, Ru = ["id"], zu = [
+}), [["styles", [".charge-plan{border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--divider-color,#e0e0e0));border-radius:var(--ha-card-border-radius,12px);background:var(--ha-card-background,var(--card-background-color,#fff));min-width:0;box-shadow:var(--ha-card-box-shadow,none);color:var(--primary-text-color,#212121);padding:24px}.charge-plan h2,.charge-plan h3{margin:0 0 20px;font-size:18px;font-weight:500;line-height:1.5}.charge-plan__demand--not-needed{color:color-mix(in srgb, var(--success-color,#008f35) 70%, var(--primary-text-color,#212121))}.charge-plan__demand--needed,.charge-plan__demand--fixed-time,.charge-plan__demand--charging{color:color-mix(in srgb, var(--info-color,#1475e8) 70%, var(--primary-text-color,#212121))}.charge-plan__demand--unknown,.charge-plan__demand--conflict{color:color-mix(in srgb, var(--warning-color,#ef6c00) 70%, var(--primary-text-color,#212121))}.charge-plan p{overflow-wrap:anywhere;line-height:1.6}.charge-plan p:last-child{margin-bottom:0}.charge-plan__target{color:var(--secondary-text-color,#666)}@media (max-width:600px){.charge-plan{padding:20px}}@container sax-content (width>=860px){.charge-plan{padding:18px}.charge-plan h2,.charge-plan h3{margin-bottom:12px;font-size:16px}}"]]]), xd = ["aria-labelledby"], Sd = { class: "tariff-plan__header" }, Cd = ["id"], wd = [
 	"disabled",
 	"aria-expanded",
 	"aria-controls"
-], Bu = ["disabled"], Vu = {
+], Td = ["disabled"], Ed = {
 	key: 0,
 	role: "status"
-}, Hu = {
+}, Dd = {
 	key: 1,
 	class: "tariff-plan__introduction"
-}, Uu = {
+}, Od = {
 	key: 2,
 	class: "tariff-plan__price-highlights"
-}, Wu = { class: "tariff-plan__stored-price" }, Gu = {
+}, kd = { class: "tariff-plan__stored-price" }, Ad = {
 	key: 0,
 	class: "tariff-plan__low-status"
-}, Ku = {
+}, jd = {
 	key: 3,
 	class: "tariff-plan__compact-summary"
-}, qu = {
+}, Md = {
 	key: 0,
 	class: "tariff-plan__periods"
-}, Ju = { key: 0 }, Yu = { key: 1 }, Xu = { class: "tariff-plan__period-price" }, Zu = {
+}, Nd = { key: 0 }, Pd = { key: 1 }, Fd = { class: "tariff-plan__period-price" }, Id = {
 	key: 0,
 	class: "tariff-plan__badge"
-}, Qu = { key: 1 }, $u = { key: 1 }, ed = { class: "tariff-plan__base-row" }, td = { class: "tariff-plan__period-price" }, nd = {
+}, Ld = { key: 1 }, Rd = { key: 1 }, zd = { class: "tariff-plan__base-row" }, Bd = { class: "tariff-plan__period-price" }, Vd = {
 	key: 0,
 	class: "tariff-plan__badge"
-}, rd = { key: 1 }, id = { class: "tariff-plan__feed-row" }, ad = {
+}, Hd = { key: 1 }, Ud = { class: "tariff-plan__feed-row" }, Wd = {
 	key: 2,
 	class: "tariff-plan__period-status"
-}, od = {
+}, Gd = {
 	key: 3,
 	class: "tariff-plan__period-status"
-}, sd = {
+}, Kd = {
 	key: 4,
 	class: "tariff-plan__period-status"
-}, cd = {
+}, qd = {
 	key: 5,
 	class: "tariff-plan__pending-status"
-}, ld = {
+}, Jd = {
 	key: 6,
 	class: "tariff-plan__low-unavailable"
-}, ud = {
+}, Yd = {
 	key: 7,
 	class: "tariff-plan__impact"
-}, dd = {
+}, Xd = {
 	key: 4,
 	role: "status"
-}, fd = ["id"], pd = ["id", "aria-busy"], md = { key: 0 }, hd = ["disabled"], gd = { class: "tariff-plan__hint" }, _d = { class: "tariff-plan__step" }, vd = ["aria-describedby"], yd = ["id"], bd = { class: "tariff-plan__step" }, xd = { class: "tariff-plan__hint" }, Sd = ["id"], Cd = {
+}, Zd = ["id"], Qd = ["id", "aria-busy"], $d = { key: 0 }, ef = ["disabled"], tf = { class: "tariff-plan__hint" }, nf = { class: "tariff-plan__step" }, rf = ["aria-describedby"], af = ["id"], of = { class: "tariff-plan__step" }, sf = { class: "tariff-plan__hint" }, cf = ["id"], lf = {
 	key: 0,
 	class: "tariff-plan__empty"
-}, wd = { class: "tariff-plan__window-name" }, Td = [
+}, uf = { class: "tariff-plan__window-name" }, df = [
 	"onUpdate:modelValue",
 	"name",
 	"aria-invalid",
@@ -6337,7 +6734,7 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 	"onInput",
 	"onChange",
 	"aria-label"
-], Ed = [
+], ff = [
 	"onUpdate:modelValue",
 	"name",
 	"aria-invalid",
@@ -6345,25 +6742,25 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 	"onInput",
 	"onChange",
 	"aria-label"
-], Dd = ["onUpdate:modelValue", "aria-label"], Od = ["aria-label", "onClick"], kd = {
+], pf = ["onUpdate:modelValue", "aria-label"], mf = ["aria-label", "onClick"], hf = {
 	key: 2,
 	class: "tariff-plan__hint"
-}, Ad = { class: "tariff-plan__step" }, jd = ["aria-describedby"], Md = ["id"], Nd = ["open"], Pd = { class: "tariff-plan__hint" }, Fd = { class: "tariff-plan__impact" }, Id = { class: "tariff-plan__actions" }, Ld = ["disabled"], Rd = ["disabled"], zd = ["disabled"], Bd = {
+}, gf = { class: "tariff-plan__step" }, _f = ["aria-describedby"], vf = ["id"], yf = ["open"], bf = { class: "tariff-plan__hint" }, xf = { class: "tariff-plan__impact" }, Sf = { class: "tariff-plan__actions" }, Cf = ["disabled"], wf = ["disabled"], Tf = ["disabled"], Ef = {
 	key: 7,
 	class: "tariff-plan__overview"
-}, Vd = { class: "tariff-plan__current-price" }, Hd = {
+}, Df = { class: "tariff-plan__current-price" }, Of = {
 	key: 0,
 	class: "tariff-plan__period-status"
-}, Ud = {
+}, kf = {
 	key: 1,
 	class: "tariff-plan__low-status"
-}, Wd = {
+}, Af = {
 	key: 2,
 	class: "tariff-plan__low-unavailable"
-}, Gd = { key: 8 }, Kd = {
+}, jf = { key: 8 }, Mf = {
 	key: 9,
 	class: "tariff-plan__details tariff-plan__all-prices"
-}, qd = ["aria-label"], Jd = { class: "tariff-plan__table" }, Yd = { scope: "col" }, Xd = { scope: "col" }, Zd = { scope: "col" }, Qd = { scope: "col" }, $d = { colspan: "2" }, ef = { key: 0 }, tf = { key: 0 }, nf = { class: "tariff-plan__details" }, rf = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}, Nf = ["aria-label"], Pf = { class: "tariff-plan__table" }, Ff = { scope: "col" }, If = { scope: "col" }, Lf = { scope: "col" }, Rf = { scope: "col" }, zf = { colspan: "2" }, Bf = { key: 0 }, Vf = { key: 0 }, Hf = { class: "tariff-plan__details" }, Uf = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "TariffPlan",
 	props: {
 		hass: { type: Object },
@@ -6371,7 +6768,7 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 	},
 	emits: ["saved", "editing"],
 	setup(e, { emit: t }) {
-		let n = e, r = t, i = Pn(ys), a = Kn(), o = gu(i), s = X(() => i?.tariff.value?.storage_charging?.use_efficiency);
+		let n = e, r = t, i = Pn(ys), a = Kn(), o = td(i), s = X(() => i?.tariff.value?.storage_charging?.use_efficiency);
 		function c(e) {
 			let t = Q(e);
 			return o.priceFor(t === null ? null : t * 100);
@@ -6548,8 +6945,8 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 		}, { immediate: !0 });
 		let x = X(() => h.value?.state?.attributes ?? (i?.connected.value ? {} : b.value)), S = /* @__PURE__ */ z(null);
 		function C() {
-			let e = y.value, t = hu(x.value);
-			e && t && (t === hu(mu(e)) || t !== S.value) && (y.value = null);
+			let e = y.value, t = ed(x.value);
+			e && t && (t === ed($u(e)) || t !== S.value) && (y.value = null);
 		}
 		V(x, C);
 		let w = !1;
@@ -6563,12 +6960,12 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 			if (!e) return x.value;
 			let t = {
 				...x.value,
-				...mu(e),
+				...$u(e),
 				active_window: null,
 				low_tariff_price_eur_kwh: null
 			};
-			return hu(t) === hu(x.value) ? x.value : t;
-		}), E = X(() => hu(T.value) === hu(x.value)), D = X(() => T.value.tariff_type === "time_of_use"), O = X(() => Array.isArray(T.value.windows) ? T.value.windows.filter((e) => !!e && typeof e == "object" && typeof e.start == "string" && typeof e.end == "string") : []), k = X(() => T.value.unavailable_reason), A = X(() => h.value?.available === !0 && Q(h.value.state?.state) !== null && k.value == null && !y.value), j = X(() => A.value && Q(T.value.low_tariff_price_eur_kwh) !== null && typeof T.value.low_tariff_active == "boolean" && (T.value.low_tariff_active === !1 || M.value !== null) && typeof T.value.base_price_is_low_tariff == "boolean" && Array.isArray(T.value.windows) && O.value.length === T.value.windows.length && O.value.every((e) => typeof e.low_tariff == "boolean" && Q(e.price_eur_kwh) !== null)), M = X(() => ms(T.value.low_tariff_valid_until, n.hass)), ee = X(() => j.value && T.value.low_tariff_active === !0 && M.value !== null), N = (e) => {
+			return ed(t) === ed(x.value) ? x.value : t;
+		}), E = X(() => ed(T.value) === ed(x.value)), D = X(() => T.value.tariff_type === "time_of_use"), O = X(() => Array.isArray(T.value.windows) ? T.value.windows.filter((e) => !!e && typeof e == "object" && typeof e.start == "string" && typeof e.end == "string") : []), k = X(() => T.value.unavailable_reason), A = X(() => h.value?.available === !0 && Q(h.value.state?.state) !== null && k.value == null && !y.value), j = X(() => A.value && Q(T.value.low_tariff_price_eur_kwh) !== null && typeof T.value.low_tariff_active == "boolean" && (T.value.low_tariff_active === !1 || M.value !== null) && typeof T.value.base_price_is_low_tariff == "boolean" && Array.isArray(T.value.windows) && O.value.length === T.value.windows.length && O.value.every((e) => typeof e.low_tariff == "boolean" && Q(e.price_eur_kwh) !== null)), M = X(() => ms(T.value.low_tariff_valid_until, n.hass)), ee = X(() => j.value && T.value.low_tariff_active === !0 && M.value !== null), N = (e) => {
 			if (d.value) {
 				let t = Q(T.value.base_price_eur_kwh), n = Q(e.price_eur_kwh);
 				return t !== null && n !== null && n < t;
@@ -6709,7 +7106,7 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 				return;
 			}
 			le.value = "saving", F.value = !0;
-			let c = hu(x.value);
+			let c = ed(x.value);
 			try {
 				let o = {
 					revision: fe.value.revision,
@@ -6750,13 +7147,13 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 			}]),
 			"aria-labelledby": `${B(a)}-tariff`
 		}, [
-			K("header", Lu, [K("h2", {
+			K("header", Sd, [K("h2", {
 				class: "card-heading",
 				id: `${B(a)}-tariff`
 			}, [q(Z, {
 				name: "tariff",
 				badge: ""
-			}), J(L(f.value.tariff), 1)], 8, Ru), q(nc, null, {
+			}), J(L(f.value.tariff), 1)], 8, Cd), q(qc, null, {
 				default: An(() => [K("button", {
 					ref_key: "editButton",
 					ref: de,
@@ -6765,47 +7162,47 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 					"aria-expanded": ce.value,
 					"aria-controls": `${B(a)}-editor`,
 					onClick: n[0] ||= (e) => ce.value ? Fe() : ke()
-				}, L(F.value ? f.value[le.value] : ce.value ? f.value.save : f.value.edit), 9, zu), ce.value ? (W(), G("button", {
+				}, L(F.value ? f.value[le.value] : ce.value ? f.value.save : f.value.edit), 9, wd), ce.value ? (W(), G("button", {
 					key: 0,
 					type: "button",
 					disabled: F.value,
 					onClick: Ae
-				}, L(f.value.cancel), 9, Bu)) : Y("", !0)]),
+				}, L(f.value.cancel), 9, Td)) : Y("", !0)]),
 				_: 1
 			})]),
-			F.value ? (W(), G("p", Vu, L(f.value[le.value]), 1)) : Y("", !0),
-			!ce.value && !e.compact ? (W(), G("p", Hu, L(f.value.introduction), 1)) : Y("", !0),
-			e.compact ? (W(), G("div", Uu, [
+			F.value ? (W(), G("p", Ed, L(f.value[le.value]), 1)) : Y("", !0),
+			!ce.value && !e.compact ? (W(), G("p", Dd, L(f.value.introduction), 1)) : Y("", !0),
+			e.compact ? (W(), G("div", Od, [
 				ur(t.$slots, "current-price"),
-				K("p", Wu, [K("span", null, L(f.value.stored), 1), K("strong", null, L(l(B(o).current.value?.stored_ct_kwh)), 1)]),
-				!u.value && j.value ? (W(), G("p", Gu, [K("span", null, L(f.value.lowTariffPrice), 1), K("strong", null, L(g(T.value.low_tariff_price_eur_kwh)), 1)])) : Y("", !0)
+				K("p", kd, [K("span", null, L(f.value.stored), 1), K("strong", null, L(l(B(o).current.value?.stored_ct_kwh)), 1)]),
+				!u.value && j.value ? (W(), G("p", Ad, [K("span", null, L(f.value.lowTariffPrice), 1), K("strong", null, L(g(T.value.low_tariff_price_eur_kwh)), 1)])) : Y("", !0)
 			])) : Y("", !0),
-			e.compact && !ce.value ? (W(), G("div", Ku, [
-				O.value.length ? (W(), G("ul", qu, [(W(!0), G(U, null, H(O.value, (e, t) => (W(), G("li", { key: t }, [K("span", null, [
+			e.compact && !ce.value ? (W(), G("div", jd, [
+				O.value.length ? (W(), G("ul", Md, [(W(!0), G(U, null, H(O.value, (e, t) => (W(), G("li", { key: t }, [K("span", null, [
 					J(L(f.value.everyDay) + " " + L(oe(e.start)) + " – " + L(oe(e.end)), 1),
-					se(e) ? (W(), G("span", Ju, " (" + L(se(e)) + ")", 1)) : Y("", !0),
-					e.end < e.start ? (W(), G("span", Yu, " (" + L(f.value.overnightLabel) + ")", 1)) : Y("", !0)
-				]), K("span", Xu, [
-					N(e) ? (W(), G("span", Zu, L(m.value), 1)) : Y("", !0),
+					se(e) ? (W(), G("span", Nd, " (" + L(se(e)) + ")", 1)) : Y("", !0),
+					e.end < e.start ? (W(), G("span", Pd, " (" + L(f.value.overnightLabel) + ")", 1)) : Y("", !0)
+				]), K("span", Fd, [
+					N(e) ? (W(), G("span", Id, L(m.value), 1)) : Y("", !0),
 					K("strong", null, L(g(e.price_eur_kwh)), 1),
-					s.value ? (W(), G("small", Qu, [J(L(f.value.stored) + ": " + L(l(c(e.price_eur_kwh)?.stored_ct_kwh)), 1), B(o).restricted.value && c(e.price_eur_kwh)?.profitable === !1 ? (W(), G(U, { key: 0 }, [J(" · " + L(f.value.skipped), 1)], 64)) : Y("", !0)])) : Y("", !0)
-				])]))), 128))])) : (W(), G("p", $u, L(f.value.noWindows), 1)),
-				K("div", ed, [K("span", null, [J(L(f.value.base), 1), K("small", null, L(f.value.remaining), 1)]), K("span", td, [
-					te.value ? (W(), G("span", nd, L(f.value.low), 1)) : Y("", !0),
+					s.value ? (W(), G("small", Ld, [J(L(f.value.stored) + ": " + L(l(c(e.price_eur_kwh)?.stored_ct_kwh)), 1), B(o).restricted.value && c(e.price_eur_kwh)?.profitable === !1 ? (W(), G(U, { key: 0 }, [J(" · " + L(f.value.skipped), 1)], 64)) : Y("", !0)])) : Y("", !0)
+				])]))), 128))])) : (W(), G("p", Rd, L(f.value.noWindows), 1)),
+				K("div", zd, [K("span", null, [J(L(f.value.base), 1), K("small", null, L(f.value.remaining), 1)]), K("span", Bd, [
+					te.value ? (W(), G("span", Vd, L(f.value.low), 1)) : Y("", !0),
 					K("strong", null, L(g(T.value.base_price_eur_kwh)), 1),
-					s.value ? (W(), G("small", rd, L(f.value.stored) + ": " + L(l(c(T.value.base_price_eur_kwh)?.stored_ct_kwh)), 1)) : Y("", !0)
+					s.value ? (W(), G("small", Hd, L(f.value.stored) + ": " + L(l(c(T.value.base_price_eur_kwh)?.stored_ct_kwh)), 1)) : Y("", !0)
 				])]),
-				K("div", id, [K("span", null, L(f.value.feed), 1), K("strong", null, L(g(T.value.feed_in_price_eur_kwh)), 1)]),
-				B(o).status.value ? (W(), G("p", ad, L(B(o).status.value), 1)) : d.value && !u.value ? (W(), G("p", od, L(ie.value), 1)) : !u.value && j.value ? (W(), G("p", sd, [ee.value ? (W(), G(U, { key: 0 }, [J(L(f.value.lowUntil) + " " + L(M.value) + ".", 1)], 64)) : (W(), G(U, { key: 1 }, [J(L(f.value.notLow), 1)], 64))])) : !u.value && (y.value || !E.value) ? (W(), G("p", cd, L(f.value.awaitingTariff), 1)) : u.value ? Y("", !0) : (W(), G("p", ld, L(f.value.noLowTariff), 1)),
-				B(o).restricted.value ? Y("", !0) : (W(), G("p", ud, L(p.value ?? f.value.compactImpact), 1))
+				K("div", Ud, [K("span", null, L(f.value.feed), 1), K("strong", null, L(g(T.value.feed_in_price_eur_kwh)), 1)]),
+				B(o).status.value ? (W(), G("p", Wd, L(B(o).status.value), 1)) : d.value && !u.value ? (W(), G("p", Gd, L(ie.value), 1)) : !u.value && j.value ? (W(), G("p", Kd, [ee.value ? (W(), G(U, { key: 0 }, [J(L(f.value.lowUntil) + " " + L(M.value) + ".", 1)], 64)) : (W(), G(U, { key: 1 }, [J(L(f.value.notLow), 1)], 64))])) : !u.value && (y.value || !E.value) ? (W(), G("p", qd, L(f.value.awaitingTariff), 1)) : u.value ? Y("", !0) : (W(), G("p", Jd, L(f.value.noLowTariff), 1)),
+				B(o).restricted.value ? Y("", !0) : (W(), G("p", Yd, L(p.value ?? f.value.compactImpact), 1))
 			])) : Y("", !0),
-			xe.value ? (W(), G("p", dd, L(f.value.saved), 1)) : Y("", !0),
+			xe.value ? (W(), G("p", Xd, L(f.value.saved), 1)) : Y("", !0),
 			Ce.value ? (W(), G("p", {
 				key: 5,
 				id: `${B(a)}-error`,
 				role: "alert",
 				class: "tariff-plan__error"
-			}, L(Ce.value), 9, fd)) : Y("", !0),
+			}, L(Ce.value), 9, Zd)) : Y("", !0),
 			ce.value ? (W(), G("form", {
 				key: 6,
 				id: `${B(a)}-editor`,
@@ -6816,10 +7213,10 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 				novalidate: "",
 				onSubmit: lo(Fe, ["prevent"])
 			}, [
-				fe.value?.base_price_ct_kwh === null ? (W(), G("p", md, L(f.value.first), 1)) : Y("", !0),
+				fe.value?.base_price_ct_kwh === null ? (W(), G("p", $d, L(f.value.first), 1)) : Y("", !0),
 				K("fieldset", { disabled: F.value || !Se.value }, [
-					K("p", gd, L(f.value.gross), 1),
-					K("div", _d, [K("h3", null, L(f.value.baseSection), 1), K("label", null, [
+					K("p", tf, L(f.value.gross), 1),
+					K("div", nf, [K("h3", null, L(f.value.baseSection), 1), K("label", null, [
 						J(L(f.value.base) + " (ct/kWh)", 1),
 						jn(K("input", {
 							"onUpdate:modelValue": n[1] ||= (e) => pe.value = e,
@@ -6828,22 +7225,22 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 							inputmode: "decimal",
 							autocomplete: "off",
 							"aria-describedby": `${B(a)}-base-hint`
-						}, null, 8, vd), [[Qa, pe.value]]),
-						K("small", { id: `${B(a)}-base-hint` }, L(f.value.baseHint), 9, yd)
+						}, null, 8, rf), [[Qa, pe.value]]),
+						K("small", { id: `${B(a)}-base-hint` }, L(f.value.baseHint), 9, af)
 					])]),
-					K("div", bd, [
+					K("div", of, [
 						K("h3", null, L(f.value.windowsSection), 1),
-						K("p", xd, L(f.value.windowsHint), 1),
+						K("p", sf, L(f.value.windowsHint), 1),
 						K("p", {
 							id: `${B(a)}-time-hint`,
 							class: "tariff-plan__hint"
-						}, L(f.value.timeHint), 9, Sd),
-						_e.value.length ? Y("", !0) : (W(), G("p", Cd, L(f.value.noWindows), 1)),
+						}, L(f.value.timeHint), 9, cf),
+						_e.value.length ? Y("", !0) : (W(), G("p", lf, L(f.value.noWindows), 1)),
 						(W(!0), G(U, null, H(_e.value, (e, t) => (W(), G("div", {
 							key: e.key,
 							class: "tariff-plan__window"
 						}, [
-							K("span", wd, L(f.value.window) + " " + L(t + 1), 1),
+							K("span", uf, L(f.value.window) + " " + L(t + 1), 1),
 							K("label", null, [J(L(f.value.from), 1), jn(K("input", {
 								"onUpdate:modelValue": (t) => e.start = t,
 								name: `window_${e.key}_start`,
@@ -6857,7 +7254,7 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 								onInput: (t) => Ee(e.key),
 								onChange: (t) => Te(e.key, "start", t),
 								"aria-label": `${f.value.window} ${t + 1}: ${f.value.from}`
-							}, null, 40, Td), [[Qa, e.start]])]),
+							}, null, 40, df), [[Qa, e.start]])]),
 							K("label", null, [J(L(f.value.to), 1), jn(K("input", {
 								"onUpdate:modelValue": (t) => e.end = t,
 								name: `window_${e.key}_end`,
@@ -6871,7 +7268,7 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 								onInput: (t) => Ee(e.key),
 								onChange: (t) => Te(e.key, "end", t),
 								"aria-label": `${f.value.window} ${t + 1}: ${f.value.to}`
-							}, null, 40, Ed), [[Qa, e.end]])]),
+							}, null, 40, ff), [[Qa, e.end]])]),
 							K("label", null, [J(L(f.value.price) + " (ct/kWh)", 1), jn(K("input", {
 								"onUpdate:modelValue": (t) => e.price = t,
 								class: "tariff-plan__price",
@@ -6879,13 +7276,13 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 								inputmode: "decimal",
 								autocomplete: "off",
 								"aria-label": `${f.value.window} ${t + 1}: ${f.value.price} (ct/kWh)`
-							}, null, 8, Dd), [[Qa, e.price]])]),
+							}, null, 8, pf), [[Qa, e.price]])]),
 							K("button", {
 								type: "button",
 								class: "tariff-plan__remove",
 								"aria-label": `${f.value.window} ${t + 1}: ${f.value.remove}`,
 								onClick: (e) => Me(t)
-							}, L(f.value.remove), 9, Od)
+							}, L(f.value.remove), 9, mf)
 						]))), 128)),
 						_e.value.length < 8 ? (W(), G("button", {
 							key: 1,
@@ -6893,9 +7290,9 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 							class: "tariff-plan__add",
 							onClick: je
 						}, L(f.value.add), 1)) : Y("", !0),
-						_e.value.length ? (W(), G("p", kd, L(f.value.overnight), 1)) : Y("", !0)
+						_e.value.length ? (W(), G("p", hf, L(f.value.overnight), 1)) : Y("", !0)
 					]),
-					K("div", Ad, [K("h3", null, L(f.value.feedSection), 1), K("label", null, [
+					K("div", gf, [K("h3", null, L(f.value.feedSection), 1), K("label", null, [
 						J(L(f.value.feed) + " (ct/kWh)", 1),
 						jn(K("input", {
 							"onUpdate:modelValue": n[2] ||= (e) => me.value = e,
@@ -6904,8 +7301,8 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 							inputmode: "decimal",
 							autocomplete: "off",
 							"aria-describedby": `${B(a)}-feed-hint`
-						}, null, 8, jd), [[Qa, me.value]]),
-						K("small", { id: `${B(a)}-feed-hint` }, L(f.value.feedHint), 9, Md)
+						}, null, 8, _f), [[Qa, me.value]]),
+						K("small", { id: `${B(a)}-feed-hint` }, L(f.value.feedHint), 9, vf)
 					])]),
 					e.compact ? (W(), G("details", {
 						key: 0,
@@ -6913,8 +7310,8 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 						open: ge.value || ye.value === "bridgePvRequired" || ye.value === "pvMissing"
 					}, [
 						K("summary", null, L(f.value.pvDetails), 1),
-						K("p", Pd, L(f.value.pvHint), 1),
-						q(Zl, {
+						K("p", bf, L(f.value.pvHint), 1),
+						q(Iu, {
 							modelValue: he.value,
 							"onUpdate:modelValue": n[3] ||= (e) => he.value = e,
 							hass: e.hass,
@@ -6924,49 +7321,49 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 							"hass",
 							"label"
 						])
-					], 8, Nd)) : Y("", !0),
-					K("div", Fd, [
+					], 8, yf)) : Y("", !0),
+					K("div", xf, [
 						K("strong", null, L(f.value.impact), 1),
 						K("p", null, L(p.value ?? f.value.impactHint), 1),
 						K("p", null, L(f.value.saveHint), 1)
 					])
-				], 8, hd),
-				K("div", Id, [q(nc, null, {
+				], 8, ef),
+				K("div", Sf, [q(qc, null, {
 					default: An(() => [K("button", {
 						type: "submit",
 						class: "tariff-plan__save",
 						disabled: F.value || !Se.value || be.value
-					}, L(F.value ? f.value[le.value] : f.value.save), 9, Ld), K("button", {
+					}, L(F.value ? f.value[le.value] : f.value.save), 9, Cf), K("button", {
 						type: "button",
 						disabled: F.value,
 						onClick: Ae
-					}, L(f.value.cancel), 9, Rd)]),
+					}, L(f.value.cancel), 9, wf)]),
 					_: 1
 				}), be.value ? (W(), G("button", {
 					key: 0,
 					type: "button",
 					disabled: F.value || !Se.value,
 					onClick: ke
-				}, L(f.value.reload), 9, zd)) : Y("", !0)])
-			], 40, pd)) : Y("", !0),
-			!ce.value && !e.compact && !y.value ? (W(), G("div", Bd, [K("p", Vd, [K("span", null, L(f.value.currentPrice), 1), K("strong", null, L(A.value ? _.value : f.value.unavailable), 1)]), d.value && !u.value ? (W(), G("p", Hd, L(ie.value), 1)) : !u.value && j.value ? (W(), G("p", Ud, [
+				}, L(f.value.reload), 9, Tf)) : Y("", !0)])
+			], 40, Qd)) : Y("", !0),
+			!ce.value && !e.compact && !y.value ? (W(), G("div", Ef, [K("p", Df, [K("span", null, L(f.value.currentPrice), 1), K("strong", null, L(A.value ? _.value : f.value.unavailable), 1)]), d.value && !u.value ? (W(), G("p", Of, L(ie.value), 1)) : !u.value && j.value ? (W(), G("p", kf, [
 				K("strong", null, L(f.value.lowTariffPrice) + ":", 1),
 				J(" " + L(g(T.value.low_tariff_price_eur_kwh)) + ". ", 1),
 				ee.value ? (W(), G(U, { key: 0 }, [J(L(f.value.lowUntil) + " " + L(M.value) + ". ", 1)], 64)) : (W(), G(U, { key: 1 }, [J(L(f.value.notLow), 1)], 64))
-			])) : u.value ? Y("", !0) : (W(), G("p", Wd, L(f.value.noLowTariff), 1))])) : Y("", !0),
-			!ce.value && !e.compact && A.value && T.value.next_price_change_at && !y.value ? (W(), G("p", Gd, [K("strong", null, L(f.value.next) + ":", 1), J(" " + L(v(T.value.next_price_change_at)), 1)])) : Y("", !0),
-			!ce.value && !e.compact ? (W(), G("details", Kd, [
+			])) : u.value ? Y("", !0) : (W(), G("p", Af, L(f.value.noLowTariff), 1))])) : Y("", !0),
+			!ce.value && !e.compact && A.value && T.value.next_price_change_at && !y.value ? (W(), G("p", jf, [K("strong", null, L(f.value.next) + ":", 1), J(" " + L(v(T.value.next_price_change_at)), 1)])) : Y("", !0),
+			!ce.value && !e.compact ? (W(), G("details", Mf, [
 				K("summary", null, L(f.value.allPrices), 1),
 				K("div", {
 					class: "tariff-plan__scroll",
 					tabindex: "0",
 					role: "region",
 					"aria-label": f.value.allPrices
-				}, [K("table", Jd, [K("thead", null, [K("tr", null, [
-					K("th", Yd, L(f.value.status), 1),
-					K("th", Xd, L(f.value.from), 1),
-					K("th", Zd, L(f.value.to), 1),
-					K("th", Qd, L(f.value.price), 1)
+				}, [K("table", Pf, [K("thead", null, [K("tr", null, [
+					K("th", Ff, L(f.value.status), 1),
+					K("th", If, L(f.value.from), 1),
+					K("th", Lf, L(f.value.to), 1),
+					K("th", Rf, L(f.value.price), 1)
 				])]), K("tbody", null, [(W(!0), G(U, null, H(O.value, (e, t) => (W(), G("tr", {
 					key: t,
 					class: I({
@@ -6983,23 +7380,23 @@ var _u = ["aria-labelledby"], vu = ["id"], yu = { role: "status" }, bu = {
 					"tariff-plan__low": te.value
 				}) }, [
 					K("td", null, L(ne(ae.value, te.value)), 1),
-					K("td", $d, L(f.value.base), 1),
+					K("td", zf, L(f.value.base), 1),
 					K("td", null, L(g(T.value.base_price_eur_kwh)), 1)
-				], 2)])])], 8, qd),
+				], 2)])])], 8, Nf),
 				K("p", null, [K("strong", null, L(f.value.feed) + ":", 1), J(" " + L(g(T.value.feed_in_price_eur_kwh)), 1)]),
-				!A.value && !y.value ? (W(), G("p", ef, [J(L(f.value.noPrice), 1), typeof k.value == "string" && k.value ? (W(), G("span", tf, L(f.value.technicalReason) + ": " + L(k.value), 1)) : Y("", !0)])) : Y("", !0)
+				!A.value && !y.value ? (W(), G("p", Bf, [J(L(f.value.noPrice), 1), typeof k.value == "string" && k.value ? (W(), G("span", Vf, L(f.value.technicalReason) + ": " + L(k.value), 1)) : Y("", !0)])) : Y("", !0)
 			])) : Y("", !0),
-			K("details", nf, [
+			K("details", Hf, [
 				K("summary", null, L(f.value.details), 1),
 				K("p", null, L(p.value ?? f.value.rule), 1),
 				K("p", null, L(f.value.configure), 1)
 			])
-		], 10, Iu)) : Y("", !0);
+		], 10, xd)) : Y("", !0);
 	}
 }), [["styles", [".tariff-plan{min-width:0;color:var(--primary-text-color,#212121);padding:24px}.tariff-plan h2{margin:0 0 20px;font-size:18px;font-weight:500;line-height:1.5}.tariff-plan__introduction{color:var(--secondary-text-color,#666);margin:0 0 16px}.tariff-plan__compact-summary{margin:0}.tariff-plan__periods{margin:12px 0;padding:0;list-style:none}.tariff-plan__periods li{border-top:1px solid var(--divider-color,#e0e0e0);flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:10px 0;line-height:1.5;display:flex}.tariff-plan__period-price{flex-wrap:wrap;align-items:center;gap:8px;display:flex}.tariff-plan__badge{border:1px solid var(--success-color,#43a047);border-radius:6px;margin-inline-start:8px;padding:2px 7px;font-size:12px;font-weight:500;line-height:1.5;display:inline-block}.tariff-plan__periods strong{white-space:nowrap}.tariff-plan__step{margin:20px 0}.tariff-plan__step h3{margin:0 0 10px;font-size:15px;line-height:1.5}.tariff-plan__step>label{max-width:460px}.tariff-plan__step>label input{max-width:240px}.tariff-plan__step .tariff-plan__hint{margin-top:0}.tariff-plan__impact{background:var(--secondary-background-color,#f5f5f5);border-radius:8px;margin:16px 0;padding:14px;font-size:14px;line-height:1.6}.tariff-plan__impact p{margin:6px 0}.tariff-plan__empty{color:var(--secondary-text-color,#666);font-size:14px}.tariff-plan__overview{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;display:grid}.tariff-plan__overview>p{margin:0}.tariff-plan__current-price{background:var(--secondary-background-color,#f5f5f5);border-radius:8px;flex-direction:column;gap:4px;padding:12px;display:flex}.tariff-plan__current-price>span{color:var(--secondary-text-color,#666);font-size:14px}.tariff-plan__current-price>strong{font-variant-numeric:tabular-nums;font-size:26px}:is(.tariff-plan__low-status,.tariff-plan__stored-price){padding:12px 0;font-size:14px}.tariff-plan__low-unavailable{border-inline-start:3px solid var(--warning-color,#ff9800);padding-inline-start:12px;font-size:14px}.tariff-plan p{overflow-wrap:anywhere;line-height:1.6}.tariff-plan p:last-child{margin-bottom:0}.tariff-plan__scroll{overflow-x:auto}.tariff-plan__table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%;line-height:1.5}.tariff-plan__table th,.tariff-plan__table td{text-align:left;white-space:nowrap;border-bottom:1px solid var(--divider-color,#e0e0e0);padding:10px 8px}.tariff-plan__table th:last-child,.tariff-plan__table td:last-child{text-align:right}.tariff-plan__current{background:var(--secondary-background-color,color-mix(in srgb, currentColor 8%, transparent));font-weight:600}.tariff-plan__header{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;display:flex}.tariff-plan__header h2{margin:0}.tariff-plan button{font:inherit;cursor:pointer;min-height:44px;color:var(--primary-color,#03a9f4);border:1px solid var(--divider-color,#e0e0e0);background:0 0;border-radius:8px;padding:8px 12px}.tariff-plan button:disabled{cursor:default;opacity:.5}.tariff-plan button:focus-visible,.tariff-plan input:focus-visible,.tariff-plan summary:focus-visible,.tariff-plan__scroll:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:2px}.tariff-plan__editor{margin-bottom:16px}.tariff-plan__editor fieldset{border:0;min-width:0;margin:0;padding:0}.tariff-plan__editor label{flex-direction:column;gap:6px;min-width:0;font-size:14px;display:flex}.tariff-plan__editor input{box-sizing:border-box;border:1px solid var(--divider-color,#bbb);width:100%;min-width:0;min-height:44px;font:inherit;font-variant-numeric:tabular-nums;color:var(--primary-text-color,#212121);background:var(--card-background-color,#fff);border-radius:6px;padding:10px}.tariff-plan__editor small,.tariff-plan__hint{color:var(--secondary-text-color,#666);font-size:13px}.tariff-plan__window{border-top:1px solid var(--divider-color,#e0e0e0);grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:12px;margin-top:20px;padding-top:16px;display:grid}.tariff-plan__window-name{grid-column:1/-1;font-size:14px;font-weight:600}.tariff-plan__window label:nth-of-type(3){grid-column:1}.tariff-plan__remove{justify-self:end}.tariff-plan__add{margin-top:16px}.tariff-plan__actions{flex-wrap:wrap;gap:8px;display:flex}.tariff-plan__error{color:var(--error-color,#db4437)}.tariff-plan input[aria-invalid=true]{border-color:var(--error-color,#db4437)}.tariff-plan__details{margin-top:14px;font-size:14px}.tariff-plan__details summary{cursor:pointer;color:var(--secondary-text-color,#666);box-sizing:border-box;min-height:44px;padding:12px 0;line-height:1.5}@media (max-width:400px){.tariff-plan__window{grid-template-columns:minmax(0,1fr)}}@media (max-width:600px){.tariff-plan{padding:20px}}@container sax-content (width>=860px){.tariff-plan{padding:18px}.tariff-plan h2{margin-bottom:12px;font-size:16px}.tariff-plan p{margin-top:10px;line-height:1.5}.tariff-plan__table th,.tariff-plan__table td{padding:7px 8px}}.tariff-plan.tariff-plan--compact{box-shadow:none;background:0 0;border:0;border-radius:0;padding:0}.tariff-plan--compact .tariff-plan__header{border-bottom:1px solid var(--divider-color,#ddd);margin-bottom:14px;padding-bottom:12px}.tariff-plan--compact .tariff-plan__header h2{margin:0;font-size:18px}.tariff-plan--compact .tariff-plan__header button{flex-shrink:0}.tariff-plan__price-highlights{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;margin-bottom:12px;display:flex}.tariff-plan--compact :is(.tariff-plan__low-status,.tariff-plan__stored-price){text-align:right;margin:0;padding:0}:is(.tariff-plan__low-status,.tariff-plan__stored-price)>span{color:var(--secondary-text-color,#666);display:block}:is(.tariff-plan__low-status,.tariff-plan__stored-price)>strong{font-size:20px;font-weight:500;display:block}.tariff-plan__base-row,.tariff-plan__feed-row{border-top:1px solid var(--divider-color,#ddd);justify-content:space-between;align-items:center;gap:8px 12px;padding:10px 0;display:flex}.tariff-plan__base-row small{color:var(--secondary-text-color,#666);font-size:13px;display:block}.tariff-plan__feed-row>span{color:var(--secondary-text-color,#666)}.tariff-plan__feed-row strong{white-space:nowrap;font-weight:500}.tariff-plan--compact .tariff-plan__periods{margin:0}.tariff-plan--compact .tariff-plan__period-status{color:var(--secondary-text-color,#666);font-size:13px}.tariff-plan--compact .tariff-plan__impact{margin:10px 0 0;padding:8px 10px}.tariff-plan--compact>.tariff-plan__details{border-top:1px solid var(--divider-color,#ddd);margin-top:8px}"]]]);
 //#endregion
 //#region src/tariff-chart.ts
-function af(e, t = 1e3) {
+function Wf(e, t = 1e3) {
 	let n = Date.parse(e?.start ?? ""), r = Date.parse(e?.end ?? ""), i = Number.isFinite(n) && Number.isFinite(r) && r > n ? (e?.slots ?? []).flatMap((e) => {
 		let t = Date.parse(e.start), i = Date.parse(e.end);
 		return Number.isFinite(t) && Number.isFinite(i) && i > t && t >= n && i <= r && Number.isFinite(e.price_ct_kwh) ? [{
@@ -7032,29 +7429,29 @@ function af(e, t = 1e3) {
 }
 //#endregion
 //#region src/components/TariffPriceChart.vue?vue&type=script&setup=true&lang.ts
-var of = ["aria-busy"], sf = {
+var Gf = ["aria-busy"], Kf = {
 	key: 0,
 	role: "status"
-}, cf = {
+}, qf = {
 	key: 1,
 	class: "tariff-price-chart__empty",
 	role: "status"
-}, lf = {
+}, Jf = {
 	key: 0,
 	class: "tariff-price-chart__partial"
-}, uf = ["viewBox", "aria-label"], df = [
+}, Yf = ["viewBox", "aria-label"], Xf = [
 	"x2",
 	"y1",
 	"y2"
-], ff = ["y"], pf = ["d"], mf = ["x1", "x2"], hf = ["x"], gf = { key: 2 }, _f = [
+], Zf = ["y"], Qf = ["d"], $f = ["x1", "x2"], ep = ["x"], tp = { key: 2 }, np = [
 	"x1",
 	"x2",
 	"y1",
 	"y2"
-], vf = ["x", "text-anchor"], yf = {
+], rp = ["x", "text-anchor"], ip = {
 	class: "tariff-price-chart__detail",
 	"aria-live": "polite"
-}, bf = { class: "tariff-price-chart__scroll" }, xf = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}, ap = { class: "tariff-price-chart__scroll" }, op = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "TariffPriceChart",
 	props: {
 		series: { type: [Object, null] },
@@ -7092,7 +7489,7 @@ var of = ["aria-busy"], sf = {
 				a.value = Math.max(180, e[0]?.contentRect.width ?? 620);
 			}), o.observe(i.value));
 		}), cr(() => o?.disconnect());
-		let s = X(() => af(t.series, a.value)), c = /* @__PURE__ */ z(null);
+		let s = X(() => Wf(t.series, a.value)), c = /* @__PURE__ */ z(null);
 		V(() => t.series?.start, () => {
 			c.value = null;
 		});
@@ -7142,8 +7539,8 @@ var of = ["aria-busy"], sf = {
 			ref: i,
 			class: "tariff-price-chart",
 			"aria-busy": e.loading
-		}, [e.loading && !e.series ? (W(), G("p", sf, L(r.value.loading), 1)) : s.value.slots.length ? (W(), G(U, { key: 2 }, [
-			e.series?.status === "partial" ? (W(), G("p", lf, L(r.value.partial), 1)) : Y("", !0),
+		}, [e.loading && !e.series ? (W(), G("p", Kf, L(r.value.loading), 1)) : s.value.slots.length ? (W(), G(U, { key: 2 }, [
+			e.series?.status === "partial" ? (W(), G("p", Jf, L(r.value.partial), 1)) : Y("", !0),
 			(W(), G("svg", {
 				viewBox: `0 0 ${a.value} 252`,
 				preserveAspectRatio: "none",
@@ -7165,15 +7562,15 @@ var of = ["aria-busy"], sf = {
 					y1: s.value.y(e),
 					y2: s.value.y(e),
 					class: "tariff-price-chart__grid"
-				}, null, 8, df), K("text", {
+				}, null, 8, Xf), K("text", {
 					x: "40",
 					y: s.value.y(e) + 4,
 					"text-anchor": "end"
-				}, L(l(e)), 9, ff)]))), 128)),
+				}, L(l(e)), 9, Zf)]))), 128)),
 				K("path", {
 					d: s.value.path,
 					class: "tariff-price-chart__line"
-				}, null, 8, pf),
+				}, null, 8, Qf),
 				h.value ? (W(), G("line", {
 					key: 0,
 					x1: s.value.x(m.value),
@@ -7181,29 +7578,29 @@ var of = ["aria-busy"], sf = {
 					y1: "25",
 					y2: "216",
 					class: "tariff-price-chart__now"
-				}, null, 8, mf)) : Y("", !0),
+				}, null, 8, $f)) : Y("", !0),
 				h.value ? (W(), G("text", {
 					key: 1,
 					x: Math.max(68, Math.min(a.value - 30, s.value.x(m.value))),
 					y: "23",
 					"text-anchor": "middle"
-				}, L(r.value.now), 9, hf)) : Y("", !0),
-				p.value ? (W(), G("g", gf, [K("line", {
+				}, L(r.value.now), 9, ep)) : Y("", !0),
+				p.value ? (W(), G("g", tp, [K("line", {
 					x1: s.value.x(p.value.from),
 					x2: s.value.x(p.value.to),
 					y1: s.value.y(p.value.price_ct_kwh),
 					y2: s.value.y(p.value.price_ct_kwh),
 					class: "tariff-price-chart__selected"
-				}, null, 8, _f)])) : Y("", !0),
+				}, null, 8, np)])) : Y("", !0),
 				(W(!0), G(U, null, H(g.value, (e, t) => (W(), G("text", {
 					key: e,
 					x: s.value.x(e),
 					y: "244",
 					"text-anchor": t === 0 ? "start" : t === 2 ? "end" : "middle"
-				}, L(t === 2 ? "24:00" : d(new Date(e).toISOString())), 9, vf))), 128))
-			], 40, uf)),
-			K("p", yf, L(p.value ? `${d(p.value.start, !0)}–${d(p.value.end, !0)} · ${l(p.value.price_ct_kwh)} ct/kWh` : c.value === null ? r.value.hint : r.value.gap), 1),
-			K("details", null, [K("summary", null, L(r.value.table), 1), K("div", bf, [K("table", null, [K("thead", null, [K("tr", null, [
+				}, L(t === 2 ? "24:00" : d(new Date(e).toISOString())), 9, rp))), 128))
+			], 40, Yf)),
+			K("p", ip, L(p.value ? `${d(p.value.start, !0)}–${d(p.value.end, !0)} · ${l(p.value.price_ct_kwh)} ct/kWh` : c.value === null ? r.value.hint : r.value.gap), 1),
+			K("details", null, [K("summary", null, L(r.value.table), 1), K("div", ap, [K("table", null, [K("thead", null, [K("tr", null, [
 				K("th", null, L(r.value.from), 1),
 				K("th", null, L(r.value.to), 1),
 				K("th", null, L(r.value.price), 1)
@@ -7212,9 +7609,9 @@ var of = ["aria-busy"], sf = {
 				K("td", null, L(d(e.end, !0)), 1),
 				K("td", null, L(l(e.price_ct_kwh)) + " ct/kWh", 1)
 			]))), 128))])])])])
-		], 64)) : (W(), G("div", cf, L(r.value.empty), 1))], 8, of));
+		], 64)) : (W(), G("div", qf, L(r.value.empty), 1))], 8, Gf));
 	}
-}), [["styles", [".tariff-price-chart{min-width:0}.tariff-price-chart svg{touch-action:pan-y;width:100%;height:240px;display:block;overflow:visible}.tariff-price-chart svg text{fill:var(--secondary-text-color,#666);font-size:14px}.tariff-price-chart__line{fill:none;stroke:var(--primary-color,#03a9f4);stroke-width:3px;vector-effect:non-scaling-stroke}.tariff-price-chart__grid{stroke:var(--divider-color,#ddd);vector-effect:non-scaling-stroke}.tariff-price-chart__now{stroke:var(--secondary-text-color,#666);stroke-dasharray:4;vector-effect:non-scaling-stroke}.tariff-price-chart__selected{stroke:var(--success-color,#38964b);stroke-width:6px;vector-effect:non-scaling-stroke}.tariff-price-chart__empty{text-align:center;min-height:240px;color:var(--secondary-text-color,#666);place-items:center;display:grid}.tariff-price-chart__detail,.tariff-price-chart__partial{min-height:20px;color:var(--secondary-text-color,#666);font-size:14px}.tariff-price-chart summary{cursor:pointer;min-height:32px;padding:6px 0}.tariff-price-chart__scroll{overflow:auto}.tariff-price-chart table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}.tariff-price-chart th,.tariff-price-chart td{text-align:left;border-bottom:1px solid var(--divider-color,#ddd);white-space:nowrap;padding:8px}.tariff-price-chart th:last-child,.tariff-price-chart td:last-child{text-align:right}"]]]), Sf = ["aria-busy"], Cf = ["aria-busy"], wf = { class: "entity-control__description" }, Tf = ["for"], Ef = ["id"], Df = ["id"], Of = { class: "entity-control__input" }, kf = [
+}), [["styles", [".tariff-price-chart{min-width:0}.tariff-price-chart svg{touch-action:pan-y;width:100%;height:240px;display:block;overflow:visible}.tariff-price-chart svg text{fill:var(--secondary-text-color,#666);font-size:14px}.tariff-price-chart__line{fill:none;stroke:var(--primary-color,#03a9f4);stroke-width:3px;vector-effect:non-scaling-stroke}.tariff-price-chart__grid{stroke:var(--divider-color,#ddd);vector-effect:non-scaling-stroke}.tariff-price-chart__now{stroke:var(--secondary-text-color,#666);stroke-dasharray:4;vector-effect:non-scaling-stroke}.tariff-price-chart__selected{stroke:var(--success-color,#38964b);stroke-width:6px;vector-effect:non-scaling-stroke}.tariff-price-chart__empty{text-align:center;min-height:240px;color:var(--secondary-text-color,#666);place-items:center;display:grid}.tariff-price-chart__detail,.tariff-price-chart__partial{min-height:20px;color:var(--secondary-text-color,#666);font-size:14px}.tariff-price-chart summary{cursor:pointer;min-height:32px;padding:6px 0}.tariff-price-chart__scroll{overflow:auto}.tariff-price-chart table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}.tariff-price-chart th,.tariff-price-chart td{text-align:left;border-bottom:1px solid var(--divider-color,#ddd);white-space:nowrap;padding:8px}.tariff-price-chart th:last-child,.tariff-price-chart td:last-child{text-align:right}"]]]), sp = ["aria-busy"], cp = ["aria-busy"], lp = { class: "entity-control__description" }, up = ["for"], dp = ["id"], fp = ["id"], pp = { class: "entity-control__input" }, mp = [
 	"id",
 	"value",
 	"min",
@@ -7224,15 +7621,15 @@ var of = ["aria-busy"], sf = {
 	"aria-describedby",
 	"aria-invalid",
 	"onInput"
-], Af = ["id"], jf = {
+], hp = ["id"], gp = {
 	key: 0,
 	class: "entity-control__error",
 	role: "alert"
-}, Mf = {
+}, _p = {
 	key: 1,
 	role: "status",
 	"aria-live": "polite"
-}, Nf = /* @__PURE__ */ Gn({
+}, vp = /* @__PURE__ */ Gn({
 	__name: "ChargingNumberFields",
 	props: {
 		fields: { type: Array },
@@ -7410,22 +7807,22 @@ var of = ["aria-busy"], sf = {
 			"aria-busy": m.value,
 			onSubmit: lo(w, ["prevent"])
 		}, [
-			K("div", wf, [
+			K("div", lp, [
 				K("label", {
 					for: `${o}-${e.key}`,
 					class: "entity-control__name"
-				}, L(e.label), 9, Tf),
+				}, L(e.label), 9, up),
 				K("p", {
 					id: `${o}-${e.key}-value`,
 					class: "entity-control__value"
-				}, L(p(e.key)?.displayValue ?? f.value.unavailable), 9, Ef),
+				}, L(p(e.key)?.displayValue ?? f.value.unavailable), 9, dp),
 				e.hint ? (W(), G("p", {
 					key: 0,
 					id: `${o}-${e.key}-hint`,
 					class: "entity-control__value"
-				}, L(e.hint), 9, Df)) : Y("", !0)
+				}, L(e.hint), 9, fp)) : Y("", !0)
 			]),
-			K("div", Of, [K("input", {
+			K("div", pp, [K("input", {
 				id: `${o}-${e.key}`,
 				ref_for: !0,
 				ref: (t) => b(e.key, t),
@@ -7444,17 +7841,17 @@ var of = ["aria-busy"], sf = {
 				required: "",
 				onInput: (t) => y(e.key, t),
 				onInvalid: lo(w, ["prevent"])
-			}, null, 40, kf)]),
+			}, null, 40, mp)]),
 			K("div", {
 				id: `${o}-${e.key}-status`,
 				class: "entity-control__feedback"
-			}, [x(e.key) ? (W(), G("p", jf, L(x(e.key)), 1)) : S(e.key) ? (W(), G("p", Mf, L(S(e.key)), 1)) : Y("", !0)], 8, Af)
-		], 40, Cf))), 128))], 8, Sf));
+			}, [x(e.key) ? (W(), G("p", gp, L(x(e.key)), 1)) : S(e.key) ? (W(), G("p", _p, L(S(e.key)), 1)) : Y("", !0)], 8, hp)
+		], 40, cp))), 128))], 8, sp));
 	}
 });
 //#endregion
 //#region src/charging-months.ts
-function Pf(e) {
+function yp(e) {
 	let t = Array.from({ length: 12 }, (e, t) => `timed_charge_month_${t + 1}`);
 	return {
 		monthKeys: t,
@@ -7476,12 +7873,12 @@ function Pf(e) {
 }
 //#endregion
 //#region src/components/FixedTimeChargingInput.vue?vue&type=script&setup=true&lang.ts
-var Ff = [
+var bp = [
 	"value",
 	"disabled",
 	"aria-invalid",
 	"aria-describedby"
-], If = ["id"], Lf = ["id"], Rf = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+], xp = ["id"], Sp = ["id"], Cp = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "FixedTimeChargingInput",
 	props: {
 		modelValue: { type: String },
@@ -7525,23 +7922,23 @@ var Ff = [
 				"aria-describedby": `${s}-hint${e.error ? ` ${s}-error` : ""}`,
 				onInput: n[0] ||= (e) => i("update:modelValue", e.target.value),
 				onChange: n[1] ||= (e) => i("update:modelValue", B(ws)(e.target.value))
-			}, null, 40, Ff),
+			}, null, 40, bp),
 			K("p", {
 				id: `${s}-hint`,
 				class: "electricity-muted"
-			}, L(c.value.hint), 9, If),
+			}, L(c.value.hint), 9, xp),
 			e.error ? (W(), G("p", {
 				key: 0,
 				id: `${s}-error`,
 				class: "electricity-error",
 				role: "alert"
-			}, L(c.value[e.error]), 9, Lf)) : Y("", !0)
+			}, L(c.value[e.error]), 9, Sp)) : Y("", !0)
 		], 32));
 	}
 }), [["styles", [".fixed-time-charging-input{gap:8px;margin-top:16px;display:grid}.fixed-time-charging-input input{box-sizing:border-box;border:1px solid var(--divider-color,#ddd);background:var(--card-background-color,#fff);width:12ch;max-width:100%;min-height:44px;color:var(--primary-text-color,#212121);font:inherit;border-radius:6px;padding:10px}.fixed-time-charging-input p{margin:0;line-height:1.6}.fixed-time-charging-input input:focus-visible{outline:3px solid var(--primary-color,#03a9f4);outline-offset:2px}.fixed-time-charging-input input[aria-invalid=true]{border-color:var(--error-color,#b00020)}"]]]);
 //#endregion
 //#region src/fixed-time-charging.ts
-function zf(e) {
+function wp(e) {
 	function t() {
 		let e = n.value?.start;
 		return e && /^\d{2}:\d{2}:00$/.test(e) ? e.slice(0, 5) : e ?? (r.value ? "" : "02:00");
@@ -7610,44 +8007,44 @@ function zf(e) {
 }
 //#endregion
 //#region src/components/DynamicChargingSettings.vue?vue&type=script&setup=true&lang.ts
-var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging-summary" }, Hf = { class: "electricity-summary-rows" }, Uf = {
+var Tp = { class: "dynamic-charging-settings" }, Ep = { class: "dynamic-charging-summary" }, Dp = { class: "electricity-summary-rows" }, Op = {
 	key: 0,
 	class: "electricity-targets"
-}, Wf = { class: "electricity-target" }, Gf = { class: "electricity-target" }, Kf = {
+}, kp = { class: "electricity-target" }, Ap = { class: "electricity-target" }, jp = {
 	key: 1,
 	class: "electricity-summary-rows fixed-time-month-summary"
-}, qf = {
+}, Mp = {
 	key: 0,
 	class: "electricity-muted dynamic-charging-neutral-summary"
-}, Jf = {
+}, Np = {
 	key: 1,
 	class: "electricity-error",
 	role: "alert"
-}, Yf = {
+}, Pp = {
 	key: 2,
 	role: "status",
 	"aria-live": "polite"
-}, Xf = {
+}, Fp = {
 	key: 3,
 	class: "dynamic-charging-editor"
-}, Zf = ["aria-label", "aria-busy"], Qf = [
+}, Ip = ["aria-label", "aria-busy"], Lp = [
 	"data-strategy",
 	"aria-pressed",
 	"disabled",
 	"onClick"
-], $f = ["aria-pressed", "disabled"], ep = ["title"], tp = {
+], Rp = ["aria-pressed", "disabled"], zp = ["title"], Bp = {
 	key: 1,
 	class: "electricity-error",
 	role: "alert"
-}, np = { class: "electricity-muted" }, rp = {
+}, Vp = { class: "electricity-muted" }, Hp = {
 	key: 0,
 	class: "dynamic-charging-notice"
-}, ip = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}, Up = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "DynamicChargingSettings",
 	props: { editing: { type: Boolean } },
 	emits: ["apply"],
 	setup(e, { expose: t, emit: n }) {
-		let r = e, i = n, a = /* @__PURE__ */ z(), o = Pn(ys), s = zf(o), c = /* @__PURE__ */ z(), l = X(() => s.pending.value || a.value?.pending || _.value?.pending || !1), u = X(() => s.pending.value || a.value?.pending || !1);
+		let r = e, i = n, a = /* @__PURE__ */ z(), o = Pn(ys), s = wp(o), c = /* @__PURE__ */ z(), l = X(() => s.pending.value || a.value?.pending || _.value?.pending || !1), u = X(() => s.pending.value || a.value?.pending || !1);
 		async function d() {
 			if (u.value) return !1;
 			if (!s.validate(c.value?.value())) return c.value?.focus(), !1;
@@ -7662,7 +8059,7 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 			reset: () => !u.value && s.reset() && (a.value?.reset() ?? !0),
 			pending: u
 		});
-		let { monthKeys: f, monthSummary: p } = Pf(o), m = /* @__PURE__ */ z(r.editing);
+		let { monthKeys: f, monthSummary: p } = yp(o), m = /* @__PURE__ */ z(r.editing);
 		V(() => r.editing, (e) => {
 			e && (m.value = !0);
 		});
@@ -7770,15 +8167,15 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 				await s.leave(e, () => o.perform("select", "price_charge_strategy", e));
 			}
 		}
-		return (t, n) => (W(), G("div", Bf, [
-			K("div", Vf, [
-				K("dl", Hf, [K("div", null, [K("dt", null, L(g.value.saved), 1), K("dd", null, L(y.value === "fixed_time" ? g.value.fixedTime : y.value ? g.value.modes[y.value] : g.value.unavailable), 1)])]),
-				y.value && y.value !== "off" ? (W(), G("div", Uf, [K("div", Wf, [K("span", null, L(g.value.targetSummary), 1), K("strong", null, L(y.value === "fixed_time" ? T.value?.available ? T.value.displayValue : "—" : w.value?.available ? w.value.displayValue : "—"), 1)]), K("div", Gf, [K("span", null, L(y.value === "fixed_time" ? g.value.globalSummary : y.value === "absolute" ? g.value.price : g.value.hours), 1), K("strong", null, L(y.value === "fixed_time" ? w.value?.available ? w.value.displayValue : "—" : D.value?.available ? D.value.displayValue : "—"), 1)])])) : Y("", !0),
-				y.value === "fixed_time" ? (W(), G("dl", Kf, [K("div", null, [K("dt", null, L(g.value.months), 1), K("dd", null, L(B(p)), 1)])])) : Y("", !0)
+		return (t, n) => (W(), G("div", Tp, [
+			K("div", Ep, [
+				K("dl", Dp, [K("div", null, [K("dt", null, L(g.value.saved), 1), K("dd", null, L(y.value === "fixed_time" ? g.value.fixedTime : y.value ? g.value.modes[y.value] : g.value.unavailable), 1)])]),
+				y.value && y.value !== "off" ? (W(), G("div", Op, [K("div", kp, [K("span", null, L(g.value.targetSummary), 1), K("strong", null, L(y.value === "fixed_time" ? T.value?.available ? T.value.displayValue : "—" : w.value?.available ? w.value.displayValue : "—"), 1)]), K("div", Ap, [K("span", null, L(y.value === "fixed_time" ? g.value.globalSummary : y.value === "absolute" ? g.value.price : g.value.hours), 1), K("strong", null, L(y.value === "fixed_time" ? w.value?.available ? w.value.displayValue : "—" : D.value?.available ? D.value.displayValue : "—"), 1)])])) : Y("", !0),
+				y.value === "fixed_time" ? (W(), G("dl", jp, [K("div", null, [K("dt", null, L(g.value.months), 1), K("dd", null, L(B(p)), 1)])])) : Y("", !0)
 			]),
-			y.value && y.value !== "off" && y.value !== "fixed_time" ? (W(), G("p", qf, L(O.value), 1)) : Y("", !0),
-			_.value?.error ? (W(), G("p", Jf, L(_.value.error), 1)) : C.value ? (W(), G("p", Yf, L(C.value), 1)) : Y("", !0),
-			m.value ? jn((W(), G("div", Xf, [
+			y.value && y.value !== "off" && y.value !== "fixed_time" ? (W(), G("p", Mp, L(O.value), 1)) : Y("", !0),
+			_.value?.error ? (W(), G("p", Np, L(_.value.error), 1)) : C.value ? (W(), G("p", Pp, L(C.value), 1)) : Y("", !0),
+			m.value ? jn((W(), G("div", Fp, [
 				K("h3", null, L(g.value.mode), 1),
 				K("div", {
 					class: "dynamic-charging-methods",
@@ -7793,22 +8190,22 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 						"aria-pressed": b.value === e,
 						disabled: S.value || !Array.isArray(x.value) || !x.value.includes(e),
 						onClick: (t) => k(e)
-					}, [K("strong", null, L(g.value.modes[e]), 1)], 8, Qf)), 64)),
+					}, [K("strong", null, L(g.value.modes[e]), 1)], 8, Lp)), 64)),
 					K("button", {
 						type: "button",
 						"data-strategy": "fixed_time",
 						"aria-pressed": b.value === "fixed_time",
 						disabled: S.value || !B(s).canConfigure.value,
 						onClick: n[0] ||= (...e) => B(s).choose && B(s).choose(...e)
-					}, [K("strong", null, L(g.value.fixedTime), 1)], 8, $f),
+					}, [K("strong", null, L(g.value.fixedTime), 1)], 8, Rp),
 					K("button", {
 						type: "button",
 						"data-strategy": "all_low_tariffs",
 						title: g.value.timeOfUseRequired,
 						disabled: ""
-					}, [K("strong", null, L(g.value.allLowTariffs), 1)], 8, ep)
-				], 8, Zf),
-				b.value === "fixed_time" ? (W(), yi(Rf, {
+					}, [K("strong", null, L(g.value.allLowTariffs), 1)], 8, zp)
+				], 8, Ip),
+				b.value === "fixed_time" ? (W(), yi(Cp, {
 					key: 0,
 					ref_key: "timeInput",
 					ref: c,
@@ -7823,8 +8220,8 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 					"error",
 					"onUpdate:modelValue"
 				])) : Y("", !0),
-				B(s).error.value && b.value !== "fixed_time" ? (W(), G("p", tp, L(h.value ? "Die Änderung ist fehlgeschlagen. Bitte erneut versuchen." : "The change failed. Please try again."), 1)) : Y("", !0),
-				q(Nf, {
+				B(s).error.value && b.value !== "fixed_time" ? (W(), G("p", Bp, L(h.value ? "Die Änderung ist fehlgeschlagen. Bitte erneut versuchen." : "The change failed. Please try again."), 1)) : Y("", !0),
+				q(vp, {
 					ref_key: "numbers",
 					ref: a,
 					fields: E.value,
@@ -7836,47 +8233,47 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 					"soc-threshold-applies",
 					"disabled"
 				]),
-				b.value === "fixed_time" ? (W(), G(U, { key: 2 }, [K("h3", null, L(g.value.months), 1), q(Sl, {
+				b.value === "fixed_time" ? (W(), G(U, { key: 2 }, [K("h3", null, L(g.value.months), 1), q(su, {
 					"entity-keys": B(f),
 					"always-expanded": ""
 				}, null, 8, ["entity-keys"])], 64)) : Y("", !0),
-				b.value && b.value !== "off" && b.value !== "fixed_time" ? (W(), G(U, { key: 3 }, [K("p", np, L(g.value.targetHint), 1), b.value === "absolute" ? Y("", !0) : (W(), G("p", rp, L(g.value.noPriceLimit), 1))], 64)) : Y("", !0)
+				b.value && b.value !== "off" && b.value !== "fixed_time" ? (W(), G(U, { key: 3 }, [K("p", Vp, L(g.value.targetHint), 1), b.value === "absolute" ? Y("", !0) : (W(), G("p", Hp, L(g.value.noPriceLimit), 1))], 64)) : Y("", !0)
 			], 512)), [[fa, e.editing]]) : Y("", !0)
 		]));
 	}
-}), [["styles", [".dynamic-charging-methods{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px;display:grid}.dynamic-charging-methods button{text-align:left;color:var(--primary-text-color,#212121);padding:12px}.dynamic-charging-methods button[aria-pressed=true]{border:2px solid var(--primary-color,#03a9f4);background:var(--secondary-background-color,#f5f5f5);padding:11px}.dynamic-charging-methods strong{line-height:1.5;display:block}.dynamic-charging-editor>.entity-control{box-shadow:none;background:0 0;border:0;border-radius:0;padding:12px 0}.dynamic-charging-notice{border-left:3px solid var(--primary-color,#03a9f4);padding-left:12px}@media (max-width:700px){.dynamic-charging-methods{grid-template-columns:minmax(0,1fr)}}"]]]), ap = { class: "tou-charging-settings" }, op = ["disabled"], sp = ["checked"], cp = { key: 0 }, lp = ["aria-invalid"], up = {
+}), [["styles", [".dynamic-charging-methods{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px;display:grid}.dynamic-charging-methods button{text-align:left;color:var(--primary-text-color,#212121);padding:12px}.dynamic-charging-methods button[aria-pressed=true]{border:2px solid var(--primary-color,#03a9f4);background:var(--secondary-background-color,#f5f5f5);padding:11px}.dynamic-charging-methods strong{line-height:1.5;display:block}.dynamic-charging-editor>.entity-control{box-shadow:none;background:0 0;border:0;border-radius:0;padding:12px 0}.dynamic-charging-notice{border-left:3px solid var(--primary-color,#03a9f4);padding-left:12px}@media (max-width:700px){.dynamic-charging-methods{grid-template-columns:minmax(0,1fr)}}"]]]), Wp = { class: "tou-charging-settings" }, Gp = ["disabled"], Kp = ["checked"], qp = { key: 0 }, Jp = ["aria-invalid"], Yp = {
 	key: 1,
 	role: "alert"
-}, dp = ["disabled"], fp = { class: "tou-charging-summary" }, pp = { class: "electricity-summary-rows" }, mp = {
+}, Xp = ["disabled"], Zp = { class: "tou-charging-summary" }, Qp = { class: "electricity-summary-rows" }, $p = {
 	key: 0,
 	class: "electricity-target tou-charging-threshold"
-}, hp = { class: "electricity-target tou-charging-target" }, gp = { class: "electricity-target tou-charging-global" }, _p = {
+}, em = { class: "electricity-target tou-charging-target" }, tm = { class: "electricity-target tou-charging-global" }, nm = {
 	key: 1,
 	class: "electricity-summary-rows"
-}, vp = { class: "electricity-summary-rows tou-charging-month-summary" }, yp = {
+}, rm = { class: "electricity-summary-rows tou-charging-month-summary" }, im = {
 	key: 0,
 	class: "tou-charging-error",
 	role: "alert"
-}, bp = {
+}, am = {
 	key: 1,
 	class: "tou-charging-error",
 	role: "alert"
-}, xp = {
+}, om = {
 	key: 2,
 	role: "status",
 	"aria-live": "polite"
-}, Sp = {
+}, sm = {
 	key: 1,
 	class: "tou-charging-editor"
-}, Cp = ["aria-label", "aria-busy"], wp = [
+}, cm = ["aria-label", "aria-busy"], lm = [
 	"data-method",
 	"aria-pressed",
 	"disabled",
 	"onClick"
-], Tp = ["aria-pressed", "disabled"], Ep = ["aria-pressed", "disabled"], Dp = {
+], um = ["aria-pressed", "disabled"], dm = ["aria-pressed", "disabled"], fm = {
 	key: 1,
 	class: "tou-charging-hint"
-}, Op = { class: "tou-charging-limits" }, kp = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}, pm = { class: "tou-charging-limits" }, mm = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "TimeOfUseChargingSettings",
 	props: {
 		editing: { type: Boolean },
@@ -7884,7 +8281,7 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 	},
 	emits: ["apply"],
 	setup(e, { expose: t, emit: n }) {
-		let r = e, i = n, a = /* @__PURE__ */ z(), o = Pn(ys), s = zf(o), c = /* @__PURE__ */ z(), l = /* @__PURE__ */ z(null), u = {
+		let r = e, i = n, a = /* @__PURE__ */ z(), o = Pn(ys), s = wp(o), c = /* @__PURE__ */ z(), l = /* @__PURE__ */ z(null), u = {
 			use_efficiency: !1,
 			efficiency_percent: 88,
 			only_profitable: !1
@@ -8037,7 +8434,7 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 				label: `${E.value.socBuffer} (%)`,
 				hint: E.value.bufferHint
 			}] : []
-		]), ae = X(() => k.value === "bridge" ? E.value.bridgeTarget.replace(" (%)", "") : E.value.target), oe = X(() => N.value?.available ? N.value.displayValue : E.value.valueUnavailable), se = X(() => !!o?.tariff.value?.profiles?.time_of_use.pv_sensor), { monthKeys: ce, monthSummary: F } = Pf(o);
+		]), ae = X(() => k.value === "bridge" ? E.value.bridgeTarget.replace(" (%)", "") : E.value.target), oe = X(() => N.value?.available ? N.value.displayValue : E.value.valueUnavailable), se = X(() => !!o?.tariff.value?.profiles?.time_of_use.pv_sensor), { monthKeys: ce, monthSummary: F } = yp(o);
 		async function le(e) {
 			if (!M.value) {
 				if (p.value !== void 0) {
@@ -8057,7 +8454,7 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 		function de() {
 			!M.value && j.value && s.reset() && (l.value = "all_low_tariffs");
 		}
-		return (t, n) => (W(), G("div", ap, [
+		return (t, n) => (W(), G("div", Wp, [
 			e.editing ? (W(), G("fieldset", {
 				key: 0,
 				class: "tou-storage-settings",
@@ -8070,8 +8467,8 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 					type: "checkbox",
 					checked: f.value.use_efficiency,
 					onChange: v
-				}, null, 40, sp), J(L(C.value ? "Speicherwirkungsgrad berücksichtigen" : "Use storage efficiency"), 1)]),
-				f.value.use_efficiency ? (W(), G("label", cp, [J(L(C.value ? "Wirkungsgrad des Speichers (%)" : "Storage efficiency (%)") + " ", 1), jn(K("input", {
+				}, null, 40, Kp), J(L(C.value ? "Speicherwirkungsgrad berücksichtigen" : "Use storage efficiency"), 1)]),
+				f.value.use_efficiency ? (W(), G("label", qp, [J(L(C.value ? "Wirkungsgrad des Speichers (%)" : "Storage efficiency (%)") + " ", 1), jn(K("input", {
 					type: "number",
 					ref_key: "efficiencyInput",
 					ref: m,
@@ -8081,41 +8478,41 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 					step: "any",
 					"aria-invalid": h.value || void 0,
 					onKeydown: n[1] ||= fo(lo((e) => i("apply"), ["prevent"]), ["enter"])
-				}, null, 40, lp), [[
+				}, null, 40, Jp), [[
 					Qa,
 					f.value.efficiency_percent,
 					void 0,
 					{ number: !0 }
 				]])])) : Y("", !0),
-				h.value ? (W(), G("p", up, L(C.value ? "Bitte einen Wirkungsgrad zwischen 1 und 100 % eingeben." : "Enter an efficiency between 1 and 100%."), 1)) : Y("", !0),
+				h.value ? (W(), G("p", Yp, L(C.value ? "Bitte einen Wirkungsgrad zwischen 1 und 100 % eingeben." : "Enter an efficiency between 1 and 100%."), 1)) : Y("", !0),
 				K("label", null, [jn(K("input", {
 					type: "checkbox",
 					disabled: !f.value.use_efficiency,
 					"onUpdate:modelValue": n[2] ||= (e) => f.value.only_profitable = e
-				}, null, 8, dp), [[$a, f.value.only_profitable]]), J(L(C.value ? "Nur wenn rentabel" : "Only when profitable"), 1)])
-			], 40, op)) : Y("", !0),
-			K("div", fp, [
-				K("dl", pp, [K("div", null, [K("dt", null, L(E.value.saved), 1), K("dd", null, L(k.value ? E.value[k.value] : E.value.unavailable), 1)])]),
+				}, null, 8, Xp), [[$a, f.value.only_profitable]]), J(L(C.value ? "Nur wenn rentabel" : "Only when profitable"), 1)])
+			], 40, Gp)) : Y("", !0),
+			K("div", Zp, [
+				K("dl", Qp, [K("div", null, [K("dt", null, L(E.value.saved), 1), K("dd", null, L(k.value ? E.value[k.value] : E.value.unavailable), 1)])]),
 				k.value ? (W(), G("div", {
 					key: 0,
 					class: I(["electricity-targets tou-charging-soc-row", { "tou-charging-soc-row--bridge": k.value !== "fixed" }])
 				}, [
-					k.value === "fixed" ? (W(), G("div", mp, [K("span", null, L(B(Q)(te.value?.state?.state) === 0 ? E.value.startAtZero : E.value.start), 1), K("strong", null, L(te.value?.available ? te.value.displayValue : E.value.valueUnavailable), 1)])) : Y("", !0),
-					K("div", hp, [K("span", null, L(ae.value), 1), K("strong", null, L(oe.value), 1)]),
-					K("div", gp, [K("span", null, L(E.value.maxSoc), 1), K("strong", null, L(ne.value?.available ? ne.value.displayValue : E.value.valueUnavailable), 1)])
+					k.value === "fixed" ? (W(), G("div", $p, [K("span", null, L(B(Q)(te.value?.state?.state) === 0 ? E.value.startAtZero : E.value.start), 1), K("strong", null, L(te.value?.available ? te.value.displayValue : E.value.valueUnavailable), 1)])) : Y("", !0),
+					K("div", em, [K("span", null, L(ae.value), 1), K("strong", null, L(oe.value), 1)]),
+					K("div", tm, [K("span", null, L(E.value.maxSoc), 1), K("strong", null, L(ne.value?.available ? ne.value.displayValue : E.value.valueUnavailable), 1)])
 				], 2)) : Y("", !0),
-				k.value === "bridge" ? (W(), G("dl", _p, [K("div", null, [K("dt", null, L(E.value.minimumEnergy), 1), K("dd", null, L(P.value?.available ? B(Q)(P.value.state?.state) === 0 ? E.value.noMinimum : P.value.displayValue : E.value.valueUnavailable), 1)]), K("div", null, [K("dt", null, L(E.value.socBuffer), 1), K("dd", null, L(re.value?.available ? re.value.displayValue : E.value.valueUnavailable), 1)])])) : Y("", !0),
-				K("dl", vp, [K("div", null, [K("dt", null, L(E.value.months), 1), K("dd", null, L(B(F)), 1)])])
+				k.value === "bridge" ? (W(), G("dl", nm, [K("div", null, [K("dt", null, L(E.value.minimumEnergy), 1), K("dd", null, L(P.value?.available ? B(Q)(P.value.state?.state) === 0 ? E.value.noMinimum : P.value.displayValue : E.value.valueUnavailable), 1)]), K("div", null, [K("dt", null, L(E.value.socBuffer), 1), K("dd", null, L(re.value?.available ? re.value.displayValue : E.value.valueUnavailable), 1)])])) : Y("", !0),
+				K("dl", rm, [K("div", null, [K("dt", null, L(E.value.months), 1), K("dd", null, L(B(F)), 1)])])
 			]),
 			K("div", {
 				id: w,
 				class: "tou-charging-feedback"
 			}, [
-				B(s).error.value && A.value !== "fixed_time" ? (W(), G("p", yp, L(B(s).error.value === "conflict" ? E.value.conflict : E.value.failed), 1)) : Y("", !0),
-				e.editing && D.value?.error ? (W(), G("p", bp, L(D.value.error), 1)) : Y("", !0),
-				ee.value && (e.editing || !D.value?.pending) ? (W(), G("p", xp, L(ee.value), 1)) : Y("", !0)
+				B(s).error.value && A.value !== "fixed_time" ? (W(), G("p", im, L(B(s).error.value === "conflict" ? E.value.conflict : E.value.failed), 1)) : Y("", !0),
+				e.editing && D.value?.error ? (W(), G("p", am, L(D.value.error), 1)) : Y("", !0),
+				ee.value && (e.editing || !D.value?.pending) ? (W(), G("p", om, L(ee.value), 1)) : Y("", !0)
 			]),
-			T.value ? jn((W(), G("div", Sp, [
+			T.value ? jn((W(), G("div", sm, [
 				K("h3", null, L(E.value.mode), 1),
 				K("div", {
 					class: "tou-charging-methods",
@@ -8131,23 +8528,23 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 						"aria-pressed": A.value === e,
 						disabled: M.value,
 						onClick: (t) => le(e)
-					}, [K("strong", null, L(E.value[e]), 1)], 8, wp)), 64)),
+					}, [K("strong", null, L(E.value[e]), 1)], 8, lm)), 64)),
 					K("button", {
 						type: "button",
 						"data-method": "fixed_time",
 						"aria-pressed": A.value === "fixed_time",
 						disabled: M.value || !B(s).canConfigure.value,
 						onClick: ue
-					}, [K("strong", null, L(E.value.fixed_time), 1)], 8, Tp),
+					}, [K("strong", null, L(E.value.fixed_time), 1)], 8, um),
 					K("button", {
 						type: "button",
 						"data-method": "all_low_tariffs",
 						"aria-pressed": A.value === "all_low_tariffs",
 						disabled: M.value || !j.value,
 						onClick: de
-					}, [K("strong", null, L(E.value.all_low_tariffs), 1)], 8, Ep)
-				], 8, Cp),
-				A.value === "fixed_time" ? (W(), yi(Rf, {
+					}, [K("strong", null, L(E.value.all_low_tariffs), 1)], 8, dm)
+				], 8, cm),
+				A.value === "fixed_time" ? (W(), yi(Cp, {
 					key: 0,
 					ref_key: "timeInput",
 					ref: c,
@@ -8162,8 +8559,8 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 					"error",
 					"onUpdate:modelValue"
 				])) : Y("", !0),
-				A.value === "bridge" && !se.value ? (W(), G("p", Dp, L(E.value.pvRequired), 1)) : Y("", !0),
-				K("div", Op, [q(Nf, {
+				A.value === "bridge" && !se.value ? (W(), G("p", fm, L(E.value.pvRequired), 1)) : Y("", !0),
+				K("div", pm, [q(vp, {
 					ref_key: "numbers",
 					ref: a,
 					fields: ie.value,
@@ -8176,119 +8573,119 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 					"disabled"
 				])]),
 				K("h3", null, L(E.value.months), 1),
-				q(Sl, {
+				q(su, {
 					"entity-keys": B(ce),
 					"always-expanded": ""
 				}, null, 8, ["entity-keys"])
 			], 512)), [[fa, e.editing]]) : Y("", !0)
 		]));
 	}
-}), [["styles", [".tou-storage-settings{border:0;margin:8px 0 16px;padding:0}.tou-storage-settings legend{font-weight:600}.tou-storage-settings label{align-items:center;gap:8px;min-height:44px;display:flex}.tou-storage-settings input[type=number]{width:6em;font:inherit;padding:6px}.tou-charging-settings{min-width:0}.tou-charging-settings .tou-charging-soc-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tou-charging-settings .tou-charging-soc-row--bridge{grid-template-columns:repeat(2,minmax(0,1fr))}.tou-charging-soc-row>.electricity-target{padding:8px}.tou-charging-soc-row>.electricity-target>strong{margin-top:auto;font-size:clamp(18px,4cqi,24px)}.tou-charging-limits .entity-control{box-shadow:none;background:0 0;border:0;border-radius:0;padding:12px 0}.tou-charging-summary,.tou-charging-threshold,.tou-charging-month-summary{overflow-wrap:anywhere;line-height:1.5}.tou-charging-hint{color:var(--secondary-text-color,#666);font-size:14px;line-height:1.6}.tou-charging-error{color:var(--error-color,#b00020)}.tou-charging-methods{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0;display:grid}.tou-charging-methods button{border:1px solid var(--divider-color,#ddd);background:var(--card-background-color,#fff);min-width:0;min-height:44px;color:var(--primary-text-color,#212121);text-align:left;font:inherit;cursor:pointer;border-radius:8px;padding:12px}.tou-charging-methods button[aria-pressed=true]{border:2px solid var(--primary-color,#03a9f4);background:var(--secondary-background-color,#f5f5f5);padding:11px}.tou-charging-methods strong{line-height:1.5;display:block}.tou-charging-methods button:disabled{opacity:.55;cursor:not-allowed}.tou-charging-methods button:focus-visible{outline:3px solid var(--primary-color,#03a9f4);outline-offset:3px}@media (max-width:700px){.tou-charging-methods{grid-template-columns:minmax(0,1fr)}}@container sax-content (width<=360px){.tou-charging-soc-row>.electricity-target{-webkit-hyphens:auto;hyphens:auto;padding-inline:6px}.tou-charging-settings:lang(de) .tou-charging-soc-row:not(.tou-charging-soc-row--bridge){grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,.9fr)}}"]]]), Ap = { class: "electricity-tariff-view" }, jp = { class: "sax-card electricity-card electricity-tariff-bar" }, Mp = { class: "electricity-tariff-bar__row" }, Np = { class: "electricity-active" }, Pp = ["href"], Fp = ["disabled", "aria-expanded"], Ip = ["aria-busy"], Lp = ["disabled"], Rp = { class: "electricity-sr-only" }, zp = ["value"], Bp = {
+}), [["styles", [".tou-storage-settings{border:0;margin:8px 0 16px;padding:0}.tou-storage-settings legend{font-weight:600}.tou-storage-settings label{align-items:center;gap:8px;min-height:44px;display:flex}.tou-storage-settings input[type=number]{width:6em;font:inherit;padding:6px}.tou-charging-settings{min-width:0}.tou-charging-settings .tou-charging-soc-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tou-charging-settings .tou-charging-soc-row--bridge{grid-template-columns:repeat(2,minmax(0,1fr))}.tou-charging-soc-row>.electricity-target{padding:8px}.tou-charging-soc-row>.electricity-target>strong{margin-top:auto;font-size:clamp(18px,4cqi,24px)}.tou-charging-limits .entity-control{box-shadow:none;background:0 0;border:0;border-radius:0;padding:12px 0}.tou-charging-summary,.tou-charging-threshold,.tou-charging-month-summary{overflow-wrap:anywhere;line-height:1.5}.tou-charging-hint{color:var(--secondary-text-color,#666);font-size:14px;line-height:1.6}.tou-charging-error{color:var(--error-color,#b00020)}.tou-charging-methods{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0;display:grid}.tou-charging-methods button{border:1px solid var(--divider-color,#ddd);background:var(--card-background-color,#fff);min-width:0;min-height:44px;color:var(--primary-text-color,#212121);text-align:left;font:inherit;cursor:pointer;border-radius:8px;padding:12px}.tou-charging-methods button[aria-pressed=true]{border:2px solid var(--primary-color,#03a9f4);background:var(--secondary-background-color,#f5f5f5);padding:11px}.tou-charging-methods strong{line-height:1.5;display:block}.tou-charging-methods button:disabled{opacity:.55;cursor:not-allowed}.tou-charging-methods button:focus-visible{outline:3px solid var(--primary-color,#03a9f4);outline-offset:3px}@media (max-width:700px){.tou-charging-methods{grid-template-columns:minmax(0,1fr)}}@container sax-content (width<=360px){.tou-charging-soc-row>.electricity-target{-webkit-hyphens:auto;hyphens:auto;padding-inline:6px}.tou-charging-settings:lang(de) .tou-charging-soc-row:not(.tou-charging-soc-row--bridge){grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,.9fr)}}"]]]), hm = { class: "electricity-tariff-view" }, gm = { class: "sax-card electricity-card electricity-tariff-bar" }, _m = { class: "electricity-tariff-bar__row" }, vm = { class: "electricity-active" }, ym = ["href"], bm = ["disabled", "aria-expanded"], xm = ["aria-busy"], Sm = ["disabled"], Cm = { class: "electricity-sr-only" }, wm = ["value"], Tm = {
 	key: 0,
 	role: "status"
-}, Vp = ["disabled"], Hp = ["disabled"], Up = {
+}, Em = ["disabled"], Dm = ["disabled"], Om = {
 	key: 1,
 	class: "electricity-operation-status",
 	role: "status",
 	"aria-live": "polite"
-}, Wp = {
+}, km = {
 	key: 2,
 	role: "alert",
 	class: "electricity-error"
-}, Gp = ["disabled"], Kp = {
+}, Am = ["disabled"], jm = {
 	key: 4,
 	role: "status"
-}, qp = {
+}, Mm = {
 	key: 5,
 	role: "status"
-}, Jp = {
+}, Nm = {
 	key: 6,
 	role: "status"
-}, Yp = {
+}, Pm = {
 	key: 0,
 	class: "electricity-columns"
-}, Xp = ["aria-label"], Zp = { class: "electricity-current" }, Qp = { class: "electricity-muted" }, $p = { class: "electricity-current-price" }, em = { key: 0 }, tm = ["aria-busy"], nm = { class: "card-heading" }, rm = ["disabled", "aria-expanded"], im = ["disabled"], am = { class: "electricity-current" }, om = { class: "electricity-muted" }, sm = { class: "electricity-current-price" }, cm = { key: 0 }, lm = { class: "electricity-price-summary electricity-summary-rows" }, um = ["aria-busy"], dm = ["id"], fm = ["disabled"], pm = { class: "electricity-muted" }, mm = { class: "electricity-fields" }, hm = ["aria-invalid", "aria-describedby"], gm = { class: "electricity-muted" }, _m = { class: "electricity-muted" }, vm = { class: "electricity-fields" }, ym = { class: "electricity-muted" }, bm = {
+}, Fm = ["aria-label"], Im = { class: "electricity-current" }, Lm = { class: "electricity-muted" }, Rm = { class: "electricity-current-price" }, zm = { key: 0 }, Bm = ["aria-busy"], Vm = { class: "card-heading" }, Hm = ["disabled", "aria-expanded"], Um = ["disabled"], Wm = { class: "electricity-current" }, Gm = { class: "electricity-muted" }, Km = { class: "electricity-current-price" }, qm = { key: 0 }, Jm = { class: "electricity-price-summary electricity-summary-rows" }, Ym = ["aria-busy"], Xm = ["id"], Zm = ["disabled"], Qm = { class: "electricity-muted" }, $m = { class: "electricity-fields" }, eh = ["aria-invalid", "aria-describedby"], th = { class: "electricity-muted" }, nh = { class: "electricity-muted" }, rh = { class: "electricity-fields" }, ih = { class: "electricity-muted" }, ah = {
 	key: 0,
 	class: "electricity-muted electricity-additional-settings"
-}, xm = { class: "electricity-price-advanced" }, Sm = { class: "electricity-fields" }, Cm = ["aria-invalid", "aria-describedby"], wm = ["aria-invalid", "aria-describedby"], Tm = ["value"], Em = { class: "electricity-muted" }, Dm = { class: "electricity-muted" }, Om = { class: "electricity-fields" }, km = ["aria-invalid", "aria-describedby"], Am = { class: "electricity-muted" }, jm = ["disabled"], Mm = ["disabled"], Nm = { class: "electricity-price-details" }, Pm = ["aria-label"], Fm = ["aria-pressed", "onClick"], Im = { class: "electricity-day" }, Lm = { key: 0 }, Rm = {
+}, oh = { class: "electricity-price-advanced" }, sh = { class: "electricity-fields" }, ch = ["aria-invalid", "aria-describedby"], lh = ["aria-invalid", "aria-describedby"], uh = ["value"], dh = { class: "electricity-muted" }, fh = { class: "electricity-muted" }, ph = { class: "electricity-fields" }, mh = ["aria-invalid", "aria-describedby"], hh = { class: "electricity-muted" }, gh = ["disabled"], _h = ["disabled"], vh = { class: "electricity-price-details" }, yh = ["aria-label"], bh = ["aria-pressed", "onClick"], xh = { class: "electricity-day" }, Sh = { key: 0 }, Ch = {
 	key: 1,
 	class: "sax-card electricity-card electricity-charging"
-}, zm = { class: "card-heading" }, Bm = [
+}, wh = { class: "card-heading" }, Th = [
 	"disabled",
 	"aria-busy",
 	"aria-expanded"
-], Vm = ["disabled"], Hm = {
+], Eh = ["disabled"], Dh = {
 	key: 0,
 	class: "electricity-activation"
-}, Um = ["aria-busy"], Wm = [
+}, Oh = ["aria-busy"], kh = [
 	"checked",
 	"aria-describedby",
 	"disabled"
-], Gm = {
+], Ah = {
 	id: "electricity-master-status",
 	class: "electricity-master-status",
 	role: "status",
 	"aria-live": "polite"
-}, Km = {
+}, jh = {
 	key: 0,
 	id: "electricity-activation-error",
 	class: "electricity-error",
 	role: "alert"
-}, qm = ["disabled"], Jm = {
+}, Mh = ["disabled"], Nh = {
 	key: 2,
 	class: "electricity-muted"
-}, Ym = {
+}, Ph = {
 	key: 3,
 	class: "electricity-muted"
-}, Xm = {
+}, Fh = {
 	key: 4,
 	class: "electricity-muted"
-}, Zm = { key: 5 }, Qm = {
+}, Ih = { key: 5 }, Lh = {
 	key: 3,
 	class: "electricity-charging-feedback"
-}, $m = {
+}, Rh = {
 	key: 0,
 	class: "electricity-error",
 	role: "alert"
-}, eh = {
+}, zh = {
 	key: 1,
 	role: "status",
 	"aria-live": "polite"
-}, th = {
+}, Bh = {
 	key: 4,
 	class: "electricity-charging-editor"
-}, nh = ["disabled"], rh = ["disabled"], ih = {
+}, Vh = ["disabled"], Hh = ["disabled"], Uh = {
 	key: 0,
 	role: "status",
 	"aria-live": "polite"
-}, ah = {
+}, Wh = {
 	key: 5,
 	class: "electricity-charge-status"
-}, oh = ["aria-label"], sh = { key: 0 }, ch = {
+}, Gh = ["aria-label"], Kh = { key: 0 }, qh = {
 	key: 1,
 	class: "electricity-summary-rows electricity-pv-summary"
-}, lh = {
+}, Jh = {
 	class: "electricity-dynamic-status",
 	role: "status"
-}, uh = {
+}, Yh = {
 	key: 1,
 	class: "electricity-planned-pv"
-}, dh = {
+}, Xh = {
 	key: 2,
 	class: "sax-card electricity-card"
-}, fh = { class: "card-heading" }, ph = {
+}, Zh = { class: "card-heading" }, Qh = {
 	key: 3,
 	class: "sax-card electricity-card electricity-pause"
-}, mh = { class: "card-heading" }, hh = {
+}, $h = { class: "card-heading" }, eg = {
 	key: 1,
 	class: "sax-card electricity-card"
-}, gh = { class: "card-heading" }, _h = {
+}, tg = { class: "card-heading" }, ng = {
 	type: "button",
 	disabled: ""
-}, vh = {
+}, rg = {
 	key: 2,
 	class: "electricity-footnote"
-}, yh = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}, ig = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "ElectricityTariffView",
 	props: {
 		hass: { type: Object },
@@ -8754,9 +9151,9 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 				}
 			}
 		}
-		return (t, o) => (W(), G("div", Ap, [
-			K("section", jp, [
-				K("div", Mp, [K("div", Np, [
+		return (t, o) => (W(), G("div", hm, [
+			K("section", gm, [
+				K("div", _m, [K("div", vm, [
 					q(Z, {
 						name: "tariff",
 						class: "active-tariff-icon"
@@ -8769,12 +9166,12 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 						disabled: !p.value || E.value || fe.value,
 						"aria-expanded": j.value,
 						onClick: Ne
-					}, L(a.value.change), 9, Fp)) : (W(), G("a", {
+					}, L(a.value.change), 9, bm)) : (W(), G("a", {
 						key: 0,
 						class: "section-link",
 						href: n.value,
 						onClick: o[0] ||= (e) => t.$emit("navigate", e, n.value)
-					}, [J(L(i.value ? "Zum Stromtarif" : "View tariff"), 1), q(Z, { name: "next" })], 8, Pp))
+					}, [J(L(i.value ? "Zum Stromtarif" : "View tariff"), 1), q(Z, { name: "next" })], 8, ym))
 				])]),
 				j.value ? (W(), G("form", {
 					key: 0,
@@ -8782,63 +9179,63 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 					"aria-busy": O.value === "applying",
 					onSubmit: lo(Pe, ["prevent"])
 				}, [
-					K("fieldset", { disabled: E.value || !f.value }, [K("legend", Rp, L(a.value.active), 1), (W(), G(U, null, H(["time_of_use", "dynamic"], (e) => K("label", { key: e }, [jn(K("input", {
+					K("fieldset", { disabled: E.value || !f.value }, [K("legend", Cm, L(a.value.active), 1), (W(), G(U, null, H(["time_of_use", "dynamic"], (e) => K("label", { key: e }, [jn(K("input", {
 						"onUpdate:modelValue": o[1] ||= (e) => M.value = e,
 						type: "radio",
 						name: "electricity-tariff",
 						value: e
-					}, null, 8, zp), [[to, M.value]]), K("span", null, [K("strong", null, L(e === "time_of_use" ? a.value.tou : a.value.dynamic), 1), K("small", null, L(e === "time_of_use" ? a.value.touHint : a.value.dynamicHint), 1)])])), 64))], 8, Lp),
+					}, null, 8, wm), [[to, M.value]]), K("span", null, [K("strong", null, L(e === "time_of_use" ? a.value.tou : a.value.dynamic), 1), K("small", null, L(e === "time_of_use" ? a.value.touHint : a.value.dynamicHint), 1)])])), 64))], 8, Sm),
 					K("p", null, L(a.value.chooseHint), 1),
-					Me.value ? (W(), G("p", Bp, L(a.value.incomplete), 1)) : Y("", !0),
-					q(nc, { class: "electricity-actions" }, {
+					Me.value ? (W(), G("p", Tm, L(a.value.incomplete), 1)) : Y("", !0),
+					q(qc, { class: "electricity-actions" }, {
 						default: An(() => [K("button", {
 							type: "submit",
 							disabled: E.value || !f.value || T.value
-						}, L(O.value === "applying" ? a.value.applying : a.value.apply), 9, Vp), K("button", {
+						}, L(O.value === "applying" ? a.value.applying : a.value.apply), 9, Em), K("button", {
 							type: "button",
 							disabled: E.value,
 							onClick: o[2] ||= (e) => {
 								j.value = !1, x.value = null;
 							}
-						}, L(a.value.cancel), 9, Hp)]),
+						}, L(a.value.cancel), 9, Dm)]),
 						_: 1
 					})
-				], 40, Ip)) : Y("", !0),
-				O.value ? (W(), G("p", Up, L(a.value[O.value]), 1)) : Y("", !0),
-				x.value && !C.value && S.value !== "activation" ? (W(), G("p", Wp, L(x.value), 1)) : Y("", !0),
+				], 40, xm)) : Y("", !0),
+				O.value ? (W(), G("p", Om, L(a.value[O.value]), 1)) : Y("", !0),
+				x.value && !C.value && S.value !== "activation" ? (W(), G("p", km, L(x.value), 1)) : Y("", !0),
 				T.value && S.value !== "activation" ? (W(), G("button", {
 					key: 3,
 					type: "button",
 					disabled: E.value || !f.value,
 					onClick: ze
-				}, L(a.value.reload), 9, Gp)) : Y("", !0),
-				k.value ? (W(), G("p", Kp, L(a.value.saved), 1)) : Y("", !0),
-				A.value ? (W(), G("p", qp, L(a.value.tariffChanged), 1)) : Y("", !0),
-				!s.value && !x.value ? (W(), G("p", Jp, L(a.value.loading), 1)) : Y("", !0)
+				}, L(a.value.reload), 9, Am)) : Y("", !0),
+				k.value ? (W(), G("p", jm, L(a.value.saved), 1)) : Y("", !0),
+				A.value ? (W(), G("p", Mm, L(a.value.tariffChanged), 1)) : Y("", !0),
+				!s.value && !x.value ? (W(), G("p", Nm, L(a.value.loading), 1)) : Y("", !0)
 			]),
-			d.value || !pe.value && s.value ? (W(), G("div", Yp, [
+			d.value || !pe.value && s.value ? (W(), G("div", Pm, [
 				pe.value ? (W(), G("section", {
 					key: 0,
 					class: "sax-card electricity-card electricity-price-card",
 					"aria-label": a.value.prices
-				}, [c.value === "time_of_use" ? (W(), yi(rf, {
+				}, [c.value === "time_of_use" ? (W(), yi(Uf, {
 					key: 0,
 					hass: e.hass,
 					compact: "",
 					onEditing: o[3] ||= (e) => te.value = e,
 					onSaved: Ae
 				}, {
-					"current-price": An(() => [K("div", Zp, [K("span", Qp, L(a.value.price) + " · " + L(a.value.current), 1), K("p", $p, [J(L(me.value ?? a.value.unavailable), 1), me.value === null ? Y("", !0) : (W(), G("span", em, " ct/kWh"))])])]),
+					"current-price": An(() => [K("div", Im, [K("span", Lm, L(a.value.price) + " · " + L(a.value.current), 1), K("p", Rm, [J(L(me.value ?? a.value.unavailable), 1), me.value === null ? Y("", !0) : (W(), G("span", zm, " ct/kWh"))])])]),
 					_: 1
 				}, 8, ["hass"])) : c.value === "dynamic" ? (W(), G("section", {
 					key: 1,
 					class: "electricity-card electricity-prices",
 					"aria-busy": O.value === "loading" || O.value === "saving"
 				}, [
-					K("header", null, [K("div", null, [K("h2", nm, [q(Z, {
+					K("header", null, [K("div", null, [K("h2", Vm, [q(Z, {
 						name: "tariff",
 						badge: ""
-					}), J(L(a.value.prices), 1)])]), q(nc, null, {
+					}), J(L(a.value.prices), 1)])]), q(qc, null, {
 						default: An(() => [K("button", {
 							ref_key: "priceButton",
 							ref: se,
@@ -8846,16 +9243,16 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 							disabled: E.value || !p.value || j.value || N.value && (!f.value || T.value),
 							"aria-expanded": N.value,
 							onClick: o[4] ||= (e) => N.value ? Re() : Ie()
-						}, L(O.value === "loading" ? a.value.loading : O.value === "saving" ? a.value.saving : N.value ? a.value.save : a.value.edit), 9, rm), N.value ? (W(), G("button", {
+						}, L(O.value === "loading" ? a.value.loading : O.value === "saving" ? a.value.saving : N.value ? a.value.save : a.value.edit), 9, Hm), N.value ? (W(), G("button", {
 							key: 0,
 							type: "button",
 							disabled: E.value,
 							onClick: Le
-						}, L(a.value.cancel), 9, im)) : Y("", !0)]),
+						}, L(a.value.cancel), 9, Um)) : Y("", !0)]),
 						_: 1
 					})]),
-					K("div", am, [K("span", om, L(a.value.price) + " · " + L(a.value.current), 1), K("p", sm, [J(L(me.value ?? a.value.unavailable), 1), me.value === null ? Y("", !0) : (W(), G("span", cm, " ct/kWh"))])]),
-					K("dl", lm, [K("div", null, [K("dt", null, L(a.value.sourceSummary), 1), K("dd", null, L(Te.value), 1)]), K("div", null, [K("dt", null, L(a.value.feed), 1), K("dd", null, [J(L(Ee.value ?? a.value.unavailable), 1), Ee.value === null ? Y("", !0) : (W(), G(U, { key: 0 }, [J(" ct/kWh")], 64))])])]),
+					K("div", Wm, [K("span", Gm, L(a.value.price) + " · " + L(a.value.current), 1), K("p", Km, [J(L(me.value ?? a.value.unavailable), 1), me.value === null ? Y("", !0) : (W(), G("span", qm, " ct/kWh"))])]),
+					K("dl", Jm, [K("div", null, [K("dt", null, L(a.value.sourceSummary), 1), K("dd", null, L(Te.value), 1)]), K("div", null, [K("dt", null, L(a.value.feed), 1), K("dd", null, [J(L(Ee.value ?? a.value.unavailable), 1), Ee.value === null ? Y("", !0) : (W(), G(U, { key: 0 }, [J(" ct/kWh")], 64))])])]),
 					N.value ? (W(), G("form", {
 						key: 0,
 						ref_key: "pricesEditor",
@@ -8870,10 +9267,10 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 							id: B(w),
 							role: "alert",
 							class: "electricity-error"
-						}, L(x.value), 9, dm)) : Y("", !0),
+						}, L(x.value), 9, Xm)) : Y("", !0),
 						K("fieldset", { disabled: E.value || !f.value }, [
-							K("p", pm, L(a.value.priceHint), 1),
-							K("div", mm, [q(Zl, {
+							K("p", Qm, L(a.value.priceHint), 1),
+							K("div", $m, [q(Iu, {
 								modelValue: P.value.price_sensor,
 								"onUpdate:modelValue": o[5] ||= (e) => P.value.price_sensor = e,
 								hass: e.hass,
@@ -8896,10 +9293,10 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 								required: "",
 								"aria-invalid": C.value === "feed" || void 0,
 								"aria-describedby": C.value === "feed" ? B(w) : void 0
-							}, null, 8, hm), [[Qa, re.value]])])]),
-							K("p", gm, L(a.value.sourceHint), 1),
-							K("p", _m, L(a.value.feedHint), 1),
-							K("div", vm, [q(Zl, {
+							}, null, 8, eh), [[Qa, re.value]])])]),
+							K("p", th, L(a.value.sourceHint), 1),
+							K("p", nh, L(a.value.feedHint), 1),
+							K("div", rh, [q(Iu, {
 								modelValue: P.value.pv_sensor,
 								"onUpdate:modelValue": o[7] ||= (e) => P.value.pv_sensor = e,
 								hass: e.hass,
@@ -8914,19 +9311,19 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 								"invalid",
 								"described-by"
 							])]),
-							K("p", ym, L(a.value.pvHint), 1),
-							we.value ? (W(), G("p", bm, L(a.value.customSettings) + ": " + L(we.value), 1)) : Y("", !0),
-							K("details", xm, [
+							K("p", ih, L(a.value.pvHint), 1),
+							we.value ? (W(), G("p", ah, L(a.value.customSettings) + ": " + L(we.value), 1)) : Y("", !0),
+							K("details", oh, [
 								K("summary", null, L(a.value.advanced), 1),
 								K("h3", null, L(a.value.sourceSettings), 1),
-								K("div", Sm, [K("label", null, [J(L(a.value.attribute), 1), jn(K("input", {
+								K("div", sh, [K("label", null, [J(L(a.value.attribute), 1), jn(K("input", {
 									"onUpdate:modelValue": o[8] ||= (e) => P.value.price_attribute = e,
 									name: "dynamic_price_attribute",
 									type: "text",
 									autocomplete: "off",
 									"aria-invalid": C.value === "price_attribute" || void 0,
 									"aria-describedby": C.value === "price_attribute" ? B(w) : void 0
-								}, null, 8, Cm), [[Qa, P.value.price_attribute]])]), K("label", null, [J(L(a.value.unit), 1), jn(K("select", {
+								}, null, 8, ch), [[Qa, P.value.price_attribute]])]), K("label", null, [J(L(a.value.unit), 1), jn(K("select", {
 									"onUpdate:modelValue": o[9] ||= (e) => P.value.price_unit = e,
 									name: "dynamic_price_unit",
 									"aria-invalid": C.value === "price_unit" || void 0,
@@ -8934,10 +9331,10 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 								}, [(W(!0), G(U, null, H(a.value.units, (e, t) => (W(), G("option", {
 									key: t,
 									value: t
-								}, L(e), 9, Tm))), 128))], 8, wm), [[no, P.value.price_unit]])])]),
-								K("p", Em, L(a.value.attributeHint), 1),
-								K("p", Dm, L(a.value.unitHint), 1),
-								K("div", Om, [K("label", null, [J(L(a.value.pvFactor), 1), jn(K("input", {
+								}, L(e), 9, uh))), 128))], 8, lh), [[no, P.value.price_unit]])])]),
+								K("p", dh, L(a.value.attributeHint), 1),
+								K("p", fh, L(a.value.unitHint), 1),
+								K("div", ph, [K("label", null, [J(L(a.value.pvFactor), 1), jn(K("input", {
 									"onUpdate:modelValue": o[10] ||= (e) => ie.value = e,
 									name: "dynamic_pv_factor",
 									type: "number",
@@ -8946,23 +9343,23 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 									step: "1",
 									"aria-invalid": C.value === "pv_factor" || void 0,
 									"aria-describedby": C.value === "pv_factor" ? B(w) : void 0
-								}, null, 8, km), [[Qa, ie.value]])])]),
-								K("p", Am, L(a.value.pvFactorHint), 1)
+								}, null, 8, mh), [[Qa, ie.value]])])]),
+								K("p", hh, L(a.value.pvFactorHint), 1)
 							])
-						], 8, fm),
-						q(nc, { class: "electricity-actions" }, {
+						], 8, Zm),
+						q(qc, { class: "electricity-actions" }, {
 							default: An(() => [K("button", {
 								type: "submit",
 								disabled: E.value || !f.value || T.value
-							}, L(O.value === "saving" ? a.value.saving : a.value.save), 9, jm), K("button", {
+							}, L(O.value === "saving" ? a.value.saving : a.value.save), 9, gh), K("button", {
 								type: "button",
 								disabled: E.value,
 								onClick: Le
-							}, L(a.value.cancel), 9, Mm)]),
+							}, L(a.value.cancel), 9, _h)]),
 							_: 1
 						})
-					], 40, um)) : Y("", !0)
-				], 8, tm)) : Y("", !0), K("details", Nm, [
+					], 40, Ym)) : Y("", !0)
+				], 8, Bm)) : Y("", !0), K("details", vh, [
 					K("summary", null, L(a.value.chart), 1),
 					c.value === "dynamic" ? (W(), G("div", {
 						key: 0,
@@ -8973,9 +9370,9 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 						type: "button",
 						"aria-pressed": b.value === e,
 						onClick: (t) => b.value = e
-					}, L(e === "today" ? a.value.today : a.value.tomorrow), 9, Fm)), 64))], 8, Pm)) : Y("", !0),
-					K("p", Im, [J(L(b.value === "today" ? a.value.today : a.value.tomorrow), 1), he.value ? (W(), G("span", Lm, " · " + L(he.value), 1)) : Y("", !0)]),
-					q(xf, {
+					}, L(e === "today" ? a.value.today : a.value.tomorrow), 9, bh)), 64))], 8, yh)) : Y("", !0),
+					K("p", xh, [J(L(b.value === "today" ? a.value.today : a.value.tomorrow), 1), he.value ? (W(), G("span", Sh, " · " + L(he.value), 1)) : Y("", !0)]),
+					q(op, {
 						series: v.value,
 						hass: e.hass,
 						loading: y.value
@@ -8984,12 +9381,12 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 						"hass",
 						"loading"
 					])
-				])], 8, Xp)) : Y("", !0),
-				d.value ? (W(), G("section", Rm, [
-					K("header", null, [K("div", null, [K("h2", zm, [q(Z, {
+				])], 8, Fm)) : Y("", !0),
+				d.value ? (W(), G("section", Ch, [
+					K("header", null, [K("div", null, [K("h2", wh, [q(Z, {
 						name: "plug",
 						badge: ""
-					}), J(L(a.value.charging), 1)])]), q(nc, null, {
+					}), J(L(a.value.charging), 1)])]), q(qc, null, {
 						default: An(() => [K("button", {
 							ref_key: "chargingButton",
 							ref: ce,
@@ -8998,15 +9395,15 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 							"aria-busy": le.value,
 							"aria-expanded": ne.value,
 							onClick: o[11] ||= (e) => ne.value ? He() : ne.value = !0
-						}, L(le.value ? a.value.saving : ne.value ? a.value.done : a.value.edit), 9, Bm), ne.value ? (W(), G("button", {
+						}, L(le.value ? a.value.saving : ne.value ? a.value.done : a.value.edit), 9, Th), ne.value ? (W(), G("button", {
 							key: 0,
 							type: "button",
 							disabled: le.value || F.value?.pending,
 							onClick: Ve
-						}, L(a.value.cancel), 9, Vm)) : Y("", !0)]),
+						}, L(a.value.cancel), 9, Eh)) : Y("", !0)]),
 						_: 1
 					})]),
-					d.value ? (W(), G("section", Hm, [
+					d.value ? (W(), G("section", Dh, [
 						K("label", {
 							class: "electricity-master",
 							"aria-busy": D.value !== null
@@ -9017,25 +9414,25 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 							"aria-describedby": x.value && S.value === "activation" ? "electricity-master-status electricity-activation-error" : "electricity-master-status",
 							disabled: !p.value || E.value || _.value === null || j.value || fe.value,
 							onChange: Fe
-						}, null, 40, Wm), J(L(a.value.automatic), 1)], 8, Um),
-						K("p", Gm, L(D.value === null ? "" : D.value ? a.value.turningOn : a.value.turningOff), 1),
-						x.value && S.value === "activation" ? (W(), G("p", Km, L(x.value), 1)) : Y("", !0),
+						}, null, 40, kh), J(L(a.value.automatic), 1)], 8, Oh),
+						K("p", Ah, L(D.value === null ? "" : D.value ? a.value.turningOn : a.value.turningOff), 1),
+						x.value && S.value === "activation" ? (W(), G("p", jh, L(x.value), 1)) : Y("", !0),
 						T.value && S.value === "activation" ? (W(), G("button", {
 							key: 1,
 							type: "button",
 							disabled: E.value || !f.value,
 							onClick: ze
-						}, L(a.value.reload), 9, qm)) : Y("", !0),
-						f.value ? p.value ? fe.value || j.value ? (W(), G("p", Xm, L(a.value.editFirst), 1)) : (W(), G("p", Zm, L(_.value === null ? a.value.unavailable : _.value ? a.value.activationOn : a.value.activationOff), 1)) : (W(), G("p", Ym, L(a.value.readonly), 1)) : (W(), G("p", Jm, L(a.value.disconnected), 1))
+						}, L(a.value.reload), 9, Mh)) : Y("", !0),
+						f.value ? p.value ? fe.value || j.value ? (W(), G("p", Fh, L(a.value.editFirst), 1)) : (W(), G("p", Ih, L(_.value === null ? a.value.unavailable : _.value ? a.value.activationOn : a.value.activationOff), 1)) : (W(), G("p", Ph, L(a.value.readonly), 1)) : (W(), G("p", Nh, L(a.value.disconnected), 1))
 					])) : Y("", !0),
-					c.value === "dynamic" ? (W(), yi(ip, {
+					c.value === "dynamic" ? (W(), yi(Up, {
 						key: 1,
 						ref_key: "chargingSettings",
 						ref: F,
 						editing: ne.value,
 						onApply: He
 					}, null, 8, ["editing"])) : Y("", !0),
-					c.value === "time_of_use" ? (W(), yi(kp, {
+					c.value === "time_of_use" ? (W(), yi(mm, {
 						key: 2,
 						ref_key: "chargingSettings",
 						ref: F,
@@ -9043,8 +9440,8 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 						hass: e.hass,
 						onApply: He
 					}, null, 8, ["editing", "hass"])) : Y("", !0),
-					ne.value ? Y("", !0) : (W(), G("div", Qm, [(W(!0), G(U, null, H(Ce.value, (e) => (W(), G(U, { key: e?.metadata.entity_id }, [e?.error ? (W(), G("p", $m, L(e.name) + ": " + L(e.error), 1)) : e?.pending ? (W(), G("p", eh, L(e.name) + ": " + L(a.value.entityPending), 1)) : Y("", !0)], 64))), 128))])),
-					ne.value ? (W(), G("div", th, [q(nc, {
+					ne.value ? Y("", !0) : (W(), G("div", Lh, [(W(!0), G(U, null, H(Ce.value, (e) => (W(), G(U, { key: e?.metadata.entity_id }, [e?.error ? (W(), G("p", Rh, L(e.name) + ": " + L(e.error), 1)) : e?.pending ? (W(), G("p", zh, L(e.name) + ": " + L(a.value.entityPending), 1)) : Y("", !0)], 64))), 128))])),
+					ne.value ? (W(), G("div", Bh, [q(qc, {
 						class: "electricity-actions",
 						"aria-busy": le.value
 					}, {
@@ -9052,14 +9449,14 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 							type: "button",
 							disabled: j.value || le.value || F.value?.pending,
 							onClick: He
-						}, L(le.value ? a.value.saving : a.value.done), 9, nh), K("button", {
+						}, L(le.value ? a.value.saving : a.value.done), 9, Vh), K("button", {
 							type: "button",
 							disabled: le.value || F.value?.pending,
 							onClick: Ve
-						}, L(a.value.cancel), 9, rh)]),
+						}, L(a.value.cancel), 9, Hh)]),
 						_: 1
-					}, 8, ["aria-busy"]), le.value ? (W(), G("p", ih, L(a.value.entityPending), 1)) : Y("", !0)])) : Y("", !0),
-					l.value && _.value ? (W(), G("div", ah, [q(qc, {
+					}, 8, ["aria-busy"]), le.value ? (W(), G("p", Uh, L(a.value.entityPending), 1)) : Y("", !0)])) : Y("", !0),
+					l.value && _.value ? (W(), G("div", Wh, [q(Nl, {
 						domain: "sensor",
 						"entity-key": "timed_charge_active_text"
 					})])) : Y("", !0),
@@ -9068,78 +9465,78 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 						class: "electricity-plan",
 						"aria-label": a.value.details
 					}, [
-						_.value && c.value === "dynamic" && !l.value ? (W(), G("h3", sh, [q(Z, {
+						_.value && c.value === "dynamic" && !l.value ? (W(), G("h3", Kh, [q(Z, {
 							name: "clock",
 							class: "heading-icon"
 						}), J(L(a.value.details), 1)])) : Y("", !0),
-						l.value ? Y("", !0) : (W(), G("dl", ch, [K("div", null, [K("dt", null, L(a.value.pvSummary), 1), K("dd", null, L(De.value), 1)])])),
-						_.value !== !0 || c.value === "time_of_use" || l.value ? (W(), yi(Fu, {
+						l.value ? Y("", !0) : (W(), G("dl", qh, [K("div", null, [K("dt", null, L(a.value.pvSummary), 1), K("dd", null, L(De.value), 1)])])),
+						_.value !== !0 || c.value === "time_of_use" || l.value ? (W(), yi(bd, {
 							key: 2,
 							hass: e.hass,
 							automatic: _.value
 						}, null, 8, ["hass", "automatic"])) : (W(), G(U, { key: 3 }, [
-							K("p", lh, L(R.value ?? (i.value ? "Der aktuelle Ladestatus ist unbekannt." : "The current charging status is unknown.")), 1),
-							be.value && B(r)?.entity("sensor", "price_charge_next_start")?.available ? (W(), yi(qc, {
+							K("p", Jh, L(R.value ?? (i.value ? "Der aktuelle Ladestatus ist unbekannt." : "The current charging status is unknown.")), 1),
+							be.value && B(r)?.entity("sensor", "price_charge_next_start")?.available ? (W(), yi(Nl, {
 								key: 0,
 								domain: "sensor",
 								"entity-key": "price_charge_next_start"
 							})) : Y("", !0),
-							be.value && xe.value !== null ? (W(), G("p", uh, [J(L(a.value.plannedPv) + ": ", 1), K("strong", null, L(xe.value) + " kWh", 1)])) : Y("", !0)
+							be.value && xe.value !== null ? (W(), G("p", Yh, [J(L(a.value.plannedPv) + ": ", 1), K("strong", null, L(xe.value) + " kWh", 1)])) : Y("", !0)
 						], 64))
-					], 8, oh)) : Y("", !0)
-				])) : (W(), G("section", dh, [K("h2", fh, [q(Z, {
+					], 8, Gh)) : Y("", !0)
+				])) : (W(), G("section", Xh, [K("h2", Zh, [q(Z, {
 					name: "plug",
 					badge: ""
 				}), J(L(a.value.charging), 1)]), K("p", null, L(i.value ? "Wähle unter „Tarif“ zuerst einen zeitvariablen oder dynamischen Stromtarif für die automatische Netzladung." : "Choose a time-of-use or dynamic tariff under Tariff to set up automatic grid charging."), 1)])),
-				!pe.value && m.value.length ? (W(), G("section", ph, [K("h2", mh, [q(Z, {
+				!pe.value && m.value.length ? (W(), G("section", Qh, [K("h2", $h, [q(Z, {
 					name: "sun",
 					badge: ""
-				}), J(L(i.value ? "Ladepause" : "Charging pause"), 1)]), (W(!0), G(U, null, H(m.value, ([e, t]) => (W(), yi(qc, {
+				}), J(L(i.value ? "Ladepause" : "Charging pause"), 1)]), (W(!0), G(U, null, H(m.value, ([e, t]) => (W(), yi(Nl, {
 					key: t,
 					domain: e,
 					"entity-key": t
 				}, null, 8, ["domain", "entity-key"]))), 128))])) : Y("", !0)
-			])) : s.value ? (W(), G("section", hh, [K("header", null, [K("h2", gh, [q(Z, {
+			])) : s.value ? (W(), G("section", eg, [K("header", null, [K("h2", tg, [q(Z, {
 				name: "plug",
 				badge: ""
-			}), J(L(a.value.charging), 1)]), K("button", _h, L(a.value.allLowTariffs), 1)]), K("p", null, L(a.value.timeOfUseRequired), 1)])) : Y("", !0),
-			d.value && pe.value ? (W(), G("p", vh, L(a.value.gross), 1)) : Y("", !0)
+			}), J(L(a.value.charging), 1)]), K("button", ng, L(a.value.allLowTariffs), 1)]), K("p", null, L(a.value.timeOfUseRequired), 1)])) : Y("", !0),
+			d.value && pe.value ? (W(), G("p", rg, L(a.value.gross), 1)) : Y("", !0)
 		]));
 	}
-}), [["styles", [".electricity-pause{align-content:start;gap:18px;display:grid}.electricity-pause h2{border-bottom:1px solid var(--divider-color,#ddd);padding-bottom:12px}.active-tariff-icon{color:var(--sax-muted)}.electricity-pause .entity-value{border-bottom:1px solid var(--divider-color,#ddd);padding-bottom:14px}.electricity-pause .entity-value:last-child{border:0;padding:0}.electricity-tariff-view{gap:16px;min-width:0;margin-top:12px;display:grid}.electricity-card{min-width:0;padding:16px 18px}.electricity-card h2{margin:0;font-size:18px}.electricity-card h3{margin:20px 0 10px;font-size:16px}.electricity-card p{margin:10px 0 0;line-height:1.6}.electricity-card button{font:inherit;cursor:pointer;border:1px solid var(--divider-color,#ddd);min-height:44px;color:var(--primary-color,#03a9f4);background:0 0;border-radius:7px;padding:8px 12px}.electricity-card button:disabled{opacity:.5;cursor:default}.electricity-card header,.electricity-tariff-bar__row{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;display:flex}.electricity-card header>.editor-actions{white-space:nowrap;flex-shrink:0}.electricity-active{flex-wrap:wrap;align-items:center;gap:10px;display:flex}.electricity-active>span,.electricity-muted{color:var(--secondary-text-color,#666)}.electricity-master{cursor:pointer;align-items:center;gap:10px;min-height:44px;display:flex}.electricity-master-status:empty{display:none}.electricity-master-status{border-left:3px solid var(--primary-color,#03a9f4);background:var(--secondary-background-color,#f5f5f5);padding:10px 14px;font-weight:500}.electricity-activation .electricity-master{margin-top:0;font-weight:600}.electricity-price-details{margin-top:16px}.electricity-master[aria-busy=true]{cursor:progress}.electricity-master input{width:22px;height:22px;accent-color:var(--primary-color,#03a9f4);flex-shrink:0}.electricity-choice{border-top:1px solid var(--divider-color,#ddd);margin-top:16px;padding-top:16px}.electricity-choice fieldset{border:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0;padding:0;display:grid}.electricity-choice fieldset>label{border:1px solid var(--divider-color,#ddd);cursor:pointer;border-radius:8px;gap:12px;padding:14px;display:flex}.electricity-choice input{accent-color:var(--primary-color,#03a9f4);flex-shrink:0;width:20px;height:20px}.electricity-choice strong,.electricity-choice small{display:block}.electricity-choice small{color:var(--secondary-text-color,#666);margin-top:5px;font-size:14px}.electricity-actions{margin-top:16px}.electricity-current-price{font-size:32px;font-weight:500;line-height:1.1!important}.electricity-current-price span{font-size:16px;font-weight:400}.electricity-days{gap:6px;margin-top:12px;display:flex}.electricity-days [aria-pressed=true]{background:var(--secondary-background-color,#eee);border-color:var(--primary-color,#03a9f4)}.electricity-day{margin:20px 0!important}.electricity-error{color:var(--error-color,#db4437)}.electricity-price-editor [aria-invalid=true]{border-color:var(--error-color,#db4437);outline:1px solid var(--error-color,#db4437)}.electricity-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px;display:grid}.electricity-fields>label{flex-direction:column;gap:6px;min-width:0;font-size:14px;display:flex}.electricity-fields input,.electricity-fields select{width:100%;min-width:0;min-height:44px;font:inherit;color:var(--primary-text-color,#222);background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#ccc);border-radius:6px;padding:10px}.electricity-price-editor fieldset{border:0;min-width:0;margin:0;padding:0}.electricity-price-advanced{border-top:1px solid var(--divider-color,#ddd);margin-top:16px;padding-top:12px}.electricity-price-advanced>summary{cursor:pointer;align-content:center;min-height:44px}.dynamic-charging-settings .entity-control,.electricity-charging-editor .entity-control{margin-top:12px}.electricity-price-details>summary{cursor:pointer;align-content:center;min-height:44px;font-size:14px;font-weight:500;display:list-item}.electricity-plan>.charge-plan{background:var(--sax-surface,var(--card-background-color,#fff));box-shadow:none;border:0;padding:16px 0 0}.electricity-sr-only{clip-path:inset(50%);width:1px;height:1px;position:absolute;overflow:hidden}@media (max-width:700px){.electricity-tariff-bar__row{flex-direction:column;align-items:flex-start}.electricity-fields,.electricity-choice fieldset{grid-template-columns:minmax(0,1fr)}.electricity-card{padding:16px}.electricity-card header{gap:10px}.electricity-current-price{font-size:28px}}.electricity-columns{align-items:start;gap:16px;min-width:0;display:grid}.electricity-card.electricity-tariff-bar{padding:10px 18px}.electricity-active{flex:1;width:100%}.electricity-active>:is(a,button){margin-left:auto}.electricity-tariff-bar__row{align-items:stretch}.electricity-active .section-link{font-size:14px}.electricity-active>strong{color:var(--primary-text-color,#212121)}.electricity-price-card{container:sax-tariff-prices/inline-size}.electricity-card.electricity-prices{border:0;border-radius:0;padding:0}.electricity-prices>header,.electricity-charging>header{border-bottom:1px solid var(--divider-color,#ddd);margin-bottom:14px;padding-bottom:12px}.electricity-card .electricity-current-price{margin:3px 0 0}.electricity-current{min-width:0}.electricity-prices>.electricity-current{margin:14px 0}.electricity-activation{background:var(--secondary-background-color,#f5f5f5);border-radius:8px;margin-bottom:12px;padding:8px 12px 12px}.electricity-activation>p{color:var(--secondary-text-color,#666);margin-top:2px}.electricity-summary-rows{margin:0}.electricity-summary-rows>div{border-bottom:1px solid var(--divider-color,#ddd);justify-content:space-between;align-items:center;gap:8px 16px;min-height:41px;padding:7px 0;display:flex}.electricity-summary-rows dt{color:var(--secondary-text-color,#666)}.electricity-summary-rows dd{text-align:right;overflow-wrap:anywhere;min-width:0;margin:0}.electricity-targets{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0;display:grid}.electricity-target{background:var(--secondary-background-color,#f5f5f5);border-radius:8px;flex-direction:column;gap:4px;min-width:0;padding:10px 12px;display:flex}.electricity-target>span{color:var(--secondary-text-color,#666);font-size:14px}.electricity-target>strong{overflow-wrap:anywhere;font-size:24px;font-weight:500}.electricity-charge-status .entity-value{padding:12px 0}:is(.electricity-plan:not(:has(>.electricity-pv-summary:first-child)),.electricity-price-details,.tou-charging-rules){border-top:1px solid var(--divider-color,#ddd);margin-top:10px;padding-top:0}.tou-charging-rules>summary{cursor:pointer;align-content:center;min-height:44px}.electricity-footnote{color:var(--secondary-text-color,#666);margin:0;font-size:13px}@container sax-content (width>=860px){.electricity-columns{grid-template-columns:minmax(0,1.14fr) minmax(0,1fr)}}@container sax-tariff-prices (width<=560px){.electricity-fields{grid-template-columns:minmax(0,1fr);gap:10px}}@container sax-content (width<=420px){.electricity-card.electricity-tariff-bar{padding-inline:14px}.electricity-active{grid-template-columns:auto minmax(0,1fr) auto;gap:2px 8px;display:grid}.electricity-active>.active-tariff-icon{grid-row:1/3}.electricity-active>:is(a,button){grid-area:1/3/3}}"]]]), bh = {
+}), [["styles", [".electricity-pause{align-content:start;gap:18px;display:grid}.electricity-pause h2{border-bottom:1px solid var(--divider-color,#ddd);padding-bottom:12px}.active-tariff-icon{color:var(--sax-muted)}.electricity-pause .entity-value{border-bottom:1px solid var(--divider-color,#ddd);padding-bottom:14px}.electricity-pause .entity-value:last-child{border:0;padding:0}.electricity-tariff-view{gap:16px;min-width:0;margin-top:12px;display:grid}.electricity-card{min-width:0;padding:16px 18px}.electricity-card h2{margin:0;font-size:18px}.electricity-card h3{margin:20px 0 10px;font-size:16px}.electricity-card p{margin:10px 0 0;line-height:1.6}.electricity-card button{font:inherit;cursor:pointer;border:1px solid var(--divider-color,#ddd);min-height:44px;color:var(--primary-color,#03a9f4);background:0 0;border-radius:7px;padding:8px 12px}.electricity-card button:disabled{opacity:.5;cursor:default}.electricity-card header,.electricity-tariff-bar__row{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;display:flex}.electricity-card header>.editor-actions{white-space:nowrap;flex-shrink:0}.electricity-active{flex-wrap:wrap;align-items:center;gap:10px;display:flex}.electricity-active>span,.electricity-muted{color:var(--secondary-text-color,#666)}.electricity-master{cursor:pointer;align-items:center;gap:10px;min-height:44px;display:flex}.electricity-master-status:empty{display:none}.electricity-master-status{border-left:3px solid var(--primary-color,#03a9f4);background:var(--secondary-background-color,#f5f5f5);padding:10px 14px;font-weight:500}.electricity-activation .electricity-master{margin-top:0;font-weight:600}.electricity-price-details{margin-top:16px}.electricity-master[aria-busy=true]{cursor:progress}.electricity-master input{width:22px;height:22px;accent-color:var(--primary-color,#03a9f4);flex-shrink:0}.electricity-choice{border-top:1px solid var(--divider-color,#ddd);margin-top:16px;padding-top:16px}.electricity-choice fieldset{border:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0;padding:0;display:grid}.electricity-choice fieldset>label{border:1px solid var(--divider-color,#ddd);cursor:pointer;border-radius:8px;gap:12px;padding:14px;display:flex}.electricity-choice input{accent-color:var(--primary-color,#03a9f4);flex-shrink:0;width:20px;height:20px}.electricity-choice strong,.electricity-choice small{display:block}.electricity-choice small{color:var(--secondary-text-color,#666);margin-top:5px;font-size:14px}.electricity-actions{margin-top:16px}.electricity-current-price{font-size:32px;font-weight:500;line-height:1.1!important}.electricity-current-price span{font-size:16px;font-weight:400}.electricity-days{gap:6px;margin-top:12px;display:flex}.electricity-days [aria-pressed=true]{background:var(--secondary-background-color,#eee);border-color:var(--primary-color,#03a9f4)}.electricity-day{margin:20px 0!important}.electricity-error{color:var(--error-color,#db4437)}.electricity-price-editor [aria-invalid=true]{border-color:var(--error-color,#db4437);outline:1px solid var(--error-color,#db4437)}.electricity-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px;display:grid}.electricity-fields>label{flex-direction:column;gap:6px;min-width:0;font-size:14px;display:flex}.electricity-fields input,.electricity-fields select{width:100%;min-width:0;min-height:44px;font:inherit;color:var(--primary-text-color,#222);background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#ccc);border-radius:6px;padding:10px}.electricity-price-editor fieldset{border:0;min-width:0;margin:0;padding:0}.electricity-price-advanced{border-top:1px solid var(--divider-color,#ddd);margin-top:16px;padding-top:12px}.electricity-price-advanced>summary{cursor:pointer;align-content:center;min-height:44px}.dynamic-charging-settings .entity-control,.electricity-charging-editor .entity-control{margin-top:12px}.electricity-price-details>summary{cursor:pointer;align-content:center;min-height:44px;font-size:14px;font-weight:500;display:list-item}.electricity-plan>.charge-plan{background:var(--sax-surface,var(--card-background-color,#fff));box-shadow:none;border:0;padding:16px 0 0}.electricity-sr-only{clip-path:inset(50%);width:1px;height:1px;position:absolute;overflow:hidden}@media (max-width:700px){.electricity-tariff-bar__row{flex-direction:column;align-items:flex-start}.electricity-fields,.electricity-choice fieldset{grid-template-columns:minmax(0,1fr)}.electricity-card{padding:16px}.electricity-card header{gap:10px}.electricity-current-price{font-size:28px}}.electricity-columns{align-items:start;gap:16px;min-width:0;display:grid}.electricity-card.electricity-tariff-bar{padding:10px 18px}.electricity-active{flex:1;width:100%}.electricity-active>:is(a,button){margin-left:auto}.electricity-tariff-bar__row{align-items:stretch}.electricity-active .section-link{font-size:14px}.electricity-active>strong{color:var(--primary-text-color,#212121)}.electricity-price-card{container:sax-tariff-prices/inline-size}.electricity-card.electricity-prices{border:0;border-radius:0;padding:0}.electricity-prices>header,.electricity-charging>header{border-bottom:1px solid var(--divider-color,#ddd);margin-bottom:14px;padding-bottom:12px}.electricity-card .electricity-current-price{margin:3px 0 0}.electricity-current{min-width:0}.electricity-prices>.electricity-current{margin:14px 0}.electricity-activation{background:var(--secondary-background-color,#f5f5f5);border-radius:8px;margin-bottom:12px;padding:8px 12px 12px}.electricity-activation>p{color:var(--secondary-text-color,#666);margin-top:2px}.electricity-summary-rows{margin:0}.electricity-summary-rows>div{border-bottom:1px solid var(--divider-color,#ddd);justify-content:space-between;align-items:center;gap:8px 16px;min-height:41px;padding:7px 0;display:flex}.electricity-summary-rows dt{color:var(--secondary-text-color,#666)}.electricity-summary-rows dd{text-align:right;overflow-wrap:anywhere;min-width:0;margin:0}.electricity-targets{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0;display:grid}.electricity-target{background:var(--secondary-background-color,#f5f5f5);border-radius:8px;flex-direction:column;gap:4px;min-width:0;padding:10px 12px;display:flex}.electricity-target>span{color:var(--secondary-text-color,#666);font-size:14px}.electricity-target>strong{overflow-wrap:anywhere;font-size:24px;font-weight:500}.electricity-charge-status .entity-value{padding:12px 0}:is(.electricity-plan:not(:has(>.electricity-pv-summary:first-child)),.electricity-price-details,.tou-charging-rules){border-top:1px solid var(--divider-color,#ddd);margin-top:10px;padding-top:0}.tou-charging-rules>summary{cursor:pointer;align-content:center;min-height:44px}.electricity-footnote{color:var(--secondary-text-color,#666);margin:0;font-size:13px}@container sax-content (width>=860px){.electricity-columns{grid-template-columns:minmax(0,1.14fr) minmax(0,1fr)}}@container sax-tariff-prices (width<=560px){.electricity-fields{grid-template-columns:minmax(0,1fr);gap:10px}}@container sax-content (width<=420px){.electricity-card.electricity-tariff-bar{padding-inline:14px}.electricity-active{grid-template-columns:auto minmax(0,1fr) auto;gap:2px 8px;display:grid}.electricity-active>.active-tariff-icon{grid-row:1/3}.electricity-active>:is(a,button){grid-area:1/3/3}}"]]]), ag = {
 	key: 0,
 	class: "year"
-}, xh = ["viewBox", "aria-label"], Sh = ["x", "y"], Ch = [
+}, og = ["viewBox", "aria-label"], sg = ["x", "y"], cg = [
 	"x2",
 	"y1",
 	"y2"
-], wh = ["x", "y"], Th = [
+], lg = ["x", "y"], ug = [
 	"x2",
 	"y1",
 	"y2"
-], Eh = ["x1", "x2"], Dh = ["x", "y"], Oh = ["x1", "x2"], kh = [
+], dg = ["x1", "x2"], fg = ["x", "y"], pg = ["x1", "x2"], mg = [
 	"y1",
 	"x2",
 	"y2",
 	"stroke",
 	"stroke-dasharray"
-], Ah = [
+], hg = [
 	"cx",
 	"cy",
 	"fill"
-], jh = {
+], gg = {
 	key: 1,
 	class: "selection"
-}, Mh = ["for"], Nh = ["for"], Ph = [
+}, _g = ["for"], vg = ["for"], yg = [
 	"id",
 	"max",
 	"aria-valuetext"
-], Fh = ["aria-label"], Ih = {
+], bg = ["aria-label"], xg = {
 	viewBox: "0 0 28 12",
 	width: "28",
 	height: "12",
 	"aria-hidden": "true"
-}, Lh = ["stroke", "stroke-dasharray"], Rh = 254, zh = 52, Bh = 26, Vh = 204, Hh = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}, Sg = ["stroke", "stroke-dasharray"], Cg = 254, wg = 52, Tg = 26, Eg = 204, Dg = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "TariffComparisonCostChart",
 	props: {
 		language: { type: String },
@@ -9247,11 +9644,11 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 			].map((r) => (e + r * (t - e)) * n);
 		});
 		function D(e) {
-			return zh + e / S.value * (y.value - zh);
+			return wg + e / S.value * (y.value - wg);
 		}
 		function O(e) {
 			let { low: t, high: n, scale: r } = w.value;
-			return Vh - (e / r - t) / (n - t) * 178;
+			return Eg - (e / r - t) / (n - t) * 178;
 		}
 		function k(e) {
 			let t = e.costAtConsumption(m.value, p.value);
@@ -9262,7 +9659,7 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 			ref: h,
 			class: "cost-chart"
 		}, [
-			e.reportPeriod ? Y("", !0) : (W(), G("fieldset", bh, [
+			e.reportPeriod ? Y("", !0) : (W(), G("fieldset", ag, [
 				K("legend", null, L(n.value.year), 1),
 				K("label", null, [jn(K("input", {
 					"onUpdate:modelValue": r[0] ||= (e) => d.value = e,
@@ -9278,74 +9675,74 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 				}, null, 512), [[to, d.value]]), J(" " + L(n.value.laterYears), 1)])
 			])),
 			(W(), G("svg", {
-				viewBox: `0 0 ${_.value} ${Rh}`,
+				viewBox: `0 0 ${_.value} ${Cg}`,
 				role: "img",
 				"aria-label": n.value.title
 			}, [
 				K("text", {
-					x: zh,
+					x: wg,
 					y: "14"
 				}, L(n.value.cost), 1),
 				K("text", {
-					x: (zh + y.value) / 2,
+					x: (wg + y.value) / 2,
 					y: 247,
 					"text-anchor": "middle"
-				}, L(n.value.consumption), 9, Sh),
+				}, L(n.value.consumption), 9, sg),
 				(W(!0), G(U, null, H(E.value, (e, t) => (W(), G("g", { key: t }, [K("line", {
 					class: "grid-line",
-					x1: zh,
+					x1: wg,
 					x2: y.value,
 					y1: O(e),
 					y2: O(e)
-				}, null, 8, Ch), K("text", {
+				}, null, 8, cg), K("text", {
 					x: 46,
 					y: O(e) + 4,
 					"text-anchor": "end"
-				}, L(b(e)), 9, wh)]))), 128)),
+				}, L(b(e)), 9, lg)]))), 128)),
 				w.value.low < 0 && w.value.high > 0 ? (W(), G("line", {
 					key: 0,
 					class: "zero-line",
-					x1: zh,
+					x1: wg,
 					x2: y.value,
 					y1: O(0),
 					y2: O(0)
-				}, null, 8, Th)) : Y("", !0),
+				}, null, 8, ug)) : Y("", !0),
 				(W(!0), G(U, null, H(T.value, (e) => (W(), G("g", { key: e }, [K("line", {
 					class: "grid-line",
 					x1: D(e),
 					x2: D(e),
-					y1: Bh,
-					y2: Vh
-				}, null, 8, Eh), K("text", {
+					y1: Tg,
+					y2: Eg
+				}, null, 8, dg), K("text", {
 					x: D(e),
 					y: 222,
 					"text-anchor": "middle"
-				}, L(b(e)), 9, Dh)]))), 128)),
+				}, L(b(e)), 9, fg)]))), 128)),
 				K("line", {
 					class: "cursor-line",
 					x1: D(m.value),
 					x2: D(m.value),
-					y1: Bh,
-					y2: Vh
-				}, null, 8, Oh),
+					y1: Tg,
+					y2: Eg
+				}, null, 8, pg),
 				(W(!0), G(U, null, H(C.value, ({ tariff: e, start: t, end: n, color: r, dash: i }) => (W(), G("g", { key: e.id }, [K("line", {
 					class: "tariff-line",
-					x1: zh,
+					x1: wg,
 					y1: O(t),
 					x2: y.value,
 					y2: O(n),
 					stroke: r,
 					"stroke-dasharray": i
-				}, null, 8, kh), K("circle", {
+				}, null, 8, mg), K("circle", {
 					cx: D(m.value),
 					cy: O(x(e, m.value)),
 					r: "3.5",
 					fill: r
-				}, null, 8, Ah)]))), 128))
-			], 8, xh)),
-			e.reportPeriod ? Y("", !0) : (W(), G("div", jh, [
-				K("label", { for: `${u}-consumption` }, L(n.value.selection), 9, Mh),
-				K("output", { for: `${u}-consumption` }, L(i.value.format(m.value)) + " kWh", 9, Nh),
+				}, null, 8, hg)]))), 128))
+			], 8, og)),
+			e.reportPeriod ? Y("", !0) : (W(), G("div", gg, [
+				K("label", { for: `${u}-consumption` }, L(n.value.selection), 9, _g),
+				K("output", { for: `${u}-consumption` }, L(i.value.format(m.value)) + " kWh", 9, vg),
 				jn(K("input", {
 					id: `${u}-consumption`,
 					"onUpdate:modelValue": r[2] ||= (e) => f.value = e,
@@ -9354,7 +9751,7 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 					max: S.value,
 					step: "any",
 					"aria-valuetext": `${i.value.format(m.value)} kWh`
-				}, null, 8, Ph), [[
+				}, null, 8, yg), [[
 					Qa,
 					f.value,
 					void 0,
@@ -9366,7 +9763,7 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 				role: "list",
 				"aria-label": n.value.selectedCosts
 			}, [(W(!0), G(U, null, H(C.value, ({ tariff: e, color: t, dash: n }) => (W(), G("li", { key: e.id }, [
-				(W(), G("svg", Ih, [K("line", {
+				(W(), G("svg", xg, [K("line", {
 					class: "tariff-line",
 					x1: "1",
 					y1: "6",
@@ -9374,31 +9771,31 @@ var Bf = { class: "dynamic-charging-settings" }, Vf = { class: "dynamic-charging
 					y2: "6",
 					stroke: t,
 					"stroke-dasharray": n
-				}, null, 8, Lh)])),
+				}, null, 8, Sg)])),
 				K("span", null, L(e.name), 1),
 				K("strong", null, L(k(e)), 1)
-			]))), 128))], 8, Fh)
+			]))), 128))], 8, bg)
 		], 512));
 	}
-}), [["styles", [".cost-chart[data-v-c5c2c9c4]{gap:12px;min-width:0;display:grid}.year[data-v-c5c2c9c4]{border:0;flex-wrap:wrap;column-gap:20px;min-width:0;margin:0;padding:0;display:flex}.year legend[data-v-c5c2c9c4],.selection label[data-v-c5c2c9c4]{padding:0;font-weight:500}.year label[data-v-c5c2c9c4]{cursor:pointer;align-items:center;gap:8px;min-height:44px;display:flex}.year input[data-v-c5c2c9c4]{width:20px;height:20px;margin:0}.cost-chart>svg[data-v-c5c2c9c4]{width:100%;display:block}svg text[data-v-c5c2c9c4]{fill:var(--secondary-text-color,#666);font:inherit;font-size:11px}.grid-line[data-v-c5c2c9c4],.zero-line[data-v-c5c2c9c4],.cursor-line[data-v-c5c2c9c4]{stroke:var(--divider-color,#ddd)}.zero-line[data-v-c5c2c9c4],.cursor-line[data-v-c5c2c9c4]{stroke:var(--secondary-text-color,#666)}.cursor-line[data-v-c5c2c9c4]{stroke-dasharray:3 4}.tariff-line[data-v-c5c2c9c4]{stroke-width:2.5px;stroke-linecap:round;vector-effect:non-scaling-stroke}.selection[data-v-c5c2c9c4]{flex-wrap:wrap;justify-content:space-between;gap:4px 16px;display:flex}.selection input[data-v-c5c2c9c4]{width:100%;min-height:44px;margin:0}.selection output[data-v-c5c2c9c4]{font-variant-numeric:tabular-nums}.selected-costs[data-v-c5c2c9c4]{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px 16px;margin:0;padding:0;list-style:none;display:grid}.selected-costs li[data-v-c5c2c9c4]{border-bottom:1px solid var(--divider-color,#ddd);overflow-wrap:anywhere;grid-template-columns:28px 1fr auto;align-items:center;gap:8px;padding-block:4px;display:grid}.selected-costs strong[data-v-c5c2c9c4]{font-variant-numeric:tabular-nums}"]], ["__scopeId", "data-v-c5c2c9c4"]]), Uh = 86400, Wh = {
+}), [["styles", [".cost-chart[data-v-c5c2c9c4]{gap:12px;min-width:0;display:grid}.year[data-v-c5c2c9c4]{border:0;flex-wrap:wrap;column-gap:20px;min-width:0;margin:0;padding:0;display:flex}.year legend[data-v-c5c2c9c4],.selection label[data-v-c5c2c9c4]{padding:0;font-weight:500}.year label[data-v-c5c2c9c4]{cursor:pointer;align-items:center;gap:8px;min-height:44px;display:flex}.year input[data-v-c5c2c9c4]{width:20px;height:20px;margin:0}.cost-chart>svg[data-v-c5c2c9c4]{width:100%;display:block}svg text[data-v-c5c2c9c4]{fill:var(--secondary-text-color,#666);font:inherit;font-size:11px}.grid-line[data-v-c5c2c9c4],.zero-line[data-v-c5c2c9c4],.cursor-line[data-v-c5c2c9c4]{stroke:var(--divider-color,#ddd)}.zero-line[data-v-c5c2c9c4],.cursor-line[data-v-c5c2c9c4]{stroke:var(--secondary-text-color,#666)}.cursor-line[data-v-c5c2c9c4]{stroke-dasharray:3 4}.tariff-line[data-v-c5c2c9c4]{stroke-width:2.5px;stroke-linecap:round;vector-effect:non-scaling-stroke}.selection[data-v-c5c2c9c4]{flex-wrap:wrap;justify-content:space-between;gap:4px 16px;display:flex}.selection input[data-v-c5c2c9c4]{width:100%;min-height:44px;margin:0}.selection output[data-v-c5c2c9c4]{font-variant-numeric:tabular-nums}.selected-costs[data-v-c5c2c9c4]{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px 16px;margin:0;padding:0;list-style:none;display:grid}.selected-costs li[data-v-c5c2c9c4]{border-bottom:1px solid var(--divider-color,#ddd);overflow-wrap:anywhere;grid-template-columns:28px 1fr auto;align-items:center;gap:8px;padding-block:4px;display:grid}.selected-costs strong[data-v-c5c2c9c4]{font-variant-numeric:tabular-nums}"]], ["__scopeId", "data-v-c5c2c9c4"]]), Og = 86400, kg = {
 	coefficient: 0n,
 	scale: 0
-}, Gh = {
+}, Ag = {
 	coefficient: 100n,
 	scale: 0
 };
-function Kh(e) {
+function jg(e) {
 	let t = e.trim();
 	return /^(?:[01]?\d|2[0-3])$/.test(t) ? `${t.padStart(2, "0")}:00` : ws(e);
 }
-function qh(e) {
+function Mg(e) {
 	let [t, n = "0"] = e.split("e"), [r, i = ""] = t.split(".");
 	return {
 		coefficient: BigInt(`${r || "0"}${i}`),
 		scale: i.length - Number(n)
 	};
 }
-function Jh(e, t = !1) {
+function Ng(e, t = !1) {
 	let n = e.trim().replace(",", ".");
 	return n ? n.length > 1e3 ? {
 		value: null,
@@ -9406,51 +9803,51 @@ function Jh(e, t = !1) {
 	} : /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(n) ? n.startsWith("-") ? {
 		value: null,
 		error: "negative"
-	} : Number.isFinite(Number(n)) ? { value: qh(n) } : {
+	} : Number.isFinite(Number(n)) ? { value: Mg(n) } : {
 		value: null,
 		error: "outOfRange"
 	} : {
 		value: null,
 		error: "invalidNumber"
-	} : t ? { value: Wh } : {
+	} : t ? { value: kg } : {
 		value: null,
 		error: "required"
 	};
 }
-function Yh(e) {
-	return Jh(e).error;
+function Pg(e) {
+	return Ng(e).error;
 }
-function Xh(e, t) {
+function Fg(e, t) {
 	let n = Math.max(e.scale, t.scale);
 	return {
 		coefficient: e.coefficient * 10n ** BigInt(n - e.scale) + t.coefficient * 10n ** BigInt(n - t.scale),
 		scale: n
 	};
 }
-function Zh(e, t) {
-	return Xh(e, {
+function Ig(e, t) {
+	return Fg(e, {
 		coefficient: -t.coefficient,
 		scale: t.scale
 	});
 }
-function Qh(e, t) {
+function Lg(e, t) {
 	return {
 		coefficient: e.coefficient * t.coefficient,
 		scale: e.scale + t.scale
 	};
 }
-function $h(e) {
+function Rg(e) {
 	return Number(`${e.coefficient}e${-e.scale}`);
 }
-function eg(e) {
-	if (e.scale <= 2) return $h(e);
+function zg(e) {
+	if (e.scale <= 2) return Rg(e);
 	let t = 10n ** BigInt(e.scale - 2), n = e.coefficient < 0n ? -1n : 1n;
-	return $h({
+	return Rg({
 		coefficient: (e.coefficient * n + t / 2n) / t * n,
 		scale: 2
 	});
 }
-function tg(e, t) {
+function Bg(e, t) {
 	e.sort((e, t) => e.start - t.start);
 	let n;
 	for (let r of e) {
@@ -9458,47 +9855,47 @@ function tg(e, t) {
 		(!n || r.end > n.end) && (n = r);
 	}
 }
-function ng(e, t) {
-	let n = Jh(e), r = Jh(t.price), i = Jh(t.baseFee), a = Jh(t.bonus, !0), o = { windowFields: [] };
+function Vg(e, t) {
+	let n = Ng(e), r = Ng(t.price), i = Ng(t.baseFee), a = Ng(t.bonus, !0), o = { windowFields: [] };
 	n.error && (o.annualConsumption = n.error), r.error && (o.price = r.error), i.error && (o.baseFee = i.error), a.error && (o.bonus = a.error);
-	let s = Gh, c = Wh;
+	let s = Ag, c = kg;
 	if (t.type === "time-of-use") {
 		t.windows.length === 0 && (o.windows = "missingWindow");
 		let e = [];
 		t.windows.forEach((t, n) => {
 			let r = {};
 			o.windowFields.push(r);
-			let i = $(Kh(t.start)), a = $(Kh(t.end));
+			let i = $(jg(t.start)), a = $(jg(t.end));
 			i === null && (r.start = t.start.trim() ? "invalidTime" : "required"), a === null && (r.end = t.end.trim() ? "invalidTime" : "required"), i !== null && a !== null && (i === a ? r.end = "sameTime" : i < a ? e.push({
 				start: i,
 				end: a,
 				windowIndex: n
 			}) : (e.push({
 				start: i,
-				end: Uh,
+				end: Og,
 				windowIndex: n
 			}), a > 0 && e.push({
 				start: 0,
 				end: a,
 				windowIndex: n
 			})));
-			let l = Jh(t.price);
+			let l = Ng(t.price);
 			l.error && (r.price = l.error);
-			let u = Jh(t.share);
-			u.error ? r.share = u.error : Zh(Gh, u.value).coefficient < 0n ? r.share = "shareTooHigh" : (s = Zh(s, u.value), l.value !== null && (c = Xh(c, Qh(l.value, u.value))));
-		}), tg(e, o.windowFields), s.coefficient < 0n && (o.windows = "totalShareTooHigh");
+			let u = Ng(t.share);
+			u.error ? r.share = u.error : Ig(Ag, u.value).coefficient < 0n ? r.share = "shareTooHigh" : (s = Ig(s, u.value), l.value !== null && (c = Fg(c, Lg(l.value, u.value))));
+		}), Bg(e, o.windowFields), s.coefficient < 0n && (o.windows = "totalShareTooHigh");
 	}
 	if (n.value === null || r.value === null || i.value === null || a.value === null || o.windows || o.windowFields.some((e) => Object.keys(e).length > 0)) return {
 		valid: !1,
 		errors: o
 	};
-	let l = Xh(Qh(r.value, s), c), u = {
+	let l = Fg(Lg(r.value, s), c), u = {
 		...l,
 		scale: l.scale + 4
-	}, d = Qh(n.value, u), f = {
+	}, d = Lg(n.value, u), f = {
 		...i.value,
 		coefficient: i.value.coefficient * (t.baseFeePeriod === "monthly" ? 12n : 1n)
-	}, p = Xh(d, f), m = eg(d), h = eg(f), g = eg(p);
+	}, p = Fg(d, f), m = zg(d), h = zg(f), g = zg(p);
 	if (Number.isFinite(m) || (o.price = "outOfRange"), Number.isFinite(h) || (o.baseFee = "outOfRange"), o.price || o.baseFee) return {
 		valid: !1,
 		errors: o
@@ -9507,34 +9904,34 @@ function ng(e, t) {
 		valid: !1,
 		errors: o
 	};
-	let _ = Zh(f, a.value);
+	let _ = Ig(f, a.value);
 	return {
 		valid: !0,
 		annualEnergyCost: m,
 		annualBaseFee: h,
 		annualCost: g,
-		firstYearCost: eg(Xh(d, _)),
-		bonus: eg(a.value),
-		standardShare: $h(s),
-		firstYearAtZero: $h(_),
-		standardAtZero: $h(f),
-		annualCostPerKwh: $h(u),
+		firstYearCost: zg(Fg(d, _)),
+		bonus: zg(a.value),
+		standardShare: Rg(s),
+		firstYearAtZero: Rg(_),
+		standardAtZero: Rg(f),
+		annualCostPerKwh: Rg(u),
 		costAtConsumption(e, t) {
 			if (!Number.isFinite(e) || e < 0) return null;
-			let n = eg(Xh(Qh(qh(String(e)), u), t ? _ : f));
+			let n = zg(Fg(Lg(Mg(String(e)), u), t ? _ : f));
 			return Number.isFinite(n) ? n : null;
 		}
 	};
 }
 //#endregion
 //#region src/components/TariffComparisonField.vue?vue&type=script&setup=true&lang.ts
-var rg = { class: "field" }, ig = ["for"], ag = [
+var Hg = { class: "field" }, Ug = ["for"], Wg = [
 	"id",
 	"inputmode",
 	"placeholder",
 	"aria-invalid",
 	"aria-describedby"
-], og = ["id"], sg = /* @__PURE__ */ Gn({
+], Gg = ["id"], Kg = /* @__PURE__ */ Gn({
 	__name: "TariffComparisonField",
 	props: /*@__PURE__*/ _r({
 		id: { type: String },
@@ -9549,11 +9946,11 @@ var rg = { class: "field" }, ig = ["for"], ag = [
 	setup(e) {
 		let t = e, n = Sr(e, "modelValue"), r = /* @__PURE__ */ z(!1), i = X(() => t.error && (r.value || n.value.trim()));
 		function a(e) {
-			let i = e.currentTarget, a = t.time ? Kh(i.value) : i.value;
+			let i = e.currentTarget, a = t.time ? jg(i.value) : i.value;
 			i.value !== a && (i.value = a), n.value = a, r.value = !0;
 		}
-		return (t, r) => (W(), G("div", rg, [
-			K("label", { for: e.id }, L(e.label), 9, ig),
+		return (t, r) => (W(), G("div", Hg, [
+			K("label", { for: e.id }, L(e.label), 9, Ug),
 			jn(K("input", {
 				id: e.id,
 				"onUpdate:modelValue": r[0] ||= (e) => n.value = e,
@@ -9563,21 +9960,21 @@ var rg = { class: "field" }, ig = ["for"], ag = [
 				"aria-describedby": i.value ? `${e.id}-error` : void 0,
 				onChange: a,
 				onBlur: a
-			}, null, 40, ag), [[Qa, n.value]]),
+			}, null, 40, Wg), [[Qa, n.value]]),
 			i.value ? (W(), G("span", {
 				key: 0,
 				id: `${e.id}-error`,
 				class: "error"
-			}, L(e.error), 9, og)) : Y("", !0)
+			}, L(e.error), 9, Gg)) : Y("", !0)
 		]));
 	}
-}), cg = ["lang"], lg = { class: "report-header" }, ug = {
+}), qg = ["lang"], Jg = { class: "report-header" }, Yg = {
 	key: 0,
 	class: "report-note"
-}, dg = { class: "report-consumption" }, fg = { class: "report-overview" }, pg = { scope: "col" }, mg = { scope: "col" }, hg = { scope: "col" }, gg = { scope: "col" }, _g = { scope: "col" }, vg = { scope: "col" }, yg = { scope: "row" }, bg = { class: "report-total" }, xg = { class: "report-total" }, Sg = ["aria-labelledby"], Cg = ["id"], wg = { class: "report-chart" }, Tg = { class: "report-chart" }, Eg = ["aria-labelledby"], Dg = ["id"], Og = ["aria-labelledby"], kg = ["id"], Ag = { class: "report-fields" }, jg = {
+}, Xg = { class: "report-consumption" }, Zg = { class: "report-overview" }, Qg = { scope: "col" }, $g = { scope: "col" }, e_ = { scope: "col" }, t_ = { scope: "col" }, n_ = { scope: "col" }, r_ = { scope: "col" }, i_ = { scope: "row" }, a_ = { class: "report-total" }, o_ = { class: "report-total" }, s_ = ["aria-labelledby"], c_ = ["id"], l_ = { class: "report-chart" }, u_ = { class: "report-chart" }, d_ = ["aria-labelledby"], f_ = ["id"], p_ = ["aria-labelledby"], m_ = ["id"], h_ = { class: "report-fields" }, g_ = {
 	key: 0,
 	class: "report-windows"
-}, Mg = { scope: "col" }, Ng = { scope: "col" }, Pg = { scope: "col" }, Fg = { scope: "col" }, Ig = /* @__PURE__ */ Gn({
+}, __ = { scope: "col" }, v_ = { scope: "col" }, y_ = { scope: "col" }, b_ = { scope: "col" }, x_ = /* @__PURE__ */ Gn({
 	__name: "TariffComparisonPrintReport",
 	props: {
 		language: { type: String },
@@ -9657,32 +10054,32 @@ var rg = { class: "field" }, ig = ["for"], ag = [
 			class: "tariff-comparison-print-report",
 			lang: e.language
 		}, [
-			K("header", lg, [K("div", null, [K("h1", null, L(n.value.title), 1), e.incompleteCount ? (W(), G("p", ug, L(n.value.incomplete) + ": " + L(a.value.format(e.incompleteCount)), 1)) : Y("", !0)]), K("dl", dg, [K("dt", null, L(n.value.consumption), 1), K("dd", null, L(a.value.format(e.annualConsumption)) + " kWh", 1)])]),
-			K("table", fg, [
+			K("header", Jg, [K("div", null, [K("h1", null, L(n.value.title), 1), e.incompleteCount ? (W(), G("p", Yg, L(n.value.incomplete) + ": " + L(a.value.format(e.incompleteCount)), 1)) : Y("", !0)]), K("dl", Xg, [K("dt", null, L(n.value.consumption), 1), K("dd", null, L(a.value.format(e.annualConsumption)) + " kWh", 1)])]),
+			K("table", Zg, [
 				K("caption", null, L(n.value.overview), 1),
 				K("thead", null, [K("tr", null, [
-					K("th", pg, L(n.value.tariff), 1),
-					K("th", mg, L(n.value.energyCost), 1),
-					K("th", hg, L(n.value.annualBaseFee), 1),
-					K("th", gg, L(n.value.bonus), 1),
-					K("th", _g, L(n.value.firstYear), 1),
-					K("th", vg, L(n.value.laterYears), 1)
+					K("th", Qg, L(n.value.tariff), 1),
+					K("th", $g, L(n.value.energyCost), 1),
+					K("th", e_, L(n.value.annualBaseFee), 1),
+					K("th", t_, L(n.value.bonus), 1),
+					K("th", n_, L(n.value.firstYear), 1),
+					K("th", r_, L(n.value.laterYears), 1)
 				])]),
 				K("tbody", null, [(W(!0), G(U, null, H(e.tariffs, ({ id: e, name: t, result: n }) => (W(), G("tr", { key: e }, [
-					K("th", yg, L(t), 1),
+					K("th", i_, L(t), 1),
 					K("td", null, L(o.value.format(n.annualEnergyCost)), 1),
 					K("td", null, L(o.value.format(n.annualBaseFee)), 1),
 					K("td", null, L(o.value.format(n.bonus ? -n.bonus : 0)), 1),
-					K("td", bg, L(o.value.format(n.firstYearCost)), 1),
-					K("td", xg, L(o.value.format(n.annualCost)), 1)
+					K("td", a_, L(o.value.format(n.firstYearCost)), 1),
+					K("td", o_, L(o.value.format(n.annualCost)), 1)
 				]))), 128))])
 			]),
 			K("section", {
 				class: "report-section",
 				"aria-labelledby": `${B(r)}-chart`
 			}, [
-				K("h2", { id: `${B(r)}-chart` }, L(n.value.costTrends), 9, Cg),
-				K("div", wg, [K("h3", null, L(n.value.firstYear), 1), q(Hh, {
+				K("h2", { id: `${B(r)}-chart` }, L(n.value.costTrends), 9, c_),
+				K("div", l_, [K("h3", null, L(n.value.firstYear), 1), q(Dg, {
 					"report-period": "first",
 					language: e.language,
 					"annual-consumption": e.annualConsumption,
@@ -9692,7 +10089,7 @@ var rg = { class: "field" }, ig = ["for"], ag = [
 					"annual-consumption",
 					"tariffs"
 				])]),
-				K("div", Tg, [K("h3", null, L(n.value.laterYears), 1), q(Hh, {
+				K("div", u_, [K("h3", null, L(n.value.laterYears), 1), q(Dg, {
 					"report-period": "later",
 					language: e.language,
 					"annual-consumption": e.annualConsumption,
@@ -9702,59 +10099,59 @@ var rg = { class: "field" }, ig = ["for"], ag = [
 					"annual-consumption",
 					"tariffs"
 				])])
-			], 8, Sg),
+			], 8, s_),
 			K("section", {
 				class: "report-section",
 				"aria-labelledby": `${B(r)}-details`
-			}, [K("h2", { id: `${B(r)}-details` }, L(n.value.details), 9, Dg), (W(!0), G(U, null, H(e.tariffs, ({ id: e, name: t, tariff: i }) => (W(), G("article", {
+			}, [K("h2", { id: `${B(r)}-details` }, L(n.value.details), 9, f_), (W(!0), G(U, null, H(e.tariffs, ({ id: e, name: t, tariff: i }) => (W(), G("article", {
 				key: e,
 				class: "report-tariff",
 				"aria-labelledby": `${B(r)}-${e}`
 			}, [
-				K("h3", { id: `${B(r)}-${e}` }, L(t), 9, kg),
-				K("dl", Ag, [
+				K("h3", { id: `${B(r)}-${e}` }, L(t), 9, m_),
+				K("dl", h_, [
 					K("div", null, [K("dt", null, L(n.value.type), 1), K("dd", null, L(i.type === "fixed" ? n.value.fixed : n.value.timeOfUse), 1)]),
 					K("div", null, [K("dt", null, L(i.type === "fixed" ? n.value.price : n.value.standardPrice), 1), K("dd", null, L(c(i.price)) + " ct/kWh", 1)]),
 					K("div", null, [K("dt", null, L(n.value.baseFee), 1), K("dd", null, L(c(i.baseFee)) + " " + L(i.baseFeePeriod === "monthly" ? n.value.monthly : n.value.yearly), 1)]),
 					K("div", null, [K("dt", null, L(n.value.bonus), 1), K("dd", null, L(c(i.bonus)) + " €", 1)])
 				]),
-				i.type === "time-of-use" ? (W(), G("table", jg, [
+				i.type === "time-of-use" ? (W(), G("table", g_, [
 					K("caption", null, L(n.value.windows), 1),
 					K("thead", null, [K("tr", null, [
-						K("th", Mg, L(n.value.start), 1),
-						K("th", Ng, L(n.value.end), 1),
-						K("th", Pg, L(n.value.windowPrice), 1),
-						K("th", Fg, L(n.value.share), 1)
+						K("th", __, L(n.value.start), 1),
+						K("th", v_, L(n.value.end), 1),
+						K("th", y_, L(n.value.windowPrice), 1),
+						K("th", b_, L(n.value.share), 1)
 					])]),
 					K("tbody", null, [(W(!0), G(U, null, H(i.windows, (e) => (W(), G("tr", { key: e.start }, [
-						K("td", null, L(B(Kh)(e.start)), 1),
-						K("td", null, L(B(Kh)(e.end)), 1),
+						K("td", null, L(B(jg)(e.start)), 1),
+						K("td", null, L(B(jg)(e.end)), 1),
 						K("td", null, L(c(e.price)), 1),
 						K("td", null, L(c(e.share)), 1)
 					]))), 128))])
 				])) : Y("", !0)
-			], 8, Og))), 128))], 8, Eg)
-		], 8, cg));
+			], 8, p_))), 128))], 8, d_)
+		], 8, qg));
 	}
-}), Lg = "@page{size:A4;margin:12mm 13mm}:root{--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light}body{margin:0}.tariff-comparison-print-report{--report-text:#14252d;--report-muted:#405760;--report-accent:#15566b;--report-line:#c7d5db;--report-tint:#edf4f7;color:var(--report-text);overflow-wrap:anywhere;-webkit-print-color-adjust:exact;-moz-print-color-adjust:exact;print-color-adjust:exact;background:#fff;font:10pt/1.35 system-ui,sans-serif}.tariff-comparison-print-report h1,.tariff-comparison-print-report h2,.tariff-comparison-print-report h3,.tariff-comparison-print-report p,.tariff-comparison-print-report dl,.tariff-comparison-print-report dd{margin:0}.tariff-comparison-print-report h2,.tariff-comparison-print-report h3{break-after:avoid-page}.tariff-comparison-print-report h1{font-size:24pt;font-weight:700;line-height:1.15}.tariff-comparison-print-report h2,.tariff-comparison-print-report .report-overview caption{color:var(--report-accent);font-size:13pt;font-weight:700}.tariff-comparison-print-report h3{font-size:10.5pt;font-weight:650}.tariff-comparison-print-report .report-header{border-bottom:1pt solid var(--report-accent);break-inside:avoid;justify-content:space-between;align-items:start;gap:6mm;margin-bottom:4mm;padding-bottom:3mm;display:flex}.tariff-comparison-print-report .report-header .report-note{color:var(--report-muted);margin-top:1.5mm;font-size:9pt}.tariff-comparison-print-report .report-consumption{text-align:end}.tariff-comparison-print-report dt{color:var(--report-muted);font-size:8.5pt}.tariff-comparison-print-report .report-consumption dd{color:var(--report-accent);font-size:14pt;font-weight:650}.tariff-comparison-print-report table{border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums;width:100%}.tariff-comparison-print-report caption{text-align:start;padding-bottom:1.5mm;font-weight:650}.tariff-comparison-print-report thead{background:var(--report-tint);display:table-header-group}.tariff-comparison-print-report tr{break-inside:avoid}.tariff-comparison-print-report th,.tariff-comparison-print-report td{border-bottom:.5pt solid var(--report-line);text-align:end;vertical-align:top;padding:1.5mm 2mm}.tariff-comparison-print-report .report-overview th:first-child{text-align:start;width:22%}.tariff-comparison-print-report .report-overview thead th{font-size:8.5pt}.tariff-comparison-print-report .report-overview th:nth-child(2){width:18%}.tariff-comparison-print-report .report-overview th,.tariff-comparison-print-report .report-overview td{padding-inline:1.5mm}.tariff-comparison-print-report .report-overview tbody{font-size:9pt}.tariff-comparison-print-report .report-total{font-weight:700}.tariff-comparison-print-report .report-section{margin-top:3.5mm}.tariff-comparison-print-report .report-chart{break-inside:avoid-page;margin-top:1.5mm}.tariff-comparison-print-report .cost-chart>svg{width:100%;height:auto;max-height:49mm;display:block}.tariff-comparison-print-report svg text{fill:var(--report-muted);font:11px system-ui,sans-serif}.tariff-comparison-print-report .grid-line{stroke:var(--report-line)}.tariff-comparison-print-report .zero-line,.tariff-comparison-print-report .cursor-line{stroke:var(--report-muted)}.tariff-comparison-print-report .cursor-line{stroke-dasharray:3 4}.tariff-comparison-print-report .tariff-line{stroke-width:2.5px;stroke-linecap:round;vector-effect:non-scaling-stroke}.tariff-comparison-print-report .selected-costs{grid-template-columns:repeat(3,minmax(0,1fr));gap:1mm 4mm;margin:0;padding:0;font-size:8.5pt;list-style:none;display:grid}.tariff-comparison-print-report .selected-costs li{border-bottom:.5pt solid var(--report-line);break-inside:avoid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:1.5mm;display:grid}.tariff-comparison-print-report .selected-costs strong{font-variant-numeric:tabular-nums}.tariff-comparison-print-report .report-tariff{border-top:.5pt solid var(--report-line);break-inside:avoid-page;margin-top:2.5mm;padding-top:2mm}.tariff-comparison-print-report .report-fields{break-inside:avoid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2mm;margin-top:1.5mm;display:grid}.tariff-comparison-print-report .report-windows{margin-top:2mm;font-size:9pt}.tariff-comparison-print-report .report-windows th,.tariff-comparison-print-report .report-windows td{padding-block:1.2mm}.tariff-comparison-print-report .report-windows th:nth-child(-n+2),.tariff-comparison-print-report .report-windows td:nth-child(-n+2){text-align:start}@media screen{body{background:#e5eef1;padding:12px}.tariff-comparison-print-report{max-width:184mm;margin-inline:auto;padding:clamp(12px,3vw,12mm);box-shadow:0 2px 14px #172e3926}.tariff-print-action{color:#fff;cursor:pointer;background:#15566b;border:1px solid #15566b;border-radius:6px;min-height:44px;margin:0 auto 12px;padding:6px 18px;font:600 11pt system-ui,sans-serif;display:block}}@media print{.tariff-print-action{display:none}}", Rg = 200, zg = "sax_power/dashboard/tariff_comparison", Bg = /* @__PURE__ */ new WeakMap();
-function Vg(e) {
+}), S_ = "@page{size:A4;margin:12mm 13mm}:root{--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light}body{margin:0}.tariff-comparison-print-report{--report-text:#14252d;--report-muted:#405760;--report-accent:#15566b;--report-line:#c7d5db;--report-tint:#edf4f7;color:var(--report-text);overflow-wrap:anywhere;-webkit-print-color-adjust:exact;-moz-print-color-adjust:exact;print-color-adjust:exact;background:#fff;font:10pt/1.35 system-ui,sans-serif}.tariff-comparison-print-report h1,.tariff-comparison-print-report h2,.tariff-comparison-print-report h3,.tariff-comparison-print-report p,.tariff-comparison-print-report dl,.tariff-comparison-print-report dd{margin:0}.tariff-comparison-print-report h2,.tariff-comparison-print-report h3{break-after:avoid-page}.tariff-comparison-print-report h1{font-size:24pt;font-weight:700;line-height:1.15}.tariff-comparison-print-report h2,.tariff-comparison-print-report .report-overview caption{color:var(--report-accent);font-size:13pt;font-weight:700}.tariff-comparison-print-report h3{font-size:10.5pt;font-weight:650}.tariff-comparison-print-report .report-header{border-bottom:1pt solid var(--report-accent);break-inside:avoid;justify-content:space-between;align-items:start;gap:6mm;margin-bottom:4mm;padding-bottom:3mm;display:flex}.tariff-comparison-print-report .report-header .report-note{color:var(--report-muted);margin-top:1.5mm;font-size:9pt}.tariff-comparison-print-report .report-consumption{text-align:end}.tariff-comparison-print-report dt{color:var(--report-muted);font-size:8.5pt}.tariff-comparison-print-report .report-consumption dd{color:var(--report-accent);font-size:14pt;font-weight:650}.tariff-comparison-print-report table{border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums;width:100%}.tariff-comparison-print-report caption{text-align:start;padding-bottom:1.5mm;font-weight:650}.tariff-comparison-print-report thead{background:var(--report-tint);display:table-header-group}.tariff-comparison-print-report tr{break-inside:avoid}.tariff-comparison-print-report th,.tariff-comparison-print-report td{border-bottom:.5pt solid var(--report-line);text-align:end;vertical-align:top;padding:1.5mm 2mm}.tariff-comparison-print-report .report-overview th:first-child{text-align:start;width:22%}.tariff-comparison-print-report .report-overview thead th{font-size:8.5pt}.tariff-comparison-print-report .report-overview th:nth-child(2){width:18%}.tariff-comparison-print-report .report-overview th,.tariff-comparison-print-report .report-overview td{padding-inline:1.5mm}.tariff-comparison-print-report .report-overview tbody{font-size:9pt}.tariff-comparison-print-report .report-total{font-weight:700}.tariff-comparison-print-report .report-section{margin-top:3.5mm}.tariff-comparison-print-report .report-chart{break-inside:avoid-page;margin-top:1.5mm}.tariff-comparison-print-report .cost-chart>svg{width:100%;height:auto;max-height:49mm;display:block}.tariff-comparison-print-report svg text{fill:var(--report-muted);font:11px system-ui,sans-serif}.tariff-comparison-print-report .grid-line{stroke:var(--report-line)}.tariff-comparison-print-report .zero-line,.tariff-comparison-print-report .cursor-line{stroke:var(--report-muted)}.tariff-comparison-print-report .cursor-line{stroke-dasharray:3 4}.tariff-comparison-print-report .tariff-line{stroke-width:2.5px;stroke-linecap:round;vector-effect:non-scaling-stroke}.tariff-comparison-print-report .selected-costs{grid-template-columns:repeat(3,minmax(0,1fr));gap:1mm 4mm;margin:0;padding:0;font-size:8.5pt;list-style:none;display:grid}.tariff-comparison-print-report .selected-costs li{border-bottom:.5pt solid var(--report-line);break-inside:avoid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:1.5mm;display:grid}.tariff-comparison-print-report .selected-costs strong{font-variant-numeric:tabular-nums}.tariff-comparison-print-report .report-tariff{border-top:.5pt solid var(--report-line);break-inside:avoid-page;margin-top:2.5mm;padding-top:2mm}.tariff-comparison-print-report .report-fields{break-inside:avoid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2mm;margin-top:1.5mm;display:grid}.tariff-comparison-print-report .report-windows{margin-top:2mm;font-size:9pt}.tariff-comparison-print-report .report-windows th,.tariff-comparison-print-report .report-windows td{padding-block:1.2mm}.tariff-comparison-print-report .report-windows th:nth-child(-n+2),.tariff-comparison-print-report .report-windows td:nth-child(-n+2){text-align:start}@media screen{body{background:#e5eef1;padding:12px}.tariff-comparison-print-report{max-width:184mm;margin-inline:auto;padding:clamp(12px,3vw,12mm);box-shadow:0 2px 14px #172e3926}.tariff-print-action{color:#fff;cursor:pointer;background:#15566b;border:1px solid #15566b;border-radius:6px;min-height:44px;margin:0 auto 12px;padding:6px 18px;font:600 11pt system-ui,sans-serif;display:block}}@media print{.tariff-print-action{display:none}}", C_ = 200, w_ = "sax_power/dashboard/tariff_comparison", T_ = /* @__PURE__ */ new WeakMap();
+function E_(e) {
 	return typeof e == "object" && !!e;
 }
-function Hg(e) {
-	return Vg(e) && typeof e.start == "string" && typeof e.end == "string" && typeof e.price == "string" && typeof e.share == "string";
+function D_(e) {
+	return E_(e) && typeof e.start == "string" && typeof e.end == "string" && typeof e.price == "string" && typeof e.share == "string";
 }
-function Ug(e) {
-	return Vg(e) && typeof e.name == "string" && typeof e.number == "number" && Number.isSafeInteger(e.number) && e.number > 0 && (e.type === "fixed" || e.type === "time-of-use") && (e.baseFeePeriod === "monthly" || e.baseFeePeriod === "yearly") && typeof e.price == "string" && typeof e.baseFee == "string" && typeof e.bonus == "string" && Array.isArray(e.windows) && e.windows.every(Hg);
+function O_(e) {
+	return E_(e) && typeof e.name == "string" && typeof e.number == "number" && Number.isSafeInteger(e.number) && e.number > 0 && (e.type === "fixed" || e.type === "time-of-use") && (e.baseFeePeriod === "monthly" || e.baseFeePeriod === "yearly") && typeof e.price == "string" && typeof e.baseFee == "string" && typeof e.bonus == "string" && Array.isArray(e.windows) && e.windows.every(D_);
 }
-function Wg(e) {
-	if (!Vg(e) || typeof e.revision != "string" || typeof e.annual_consumption != "string" || !Array.isArray(e.tariffs) || !e.tariffs.every(Ug)) throw Error("Invalid tariff comparison response");
+function k_(e) {
+	if (!E_(e) || typeof e.revision != "string" || typeof e.annual_consumption != "string" || !Array.isArray(e.tariffs) || !e.tariffs.every(O_)) throw Error("Invalid tariff comparison response");
 	return {
 		revision: e.revision,
 		annualConsumption: e.annual_consumption,
 		tariffs: e.tariffs.slice(0, 4)
 	};
 }
-function Gg(e, t, n, r) {
+function A_(e, t, n, r) {
 	let i = X(() => !!(t && e()?.callWS)), a = /* @__PURE__ */ z(), o = X(() => i.value && a.value !== !1 && e()?.connected !== !1), s = /* @__PURE__ */ z("ready"), c = X(() => i.value ? o.value ? s.value : "offline" : "local"), l, u, d = 0, f = 0, p = !1, m = !1, h = !1, g, _;
 	function v() {
 		clearTimeout(_), _ = void 0;
@@ -9765,7 +10162,7 @@ function Gg(e, t, n, r) {
 				o.value && !u && l !== void 0 && d !== f ? x() : g?.();
 				return;
 			}
-			o.value && (u ? s.value = u : l === void 0 ? b("initial") : d === f ? s.value !== "saved" && (s.value = "ready") : (s.value = "pending", _ = setTimeout(() => void x(), Rg)));
+			o.value && (u ? s.value = u : l === void 0 ? b("initial") : d === f ? s.value !== "saved" && (s.value = "ready") : (s.value = "pending", _ = setTimeout(() => void x(), C_)));
 		}
 	}
 	async function b(n) {
@@ -9773,13 +10170,13 @@ function Gg(e, t, n, r) {
 		let i = d;
 		m = !0, s.value = "loading";
 		try {
-			let a = e(), s = Bg.get(a.connection ?? a);
+			let a = e(), s = T_.get(a.connection ?? a);
 			if (s) {
 				let e = [...s].filter((e) => e.entryId === t);
 				if (e.length && await Promise.all(e.map((e) => e.done)), !o.value || h && d === f) return;
 			}
-			let c = Wg(await a.callWS({
-				type: `${zg}/get`,
+			let c = k_(await a.callWS({
+				type: `${w_}/get`,
 				entry_id: t
 			}));
 			if (l = c.revision, u = void 0, n === "stored" ? d === i : n === "initial" && d === f) {
@@ -9801,15 +10198,15 @@ function Gg(e, t, n, r) {
 		let r = d, i = n();
 		m = !0, s.value = "saving";
 		try {
-			l = Wg(await e().callWS({
-				type: `${zg}/save`,
+			l = k_(await e().callWS({
+				type: `${w_}/save`,
 				entry_id: t,
 				revision: l,
 				annual_consumption: i.annualConsumption,
 				tariffs: i.tariffs
 			})).revision, f = r, s.value = "saved";
 		} catch (e) {
-			Vg(e) && e.code === "conflict" ? u = "conflict" : o.value && (u = "saveError");
+			E_(e) && e.code === "conflict" ? u = "conflict" : o.value && (u = "saveError");
 		} finally {
 			m = !1, y();
 		}
@@ -9839,8 +10236,8 @@ function Gg(e, t, n, r) {
 		h = !0, v();
 		let n = e();
 		if (n && t && o.value && d !== f) {
-			let e = n.connection ?? n, r = Bg.get(e) ?? /* @__PURE__ */ new Set();
-			Bg.set(e, r);
+			let e = n.connection ?? n, r = T_.get(e) ?? /* @__PURE__ */ new Set();
+			T_.set(e, r);
 			let i = new Promise((e) => {
 				g = e;
 			}), a = {
@@ -9848,7 +10245,7 @@ function Gg(e, t, n, r) {
 				done: i
 			};
 			r.add(a), i.then(() => {
-				r.delete(a), r.size || Bg.delete(e);
+				r.delete(a), r.size || T_.delete(e);
 			});
 		}
 		y();
@@ -9861,44 +10258,44 @@ function Gg(e, t, n, r) {
 }
 //#endregion
 //#region src/views/TariffComparisonView.vue?vue&type=script&setup=true&lang.ts
-var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg = { class: "actions" }, Yg = ["disabled", "aria-describedby"], Xg = [
+var j_ = { class: "comparison-tools sax-card" }, M_ = { class: "toolbar" }, N_ = { class: "actions" }, P_ = ["disabled", "aria-describedby"], F_ = [
 	"aria-expanded",
 	"aria-controls",
 	"disabled"
-], Zg = ["disabled", "aria-busy"], Qg = ["disabled"], $g = {
+], I_ = ["disabled", "aria-busy"], L_ = ["disabled"], R_ = {
 	key: 0,
 	class: "hint"
-}, e_ = {
+}, z_ = {
 	key: 1,
 	class: "hint"
-}, t_ = ["id"], n_ = {
+}, B_ = ["id"], V_ = {
 	key: 3,
 	class: "storage"
-}, r_ = ["role"], i_ = {
+}, H_ = ["role"], U_ = {
 	key: 0,
 	class: "actions"
-}, a_ = {
+}, W_ = {
 	key: 4,
 	class: "error",
 	role: "alert"
-}, o_ = ["id"], s_ = {
+}, G_ = ["id"], K_ = {
 	key: 1,
 	class: "hint",
 	role: "status"
-}, c_ = {
+}, q_ = {
 	key: 2,
 	class: "tariffs"
-}, l_ = ["aria-labelledby"], u_ = { class: "card-header" }, d_ = ["id"], f_ = ["onClick"], p_ = { class: "fields" }, m_ = { class: "field" }, h_ = ["for"], g_ = ["id", "onUpdate:modelValue"], __ = { class: "field" }, v_ = ["for"], y_ = [
+}, J_ = ["aria-labelledby"], Y_ = { class: "card-header" }, X_ = ["id"], Z_ = ["onClick"], Q_ = { class: "fields" }, $_ = { class: "field" }, ev = ["for"], tv = ["id", "onUpdate:modelValue"], nv = { class: "field" }, rv = ["for"], iv = [
 	"id",
 	"onUpdate:modelValue",
 	"onChange"
-], b_ = { value: "fixed" }, x_ = { value: "time-of-use" }, S_ = {
+], av = { value: "fixed" }, ov = { value: "time-of-use" }, sv = {
 	key: 0,
 	class: "field"
-}, C_ = ["for"], w_ = ["id", "onUpdate:modelValue"], T_ = { value: "monthly" }, E_ = { value: "yearly" }, D_ = { class: "hint" }, O_ = { class: "window-row" }, k_ = { class: "fields window-fields" }, A_ = { class: "actions window-actions" }, j_ = ["aria-label", "onClick"], M_ = ["aria-label", "onClick"], N_ = {
+}, cv = ["for"], lv = ["id", "onUpdate:modelValue"], uv = { value: "monthly" }, dv = { value: "yearly" }, fv = { class: "hint" }, pv = { class: "window-row" }, mv = { class: "fields window-fields" }, hv = { class: "actions window-actions" }, gv = ["aria-label", "onClick"], _v = ["aria-label", "onClick"], vv = {
 	key: 0,
 	class: "error"
-}, P_ = ["id", "onClick"], F_ = ["aria-labelledby"], I_ = ["id"], L_ = { class: "card-heading" }, R_ = { scope: "col" }, z_ = { key: 0 }, B_ = { scope: "row" }, V_ = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}, yv = ["id", "onClick"], bv = ["aria-labelledby"], xv = ["id"], Sv = { class: "card-heading" }, Cv = { scope: "col" }, wv = { key: 0 }, Tv = { scope: "row" }, Ev = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "TariffComparisonView",
 	props: {
 		language: { type: String },
@@ -10070,7 +10467,7 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 				}))
 			})), h.value = !1, v.value = void 0;
 		}
-		let b = Gg(() => t.hass, t.storageScope, () => ({
+		let b = A_(() => t.hass, t.storageScope, () => ({
 			annualConsumption: f.value,
 			tariffs: p.value.map(({ id: e, windows: t, ...n }) => ({
 				...n,
@@ -10088,7 +10485,7 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 		let C = X(() => p.value.map((e) => ({
 			tariff: e,
 			name: e.name.trim() || `${r.value.tariff} ${e.number}`,
-			result: ng(f.value, e)
+			result: Vg(f.value, e)
 		}))), w = X(() => C.value.flatMap(({ tariff: e, name: t, result: n }) => n.valid ? [{
 			id: e.id,
 			tariff: e,
@@ -10101,7 +10498,7 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 			standardAtZero: n.standardAtZero,
 			annualCostPerKwh: n.annualCostPerKwh,
 			costAtConsumption: n.costAtConsumption
-		}))), E = X(() => Number(f.value.replace(",", "."))), D = `${s}-consumption`, O = X(() => M(Yh(f.value))), k = [
+		}))), E = X(() => Number(f.value.replace(",", "."))), D = `${s}-consumption`, O = X(() => M(Pg(f.value))), k = [
 			"standardShare",
 			"annualEnergyCost",
 			"annualBaseFee",
@@ -10186,7 +10583,7 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 				let a = i.createElement("meta");
 				a.name = "viewport", a.content = "width=device-width, initial-scale=1";
 				let o = i.createElement("style");
-				o.textContent = Lg, i.head.append(a, o);
+				o.textContent = S_, i.head.append(a, o);
 				let s = i.createElement("button");
 				s.type = "button", s.className = "tariff-print-action", s.textContent = r.value.printAction, s.addEventListener("click", () => e.print()), i.body.replaceChildren(s, i.importNode(n, !0)), e.opener = null, e.focus(), e.print();
 			} catch {
@@ -10200,8 +10597,8 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 			ref: c,
 			class: "tariff-comparison-view"
 		}, [
-			K("div", Kg, [
-				K("div", qg, [q(sg, {
+			K("div", j_, [
+				K("div", M_, [q(Kg, {
 					id: D,
 					modelValue: f.value,
 					"onUpdate:modelValue": n[0] ||= (e) => f.value = e,
@@ -10212,7 +10609,7 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 					"modelValue",
 					"label",
 					"error"
-				]), K("div", Jg, [
+				]), K("div", N_, [
 					K("button", {
 						ref_key: "addButton",
 						ref: l,
@@ -10221,7 +10618,7 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 						disabled: m.value,
 						"aria-describedby": m.value ? `${s}-limit` : void 0,
 						onClick: N
-					}, [q(Z, { name: "plus" }), J(L(r.value.addTariff), 1)], 8, Yg),
+					}, [q(Z, { name: "plus" }), J(L(r.value.addTariff), 1)], 8, P_),
 					p.value.length ? (W(), G("button", {
 						key: 0,
 						type: "button",
@@ -10229,31 +10626,31 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 						"aria-controls": `${s}-cost-chart`,
 						disabled: !h.value && !T.value.length,
 						onClick: n[1] ||= (e) => h.value = !h.value
-					}, [q(Z, { name: "chart" }), J(L(r.value.costChart), 1)], 8, Xg)) : Y("", !0),
+					}, [q(Z, { name: "chart" }), J(L(r.value.costChart), 1)], 8, F_)) : Y("", !0),
 					p.value.length ? (W(), G("button", {
 						key: 1,
 						type: "button",
 						disabled: _.value || !w.value.length,
 						"aria-busy": _.value,
 						onClick: ae
-					}, [q(Z, { name: "download" }), J(L(_.value ? r.value.preparingPdf : r.value.exportPdf), 1)], 8, Zg)) : Y("", !0),
+					}, [q(Z, { name: "download" }), J(L(_.value ? r.value.preparingPdf : r.value.exportPdf), 1)], 8, I_)) : Y("", !0),
 					K("button", {
 						type: "button",
 						disabled: !p.value.length,
 						onClick: ie
-					}, L(r.value.reset), 9, Qg)
+					}, L(r.value.reset), 9, L_)
 				])]),
-				p.value.length ? (W(), G("p", e_, L(r.value.pricesHint), 1)) : (W(), G("p", $g, L(r.value.noTariffs), 1)),
+				p.value.length ? (W(), G("p", z_, L(r.value.pricesHint), 1)) : (W(), G("p", R_, L(r.value.noTariffs), 1)),
 				m.value ? (W(), G("p", {
 					key: 2,
 					id: `${s}-limit`,
 					class: "hint",
 					role: "status"
-				}, L(r.value.tariffLimit(B(4))), 9, t_)) : Y("", !0),
-				B(x) !== "local" && B(x) !== "ready" ? (W(), G("div", n_, [K("p", {
+				}, L(r.value.tariffLimit(B(4))), 9, B_)) : Y("", !0),
+				B(x) !== "local" && B(x) !== "ready" ? (W(), G("div", V_, [K("p", {
 					class: I(S.value ? "error" : "hint"),
 					role: S.value ? "alert" : "status"
-				}, L(r.value.storage[B(x)]), 11, r_), S.value ? (W(), G("div", i_, [K("button", {
+				}, L(r.value.storage[B(x)]), 11, H_), S.value ? (W(), G("div", U_, [K("button", {
 					type: "button",
 					onClick: n[2] ||= (...e) => B(b).retry && B(b).retry(...e)
 				}, L(B(x) === "conflict" ? r.value.keepDraft : r.value.retry), 1), B(x) === "conflict" ? (W(), G("button", {
@@ -10261,14 +10658,14 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 					type: "button",
 					onClick: n[3] ||= (...e) => B(b).acceptStored && B(b).acceptStored(...e)
 				}, L(r.value.loadStored), 1)) : Y("", !0)])) : Y("", !0)])) : Y("", !0),
-				v.value ? (W(), G("p", a_, L(r.value[v.value]), 1)) : Y("", !0)
+				v.value ? (W(), G("p", W_, L(r.value[v.value]), 1)) : Y("", !0)
 			]),
 			_.value ? (W(), G("div", {
 				key: 0,
 				ref_key: "printContent",
 				ref: g,
 				hidden: ""
-			}, [q(Ig, {
+			}, [q(x_, {
 				language: e.language,
 				"annual-consumption": E.value,
 				tariffs: w.value,
@@ -10283,7 +10680,7 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 				key: 1,
 				class: "comparison-chart sax-card",
 				id: `${s}-cost-chart`
-			}, [h.value && T.value.length ? (W(), yi(Hh, {
+			}, [h.value && T.value.length ? (W(), yi(Dg, {
 				key: 0,
 				language: e.language,
 				"annual-consumption": E.value,
@@ -10292,33 +10689,33 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 				"language",
 				"annual-consumption",
 				"tariffs"
-			])) : h.value ? (W(), G("p", s_, L(r.value.noValidTariffs), 1)) : Y("", !0)], 8, o_)), [[fa, h.value]]) : Y("", !0),
-			p.value.length ? (W(), G("div", c_, [(W(!0), G(U, null, H(C.value, ({ tariff: e, name: t, result: n }) => (W(), G("article", {
+			])) : h.value ? (W(), G("p", K_, L(r.value.noValidTariffs), 1)) : Y("", !0)], 8, G_)), [[fa, h.value]]) : Y("", !0),
+			p.value.length ? (W(), G("div", q_, [(W(!0), G(U, null, H(C.value, ({ tariff: e, name: t, result: n }) => (W(), G("article", {
 				key: e.id,
 				class: "tariff sax-card",
 				"aria-labelledby": `${e.id}-heading`
 			}, [
-				K("div", u_, [K("h2", {
+				K("div", Y_, [K("h2", {
 					class: "card-heading",
 					id: `${e.id}-heading`
 				}, [q(Z, {
 					name: "tariff",
 					badge: ""
-				}), J(L(t), 1)], 8, d_), K("button", {
+				}), J(L(t), 1)], 8, X_), K("button", {
 					type: "button",
 					onClick: (t) => P(e)
-				}, L(r.value.removeTariff), 9, f_)]),
-				K("div", p_, [
-					K("div", m_, [K("label", { for: `${e.id}-name` }, L(r.value.name), 9, h_), jn(K("input", {
+				}, L(r.value.removeTariff), 9, Z_)]),
+				K("div", Q_, [
+					K("div", $_, [K("label", { for: `${e.id}-name` }, L(r.value.name), 9, ev), jn(K("input", {
 						id: `${e.id}-name`,
 						"onUpdate:modelValue": (t) => e.name = t
-					}, null, 8, g_), [[Qa, e.name]])]),
-					K("div", __, [K("label", { for: `${e.id}-type` }, L(r.value.type), 9, v_), jn(K("select", {
+					}, null, 8, tv), [[Qa, e.name]])]),
+					K("div", nv, [K("label", { for: `${e.id}-type` }, L(r.value.type), 9, rv), jn(K("select", {
 						id: `${e.id}-type`,
 						"onUpdate:modelValue": (t) => e.type = t,
 						onChange: (t) => ne(e)
-					}, [K("option", b_, L(r.value.fixed), 1), K("option", x_, L(r.value.timeOfUse), 1)], 40, y_), [[no, e.type]])]),
-					(W(), G(U, null, H(A, (t) => (W(), G(U, { key: t }, [q(sg, {
+					}, [K("option", av, L(r.value.fixed), 1), K("option", ov, L(r.value.timeOfUse), 1)], 40, iv), [[no, e.type]])]),
+					(W(), G(U, null, H(A, (t) => (W(), G(U, { key: t }, [q(Kg, {
 						id: `${e.id}-${t}`,
 						modelValue: e[t],
 						"onUpdate:modelValue": (n) => e[t] = n,
@@ -10330,17 +10727,17 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 						"onUpdate:modelValue",
 						"label",
 						"error"
-					]), t === "baseFee" ? (W(), G("div", S_, [K("label", { for: `${e.id}-base-fee-period` }, L(r.value.baseFeePeriod), 9, C_), jn(K("select", {
+					]), t === "baseFee" ? (W(), G("div", sv, [K("label", { for: `${e.id}-base-fee-period` }, L(r.value.baseFeePeriod), 9, cv), jn(K("select", {
 						id: `${e.id}-base-fee-period`,
 						"onUpdate:modelValue": (t) => e.baseFeePeriod = t
-					}, [K("option", T_, L(r.value.monthly), 1), K("option", E_, L(r.value.yearly), 1)], 8, w_), [[no, e.baseFeePeriod]])])) : Y("", !0)], 64))), 64))
+					}, [K("option", uv, L(r.value.monthly), 1), K("option", dv, L(r.value.yearly), 1)], 8, lv), [[no, e.baseFeePeriod]])])) : Y("", !0)], 64))), 64))
 				]),
 				e.type === "time-of-use" ? (W(), G(U, { key: 0 }, [
-					K("p", D_, L(r.value.windowsHint), 1),
+					K("p", fv, L(r.value.windowsHint), 1),
 					(W(!0), G(U, null, H(e.windows, (t, i) => (W(), G("fieldset", {
 						key: t.id,
 						class: "window"
-					}, [K("legend", null, L(r.value.window) + " " + L(i + 1), 1), K("div", O_, [K("div", k_, [(W(), G(U, null, H(j, (e) => q(sg, {
+					}, [K("legend", null, L(r.value.window) + " " + L(i + 1), 1), K("div", pv, [K("div", mv, [(W(), G(U, null, H(j, (e) => q(Kg, {
 						id: `${t.id}-${e}`,
 						key: e,
 						modelValue: t[e],
@@ -10355,26 +10752,26 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 						"label",
 						"time",
 						"error"
-					])), 64))]), K("div", A_, [K("button", {
+					])), 64))]), K("div", hv, [K("button", {
 						type: "button",
 						"aria-label": r.value.copyWindow,
 						onClick: (n) => te(e, {
 							index: i + 1,
 							source: t
 						})
-					}, L(r.value.copy), 9, j_), K("button", {
+					}, L(r.value.copy), 9, gv), K("button", {
 						type: "button",
 						"aria-label": r.value.removeWindow,
 						onClick: (t) => re(e, i)
-					}, L(r.value.remove), 9, M_)])])]))), 128)),
-					!n.valid && n.errors.windows ? (W(), G("p", N_, L(r.value.errors[n.errors.windows]), 1)) : Y("", !0),
+					}, L(r.value.remove), 9, _v)])])]))), 128)),
+					!n.valid && n.errors.windows ? (W(), G("p", vv, L(r.value.errors[n.errors.windows]), 1)) : Y("", !0),
 					K("button", {
 						id: `${e.id}-add-window`,
 						type: "button",
 						onClick: (t) => te(e)
-					}, L(r.value.addWindow), 9, P_)
+					}, L(r.value.addWindow), 9, yv)
 				], 64)) : Y("", !0)
-			], 8, l_))), 128))])) : Y("", !0),
+			], 8, J_))), 128))])) : Y("", !0),
 			p.value.length ? (W(), G("div", {
 				key: 3,
 				class: "comparison sax-card",
@@ -10382,61 +10779,61 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 				"aria-labelledby": `${s}-results`,
 				tabindex: "0"
 			}, [K("table", null, [
-				K("caption", { id: `${s}-results` }, [K("span", L_, [q(Z, {
+				K("caption", { id: `${s}-results` }, [K("span", Sv, [q(Z, {
 					name: "balance",
 					badge: ""
-				}), J(L(r.value.comparison), 1)])], 8, I_),
-				K("thead", null, [K("tr", null, [K("th", R_, L(r.value.costItem), 1), (W(!0), G(U, null, H(C.value, ({ tariff: e, name: t, result: n }) => (W(), G("th", {
+				}), J(L(r.value.comparison), 1)])], 8, xv),
+				K("thead", null, [K("tr", null, [K("th", Cv, L(r.value.costItem), 1), (W(!0), G(U, null, H(C.value, ({ tariff: e, name: t, result: n }) => (W(), G("th", {
 					key: e.id,
 					scope: "col"
-				}, [J(L(t) + " ", 1), n.valid ? Y("", !0) : (W(), G("small", z_, L(r.value.incomplete), 1))]))), 128))])]),
+				}, [J(L(t) + " ", 1), n.valid ? Y("", !0) : (W(), G("small", wv, L(r.value.incomplete), 1))]))), 128))])]),
 				K("tbody", null, [(W(), G(U, null, H(k, (e) => K("tr", {
 					key: e,
 					class: I({ total: e === "firstYearCost" || e === "annualCost" })
-				}, [K("th", B_, L(r.value[e]), 1), (W(!0), G(U, null, H(C.value, ({ tariff: t, result: n }) => (W(), G("td", { key: t.id }, [n.valid ? e === "standardShare" ? (W(), G(U, { key: 1 }, [J(L(t.type === "fixed" ? "—" : o.value.format(n.standardShare / 100)), 1)], 64)) : e === "firstYearBonus" ? (W(), G(U, { key: 2 }, [J(L(a.value.format(n.bonus ? -n.bonus : 0)), 1)], 64)) : (W(), G(U, { key: 3 }, [J(L(a.value.format(n[e])), 1)], 64)) : (W(), G(U, { key: 0 }, [J("—")], 64))]))), 128))], 2)), 64))])
-			])], 8, F_)) : Y("", !0)
+				}, [K("th", Tv, L(r.value[e]), 1), (W(!0), G(U, null, H(C.value, ({ tariff: t, result: n }) => (W(), G("td", { key: t.id }, [n.valid ? e === "standardShare" ? (W(), G(U, { key: 1 }, [J(L(t.type === "fixed" ? "—" : o.value.format(n.standardShare / 100)), 1)], 64)) : e === "firstYearBonus" ? (W(), G(U, { key: 2 }, [J(L(a.value.format(n.bonus ? -n.bonus : 0)), 1)], 64)) : (W(), G(U, { key: 3 }, [J(L(a.value.format(n[e])), 1)], 64)) : (W(), G(U, { key: 0 }, [J("—")], 64))]))), 128))], 2)), 64))])
+			])], 8, bv)) : Y("", !0)
 		], 512));
 	}
-}), [["styles", [".tariff-comparison-view[data-v-16fd409a]{grid-template-columns:minmax(0,1fr);gap:16px;margin-top:12px;display:grid}.comparison-tools[data-v-16fd409a]{gap:10px;display:grid}.comparison-tools[data-v-16fd409a],.comparison-chart[data-v-16fd409a],.comparison[data-v-16fd409a]{padding:16px}.toolbar button[data-v-16fd409a]{justify-content:center;align-items:center;gap:7px;display:inline-flex}.toolbar .dashboard-icon[data-v-16fd409a]{width:18px;height:18px}.storage[data-v-16fd409a]{gap:4px;display:grid}.toolbar[data-v-16fd409a],.actions[data-v-16fd409a],.card-header[data-v-16fd409a]{flex-wrap:wrap;align-items:start;gap:8px;display:flex}.toolbar[data-v-16fd409a]{justify-content:space-between;align-items:end;gap:12px}.toolbar[data-v-16fd409a]:has(.error){align-items:start}.tariffs[data-v-16fd409a],.fields[data-v-16fd409a]{grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));align-items:start;gap:12px;display:grid}.fields[data-v-16fd409a]{grid-template-columns:repeat(2,minmax(0,1fr))}.card-header[data-v-16fd409a]{justify-content:space-between;align-items:center}.card-header h2[data-v-16fd409a]{overflow-wrap:anywhere;margin:0}.tariff[data-v-16fd409a],.window[data-v-16fd409a]{gap:12px;min-width:0;margin:0;display:grid}.tariff[data-v-16fd409a]{padding:16px;container:comparison-tariff/inline-size}.window[data-v-16fd409a]{border:1px solid var(--divider-color,#ddd);border-radius:10px;padding:2px 8px 8px}.window-row[data-v-16fd409a]{gap:6px;display:grid}.window-fields[data-v-16fd409a],.window-actions[data-v-16fd409a]{gap:6px}@supports (grid-template-rows:subgrid){.window-fields[data-v-16fd409a]>.field{grid-template-rows:subgrid;grid-row:span 3}}.window-fields[data-v-16fd409a] input{padding-inline:6px}.window-actions button[data-v-16fd409a]{padding-inline:8px}.tariff button[data-v-16fd409a]{justify-self:start}.field[data-v-16fd409a]{gap:4px;min-width:0;display:grid}.field label[data-v-16fd409a],[data-v-16fd409a] .field label,legend[data-v-16fd409a]{font-weight:500}.consumption[data-v-16fd409a]{flex:0 220px}input[data-v-16fd409a],[data-v-16fd409a] .field input,select[data-v-16fd409a],button[data-v-16fd409a]{border:1px solid var(--divider-color,#aaa);max-width:100%;min-height:44px;color:inherit;background:var(--card-background-color,#fff);font:inherit;border-radius:6px;padding:6px 10px}input[data-v-16fd409a],[data-v-16fd409a] .field input,select[data-v-16fd409a]{border-color:var(--input-idle-line-color,var(--secondary-text-color,#666));width:100%;min-width:0}button[data-v-16fd409a]{cursor:pointer}button.primary[data-v-16fd409a]{border-color:var(--primary-color,#03a9f4);background:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff);font-weight:600}button[data-v-16fd409a]:disabled{cursor:default;opacity:.6}.hint[data-v-16fd409a],.error[data-v-16fd409a],[data-v-16fd409a] .field .error{margin:0;line-height:1.5}.hint[data-v-16fd409a],small[data-v-16fd409a]{color:var(--secondary-text-color,#666)}.error[data-v-16fd409a],[data-v-16fd409a] .field .error{color:var(--error-color,#a23a2d)}[data-v-16fd409a] .field input[aria-invalid=true]{border-color:var(--error-color,#a23a2d)}.comparison[data-v-16fd409a]{max-width:100%;overflow-x:auto}table[data-v-16fd409a]{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}caption[data-v-16fd409a]{text-align:start;padding:0 0 8px;font-size:18px;font-weight:500}th[data-v-16fd409a],td[data-v-16fd409a]{border-bottom:1px solid var(--divider-color,#ddd);text-align:end;padding:8px 12px}th[data-v-16fd409a]:first-child{text-align:start;min-width:8rem}thead th[data-v-16fd409a]{min-width:8rem}td[data-v-16fd409a]{white-space:nowrap}small[data-v-16fd409a]{font-weight:400;display:block}.total[data-v-16fd409a]{background:var(--secondary-background-color,#f4f4f4);font-weight:600}@container comparison-tariff (width>=26rem){.window-fields[data-v-16fd409a]{grid-template-columns:repeat(4,minmax(0,1fr))}}@container comparison-tariff (width>=35rem){.window-row[data-v-16fd409a]{grid-template-columns:minmax(0,1fr) auto;align-items:end}}@container sax-content (width<=430px){.fields[data-v-16fd409a]:not(.window-fields){grid-template-columns:minmax(0,1fr)}th[data-v-16fd409a],td[data-v-16fd409a]{padding-inline:8px}thead th[data-v-16fd409a]{min-width:5.5rem}th[data-v-16fd409a]:first-child{min-width:8.5rem}}"]], ["__scopeId", "data-v-16fd409a"]]), H_ = { class: "savings-view" }, U_ = { class: "savings-overview" }, W_ = ["aria-labelledby"], G_ = ["id"], K_ = ["aria-labelledby"], q_ = ["id"], J_ = {
+}), [["styles", [".tariff-comparison-view[data-v-16fd409a]{grid-template-columns:minmax(0,1fr);gap:16px;margin-top:12px;display:grid}.comparison-tools[data-v-16fd409a]{gap:10px;display:grid}.comparison-tools[data-v-16fd409a],.comparison-chart[data-v-16fd409a],.comparison[data-v-16fd409a]{padding:16px}.toolbar button[data-v-16fd409a]{justify-content:center;align-items:center;gap:7px;display:inline-flex}.toolbar .dashboard-icon[data-v-16fd409a]{width:18px;height:18px}.storage[data-v-16fd409a]{gap:4px;display:grid}.toolbar[data-v-16fd409a],.actions[data-v-16fd409a],.card-header[data-v-16fd409a]{flex-wrap:wrap;align-items:start;gap:8px;display:flex}.toolbar[data-v-16fd409a]{justify-content:space-between;align-items:end;gap:12px}.toolbar[data-v-16fd409a]:has(.error){align-items:start}.tariffs[data-v-16fd409a],.fields[data-v-16fd409a]{grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));align-items:start;gap:12px;display:grid}.fields[data-v-16fd409a]{grid-template-columns:repeat(2,minmax(0,1fr))}.card-header[data-v-16fd409a]{justify-content:space-between;align-items:center}.card-header h2[data-v-16fd409a]{overflow-wrap:anywhere;margin:0}.tariff[data-v-16fd409a],.window[data-v-16fd409a]{gap:12px;min-width:0;margin:0;display:grid}.tariff[data-v-16fd409a]{padding:16px;container:comparison-tariff/inline-size}.window[data-v-16fd409a]{border:1px solid var(--divider-color,#ddd);border-radius:10px;padding:2px 8px 8px}.window-row[data-v-16fd409a]{gap:6px;display:grid}.window-fields[data-v-16fd409a],.window-actions[data-v-16fd409a]{gap:6px}@supports (grid-template-rows:subgrid){.window-fields[data-v-16fd409a]>.field{grid-template-rows:subgrid;grid-row:span 3}}.window-fields[data-v-16fd409a] input{padding-inline:6px}.window-actions button[data-v-16fd409a]{padding-inline:8px}.tariff button[data-v-16fd409a]{justify-self:start}.field[data-v-16fd409a]{gap:4px;min-width:0;display:grid}.field label[data-v-16fd409a],[data-v-16fd409a] .field label,legend[data-v-16fd409a]{font-weight:500}.consumption[data-v-16fd409a]{flex:0 220px}input[data-v-16fd409a],[data-v-16fd409a] .field input,select[data-v-16fd409a],button[data-v-16fd409a]{border:1px solid var(--divider-color,#aaa);max-width:100%;min-height:44px;color:inherit;background:var(--card-background-color,#fff);font:inherit;border-radius:6px;padding:6px 10px}input[data-v-16fd409a],[data-v-16fd409a] .field input,select[data-v-16fd409a]{border-color:var(--input-idle-line-color,var(--secondary-text-color,#666));width:100%;min-width:0}button[data-v-16fd409a]{cursor:pointer}button.primary[data-v-16fd409a]{border-color:var(--primary-color,#03a9f4);background:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff);font-weight:600}button[data-v-16fd409a]:disabled{cursor:default;opacity:.6}.hint[data-v-16fd409a],.error[data-v-16fd409a],[data-v-16fd409a] .field .error{margin:0;line-height:1.5}.hint[data-v-16fd409a],small[data-v-16fd409a]{color:var(--secondary-text-color,#666)}.error[data-v-16fd409a],[data-v-16fd409a] .field .error{color:var(--error-color,#a23a2d)}[data-v-16fd409a] .field input[aria-invalid=true]{border-color:var(--error-color,#a23a2d)}.comparison[data-v-16fd409a]{max-width:100%;overflow-x:auto}table[data-v-16fd409a]{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}caption[data-v-16fd409a]{text-align:start;padding:0 0 8px;font-size:18px;font-weight:500}th[data-v-16fd409a],td[data-v-16fd409a]{border-bottom:1px solid var(--divider-color,#ddd);text-align:end;padding:8px 12px}th[data-v-16fd409a]:first-child{text-align:start;min-width:8rem}thead th[data-v-16fd409a]{min-width:8rem}td[data-v-16fd409a]{white-space:nowrap}small[data-v-16fd409a]{font-weight:400;display:block}.total[data-v-16fd409a]{background:var(--secondary-background-color,#f4f4f4);font-weight:600}@container comparison-tariff (width>=26rem){.window-fields[data-v-16fd409a]{grid-template-columns:repeat(4,minmax(0,1fr))}}@container comparison-tariff (width>=35rem){.window-row[data-v-16fd409a]{grid-template-columns:minmax(0,1fr) auto;align-items:end}}@container sax-content (width<=430px){.fields[data-v-16fd409a]:not(.window-fields){grid-template-columns:minmax(0,1fr)}th[data-v-16fd409a],td[data-v-16fd409a]{padding-inline:8px}thead th[data-v-16fd409a]{min-width:5.5rem}th[data-v-16fd409a]:first-child{min-width:8.5rem}}"]], ["__scopeId", "data-v-16fd409a"]]), Dv = { class: "savings-view" }, Ov = { class: "savings-overview" }, kv = ["aria-labelledby"], Av = ["id"], jv = ["aria-labelledby"], Mv = ["id"], Nv = {
 	key: 0,
 	class: "savings-progress"
-}, Y_ = ["id"], X_ = { class: "savings-large" }, Z_ = [
+}, Pv = ["id"], Fv = { class: "savings-large" }, Iv = [
 	"role",
 	"aria-labelledby",
 	"aria-valuemin",
 	"aria-valuemax",
 	"aria-valuenow"
-], Q_ = {
+], Lv = {
 	key: 1,
 	class: "savings-rows"
-}, $_ = { key: 0 }, ev = { key: 1 }, tv = { key: 2 }, nv = { key: 3 }, rv = ["aria-label"], iv = ["aria-labelledby"], av = ["id"], ov = ["for"], sv = ["id", "max"], cv = ["for"], lv = ["id", "min"], uv = { type: "submit" }, dv = ["disabled"], fv = {
+}, Rv = { key: 0 }, zv = { key: 1 }, Bv = { key: 2 }, Vv = { key: 3 }, Hv = ["aria-label"], Uv = ["aria-labelledby"], Wv = ["id"], Gv = ["for"], Kv = ["id", "max"], qv = ["for"], Jv = ["id", "min"], Yv = { type: "submit" }, Xv = ["disabled"], Zv = {
 	key: 0,
 	role: "status"
-}, pv = {
+}, Qv = {
 	key: 1,
 	role: "alert"
-}, mv = { class: "savings-selected-dates" }, hv = { class: "savings-large" }, gv = ["id"], _v = { class: "savings-chart-hint" }, vv = [
+}, $v = { class: "savings-selected-dates" }, ey = { class: "savings-large" }, ty = ["id"], ny = { class: "savings-chart-hint" }, ry = [
 	"viewBox",
 	"aria-labelledby",
 	"aria-describedby"
-], yv = ["id"], bv = [
+], iy = ["id"], ay = [
 	"x1",
 	"x2",
 	"y1",
 	"y2"
-], xv = ["x"], Sv = ["x"], Cv = ["x"], wv = ["x"], Tv = [
+], oy = ["x"], sy = ["x"], cy = ["x"], ly = ["x"], uy = [
 	"x",
 	"y",
 	"width",
 	"height"
-], Ev = { class: "savings-chart-table" }, Dv = { class: "savings-table-scroll" }, Ov = { class: "savings-table" }, kv = {
+], dy = { class: "savings-chart-table" }, fy = { class: "savings-table-scroll" }, py = { class: "savings-table" }, my = {
 	key: 1,
 	class: "savings-empty"
-}, Av = { class: "sax-card savings-card savings-explanation" }, jv = {
+}, hy = { class: "sax-card savings-card savings-explanation" }, gy = {
 	key: 1,
 	class: "sax-card savings-card savings-status",
 	role: "status"
-}, Mv = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
+}, _y = /*#__PURE__*/ Co(/* @__PURE__ */ Gn({
 	__name: "SavingsView",
 	props: {
 		hass: { type: Object },
@@ -10584,8 +10981,8 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 			day: "2-digit",
 			month: "short"
 		}) ?? e;
-		return (t, i) => (W(), G("div", H_, [
-			K("div", U_, [o.value?.available && o.value.state?.state === "off" ? (W(), G("section", {
+		return (t, i) => (W(), G("div", Dv, [
+			K("div", Ov, [o.value?.available && o.value.state?.state === "off" ? (W(), G("section", {
 				key: 0,
 				class: "sax-card savings-card savings-payback",
 				"aria-labelledby": `${B(r)}-investment`
@@ -10595,7 +10992,7 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 			}, [q(Z, {
 				name: "savings",
 				badge: ""
-			}), J(L(a.value.payback), 1)], 8, G_), K("p", null, L(a.value.investment), 1)], 8, W_)) : o.value?.available && o.value.state?.state === "on" && (s.value || c.value || l.value || u.value || d.value) ? (W(), G("section", {
+			}), J(L(a.value.payback), 1)], 8, Av), K("p", null, L(a.value.investment), 1)], 8, kv)) : o.value?.available && o.value.state?.state === "on" && (s.value || c.value || l.value || u.value || d.value) ? (W(), G("section", {
 				key: 1,
 				class: "sax-card savings-card savings-payback",
 				"aria-labelledby": `${B(r)}-payback`
@@ -10606,10 +11003,10 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 				}, [q(Z, {
 					name: "savings",
 					badge: ""
-				}), J(L(a.value.payback), 1)], 8, q_),
-				s.value ? (W(), G("div", J_, [
-					K("h3", { id: `${B(r)}-progress` }, L(s.value.name), 9, Y_),
-					K("p", X_, L(f.value === null ? a.value.unavailable : `${B(ps)(f.value, e.hass)} %`), 1),
+				}), J(L(a.value.payback), 1)], 8, Mv),
+				s.value ? (W(), G("div", Nv, [
+					K("h3", { id: `${B(r)}-progress` }, L(s.value.name), 9, Pv),
+					K("p", Fv, L(f.value === null ? a.value.unavailable : `${B(ps)(f.value, e.hass)} %`), 1),
 					K("div", {
 						class: "savings-progress__track",
 						role: p.value === null ? void 0 : "meter",
@@ -10620,26 +11017,26 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 					}, [p.value === null ? Y("", !0) : (W(), G("span", {
 						key: 0,
 						style: oe({ width: `${p.value}%` })
-					}, null, 4))], 8, Z_)
+					}, null, 4))], 8, Iv)
 				])) : Y("", !0),
-				c.value || l.value || u.value || d.value ? (W(), G("dl", Q_, [
-					c.value ? (W(), G("div", $_, [K("dt", null, L(c.value.name), 1), K("dd", null, L(m(c.value.available ? c.value.state?.state : null)), 1)])) : Y("", !0),
-					l.value ? (W(), G("div", ev, [K("dt", null, L(a.value.prior), 1), K("dd", null, L(m(l.value.available ? l.value.state?.attributes.prior_result_eur ?? l.value.state?.attributes.prior_result_eur_formatted : null)), 1)])) : Y("", !0),
-					u.value ? (W(), G("div", tv, [K("dt", null, L(a.value.net), 1), K("dd", null, L(m(u.value.available ? u.value.state?.state : null)), 1)])) : Y("", !0),
-					d.value ? (W(), G("div", nv, [K("dt", null, L(a.value.started), 1), K("dd", null, L(h(d.value.available ? d.value.state?.attributes.economics_started_at : null)), 1)])) : Y("", !0)
+				c.value || l.value || u.value || d.value ? (W(), G("dl", Lv, [
+					c.value ? (W(), G("div", Rv, [K("dt", null, L(c.value.name), 1), K("dd", null, L(m(c.value.available ? c.value.state?.state : null)), 1)])) : Y("", !0),
+					l.value ? (W(), G("div", zv, [K("dt", null, L(a.value.prior), 1), K("dd", null, L(m(l.value.available ? l.value.state?.attributes.prior_result_eur ?? l.value.state?.attributes.prior_result_eur_formatted : null)), 1)])) : Y("", !0),
+					u.value ? (W(), G("div", Bv, [K("dt", null, L(a.value.net), 1), K("dd", null, L(m(u.value.available ? u.value.state?.state : null)), 1)])) : Y("", !0),
+					d.value ? (W(), G("div", Vv, [K("dt", null, L(a.value.started), 1), K("dd", null, L(h(d.value.available ? d.value.state?.attributes.economics_started_at : null)), 1)])) : Y("", !0)
 				])) : Y("", !0)
-			], 8, K_)) : Y("", !0), u.value ? (W(), G("section", {
+			], 8, jv)) : Y("", !0), u.value ? (W(), G("section", {
 				key: 2,
 				class: "savings-periods",
 				"aria-label": a.value.periods
 			}, [(W(), G(U, null, H(C, (e) => K("article", {
 				key: e,
 				class: "sax-card savings-card"
-			}, [K("h2", null, L(a.value[e]), 1), q(Zs, {
+			}, [K("h2", null, L(a.value[e]), 1), q(Hc, {
 				class: "savings-large",
 				value: B(v).loading.value ? "…" : m(B(v).data.value?.periods[e].change)
-			}, null, 8, ["value"])])), 64))], 8, rv)) : Y("", !0)]),
-			q(rf, {
+			}, null, 8, ["value"])])), 64))], 8, Hv)) : Y("", !0)]),
+			q(Uf, {
 				hass: e.hass,
 				class: "savings-tariff"
 			}, null, 8, ["hass"]),
@@ -10654,7 +11051,7 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 				}, [q(Z, {
 					name: "chart",
 					badge: ""
-				}), J(L(a.value.range), 1)], 8, av),
+				}), J(L(a.value.range), 1)], 8, Wv),
 				K("form", {
 					class: "savings-dates",
 					onSubmit: i[3] ||= lo((e) => B(v).select(y.value, b.value), ["prevent"])
@@ -10665,27 +11062,27 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 						type: "date",
 						required: "",
 						max: b.value || void 0
-					}, null, 8, sv), [[Qa, y.value]])], 8, ov),
+					}, null, 8, Kv), [[Qa, y.value]])], 8, Gv),
 					K("label", { for: `${B(r)}-to` }, [J(L(a.value.to), 1), jn(K("input", {
 						id: `${B(r)}-to`,
 						"onUpdate:modelValue": i[1] ||= (e) => b.value = e,
 						type: "date",
 						required: "",
 						min: y.value || void 0
-					}, null, 8, lv), [[Qa, b.value]])], 8, cv),
-					K("button", uv, L(a.value.apply), 1),
+					}, null, 8, Jv), [[Qa, b.value]])], 8, qv),
+					K("button", Yv, L(a.value.apply), 1),
 					K("button", {
 						type: "button",
 						disabled: B(v).loading.value,
 						onClick: i[2] ||= (...e) => B(v).refresh && B(v).refresh(...e)
-					}, L(a.value.refresh), 9, dv)
+					}, L(a.value.refresh), 9, Xv)
 				], 32),
-				B(v).loading.value ? (W(), G("p", fv, L(a.value.loading), 1)) : S.value ? (W(), G("p", pv, L(S.value), 1)) : B(v).data.value ? (W(), G(U, { key: 2 }, [
-					K("p", mv, L(g(B(v).data.value.selected.start_date)) + " – " + L(g(B(v).data.value.selected.end_date)), 1),
+				B(v).loading.value ? (W(), G("p", Zv, L(a.value.loading), 1)) : S.value ? (W(), G("p", Qv, L(S.value), 1)) : B(v).data.value ? (W(), G(U, { key: 2 }, [
+					K("p", $v, L(g(B(v).data.value.selected.start_date)) + " – " + L(g(B(v).data.value.selected.end_date)), 1),
 					K("h3", null, L(a.value.selected), 1),
-					K("p", hv, L(m(B(v).data.value.selected.change)), 1),
-					K("h3", { id: `${B(r)}-chart` }, L(a.value.chart), 9, gv),
-					K("p", _v, L(a.value.chartHint), 1),
+					K("p", ey, L(m(B(v).data.value.selected.change)), 1),
+					K("h3", { id: `${B(r)}-chart` }, L(a.value.chart), 9, ty),
+					K("p", ny, L(a.value.chartHint), 1),
 					O.value ? (W(), G(U, { key: 0 }, [(W(), G("svg", {
 						ref_key: "chartElement",
 						ref: T,
@@ -10695,24 +11092,24 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 						"aria-labelledby": `${B(r)}-chart`,
 						"aria-describedby": `${B(r)}-chart-description`
 					}, [
-						K("desc", { id: `${B(r)}-chart-description` }, L(a.value.net) + ": " + L(m(B(v).data.value.selected.change)) + ". " + L(a.value.table) + ". ", 9, yv),
+						K("desc", { id: `${B(r)}-chart-description` }, L(a.value.net) + ": " + L(m(B(v).data.value.selected.change)) + ". " + L(a.value.table) + ". ", 9, iy),
 						K("line", {
 							x1: D.value.left - 2,
 							x2: D.value.right + 2,
 							y1: D.value.zero,
 							y2: D.value.zero,
 							class: "savings-chart__axis"
-						}, null, 8, bv),
+						}, null, 8, ay),
 						K("text", {
 							x: D.value.left - 8,
 							y: "24",
 							"text-anchor": "end"
-						}, L(D.value.highLabel), 9, xv),
+						}, L(D.value.highLabel), 9, oy),
 						K("text", {
 							x: D.value.left - 8,
 							y: "204",
 							"text-anchor": "end"
-						}, L(D.value.lowLabel), 9, Sv),
+						}, L(D.value.lowLabel), 9, sy),
 						i[4] ||= K("text", {
 							x: "10",
 							y: "226"
@@ -10721,13 +11118,13 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 							key: 0,
 							x: D.value.left,
 							y: "226"
-						}, L(k(D.value.start)), 9, Cv)) : Y("", !0),
+						}, L(k(D.value.start)), 9, cy)) : Y("", !0),
 						w.value.length > 1 ? (W(), G("text", {
 							key: 1,
 							x: D.value.right,
 							y: "226",
 							"text-anchor": "end"
-						}, L(k(D.value.end)), 9, wv)) : Y("", !0),
+						}, L(k(D.value.end)), 9, ly)) : Y("", !0),
 						(W(!0), G(U, null, H(D.value.bars, (e, t) => (W(), G("rect", {
 							key: t,
 							x: e.x,
@@ -10735,8 +11132,8 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 							width: e.width,
 							height: e.height,
 							class: I(["savings-chart__bar", { "savings-chart__bar--negative": (e.value ?? 0) < 0 }])
-						}, [K("title", null, L(e.label) + ": " + L(m(e.value)), 1)], 10, Tv))), 128))
-					], 8, vv)), K("details", Ev, [K("summary", null, L(a.value.table), 1), K("div", Dv, [K("table", Ov, [K("thead", null, [K("tr", null, [
+						}, [K("title", null, L(e.label) + ": " + L(m(e.value)), 1)], 10, uy))), 128))
+					], 8, ry)), K("details", dy, [K("summary", null, L(a.value.table), 1), K("div", fy, [K("table", py, [K("thead", null, [K("tr", null, [
 						K("th", null, L(a.value.from), 1),
 						K("th", null, L(a.value.to), 1),
 						K("th", null, L(a.value.net), 1)
@@ -10745,38 +11142,38 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 						K("td", null, L(h(e.end)), 1),
 						K("td", null, L(m(e.value)), 1)
 					]))), 128))])])])])], 64)) : Y("", !0),
-					!O.value || B(v).data.value.selected.change === null ? (W(), G("p", kv, L(B(v).data.value.selected.change === null ? a.value.noData : a.value.noChartData), 1)) : Y("", !0)
+					!O.value || B(v).data.value.selected.change === null ? (W(), G("p", my, L(B(v).data.value.selected.change === null ? a.value.noData : a.value.noChartData), 1)) : Y("", !0)
 				], 64)) : Y("", !0)
-			], 8, iv)) : Y("", !0),
-			K("details", Av, [
+			], 8, Uv)) : Y("", !0),
+			K("details", hy, [
 				K("summary", null, L(a.value.explain), 1),
 				K("p", null, L(a.value.netHint), 1),
 				K("p", null, L(a.value.calendarHint), 1),
 				K("p", null, L(a.value.rangeHint), 1)
 			]),
-			_.value && B(n)?.ready.value ? (W(), G("p", jv, L(_.value), 1)) : Y("", !0)
+			_.value && B(n)?.ready.value ? (W(), G("p", gy, L(_.value), 1)) : Y("", !0)
 		]));
 	}
-}), [["styles", [".savings-view{gap:20px;min-width:0;margin-top:12px;display:grid}.savings-overview{display:contents}.savings-card{min-width:0;color:var(--primary-text-color,#212121);padding:24px}.savings-card h2{margin:0 0 20px;font-size:18px;font-weight:500;line-height:1.5}.savings-card h3{margin:20px 0 8px;font-size:16px;font-weight:500}.savings-card p{overflow-wrap:anywhere;line-height:1.6}.savings-card p:last-child{margin-bottom:0}.savings-large{font-variant-numeric:tabular-nums;margin:0 0 12px;font-size:28px;font-weight:500}.savings-progress__track{background:var(--divider-color,#e0e0e0);border-radius:8px;height:16px;overflow:hidden}.savings-progress__track span{background:var(--sax-green,var(--primary-color,#006e5c));height:100%;display:block}.savings-rows{margin:20px 0 0}.savings-rows>div{border-bottom:1px solid var(--divider-color,#e0e0e0);justify-content:space-between;gap:16px;padding:12px 0;line-height:1.5;display:flex}.savings-rows>div:last-child{border-bottom:0;padding-bottom:0}.savings-rows dd{text-align:right;font-variant-numeric:tabular-nums;margin:0}.savings-periods{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px;display:grid}.savings-periods .savings-large{letter-spacing:-.03em;margin-bottom:0;display:block}.savings-periods h2{color:var(--sax-muted,var(--secondary-text-color,#556b70));margin-bottom:6px;font-size:16px}.savings-table-scroll{overflow-x:auto}.savings-table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%;line-height:1.5}.savings-table th,.savings-table td{text-align:left;border-bottom:1px solid var(--divider-color,#e0e0e0);padding:10px 8px}.savings-table th:last-child,.savings-table td:last-child{text-align:right}.savings-dates{flex-wrap:wrap;align-items:end;gap:16px;display:flex}.savings-dates label{flex:180px;gap:8px;min-width:0;display:grid}.savings-dates input,.savings-dates button{box-sizing:border-box;font:inherit;border:1px solid var(--divider-color,#bdbdbd);background:var(--ha-card-background,var(--card-background-color,#fff));min-height:44px;color:var(--primary-text-color,#212121);border-radius:6px;padding:10px 12px}.savings-dates input{--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light dark;width:100%}@media (prefers-color-scheme:dark){.savings-dates input{--lightningcss-light: ;--lightningcss-dark:initial}}.savings-dates button{cursor:pointer;color:var(--primary-color,#0288d1)}.savings-dates button:disabled{opacity:.6;cursor:default}.savings-dates :focus-visible,.savings-card summary:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:3px}.savings-selected-dates,.savings-empty{color:var(--secondary-text-color,#666)}.savings-chart{width:100%;height:auto;display:block;overflow:visible}.savings-chart text{fill:var(--secondary-text-color,#666);font-size:12px}.savings-chart__axis{stroke:var(--primary-text-color,#212121);stroke-width:1px}.savings-chart__bar{fill:var(--sax-green,var(--primary-color,#006e5c))}.savings-chart__bar--negative{fill:var(--error-color,#db4437)}.savings-card summary{cursor:pointer;min-height:24px;font-weight:500;line-height:1.6}.savings-chart-table{margin-top:16px}.savings-status{margin:0;line-height:1.6}@container sax-content (width>=860px){.savings-view{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px;margin-top:16px}.savings-view>*{grid-column:1/-1}.savings-overview{gap:16px;min-width:0;display:grid}.savings-overview:empty{display:none}.savings-view:has(>.savings-overview>section):has(>.savings-tariff)>:is(.savings-overview,.savings-tariff){grid-column:auto}.savings-card{padding:18px}.savings-card h2{margin-bottom:12px;font-size:16px}.savings-card h3{margin-top:16px;font-size:14px}.savings-card p{margin-top:10px;line-height:1.5}.savings-progress h3{margin-top:0}.savings-card .savings-large{margin-top:0;margin-bottom:8px;font-size:24px}.savings-rows{margin-top:12px}.savings-rows>div{gap:12px;padding:8px 0}.savings-rows dt{min-width:0}.savings-rows dd{flex-shrink:0;max-width:58%}.savings-periods{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.savings-view:has(>.savings-tariff) .savings-periods{grid-template-columns:repeat(2,minmax(0,1fr))}.savings-periods .savings-card{padding:14px 16px}.savings-periods h2{margin-bottom:6px;font-size:14px}.savings-periods .savings-large{margin-bottom:0;font-size:22px}.savings-table th,.savings-table td{padding:7px 8px}.savings-dates{gap:12px}.savings-dates label{flex:0 220px;gap:6px}.savings-range .savings-selected-dates{margin-bottom:8px}.savings-range .savings-chart-hint{margin-top:0;margin-bottom:8px}.savings-chart-table{margin-top:12px}}@media (max-width:600px){.savings-view{gap:16px}.savings-card{padding:20px}.savings-rows>div{flex-wrap:wrap;gap:4px 16px}.savings-rows dd{margin-left:auto}}"]]]), Nv = ["lang"], Pv = { class: "topbar" }, Fv = { class: "header" }, Iv = ["aria-label"], Lv = { class: "brand" }, Rv = { class: "brand-icon" }, zv = ["aria-label"], Bv = [
+}), [["styles", [".savings-view{gap:20px;min-width:0;margin-top:12px;display:grid}.savings-overview{display:contents}.savings-card{min-width:0;color:var(--primary-text-color,#212121);padding:24px}.savings-card h2{margin:0 0 20px;font-size:18px;font-weight:500;line-height:1.5}.savings-card h3{margin:20px 0 8px;font-size:16px;font-weight:500}.savings-card p{overflow-wrap:anywhere;line-height:1.6}.savings-card p:last-child{margin-bottom:0}.savings-large{font-variant-numeric:tabular-nums;margin:0 0 12px;font-size:28px;font-weight:500}.savings-progress__track{background:var(--divider-color,#e0e0e0);border-radius:8px;height:16px;overflow:hidden}.savings-progress__track span{background:var(--sax-green,var(--primary-color,#006e5c));height:100%;display:block}.savings-rows{margin:20px 0 0}.savings-rows>div{border-bottom:1px solid var(--divider-color,#e0e0e0);justify-content:space-between;gap:16px;padding:12px 0;line-height:1.5;display:flex}.savings-rows>div:last-child{border-bottom:0;padding-bottom:0}.savings-rows dd{text-align:right;font-variant-numeric:tabular-nums;margin:0}.savings-periods{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px;display:grid}.savings-periods .savings-large{letter-spacing:-.03em;margin-bottom:0;display:block}.savings-periods h2{color:var(--sax-muted,var(--secondary-text-color,#556b70));margin-bottom:6px;font-size:16px}.savings-table-scroll{overflow-x:auto}.savings-table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%;line-height:1.5}.savings-table th,.savings-table td{text-align:left;border-bottom:1px solid var(--divider-color,#e0e0e0);padding:10px 8px}.savings-table th:last-child,.savings-table td:last-child{text-align:right}.savings-dates{flex-wrap:wrap;align-items:end;gap:16px;display:flex}.savings-dates label{flex:180px;gap:8px;min-width:0;display:grid}.savings-dates input,.savings-dates button{box-sizing:border-box;font:inherit;border:1px solid var(--divider-color,#bdbdbd);background:var(--ha-card-background,var(--card-background-color,#fff));min-height:44px;color:var(--primary-text-color,#212121);border-radius:6px;padding:10px 12px}.savings-dates input{--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light dark;width:100%}@media (prefers-color-scheme:dark){.savings-dates input{--lightningcss-light: ;--lightningcss-dark:initial}}.savings-dates button{cursor:pointer;color:var(--primary-color,#0288d1)}.savings-dates button:disabled{opacity:.6;cursor:default}.savings-dates :focus-visible,.savings-card summary:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:3px}.savings-selected-dates,.savings-empty{color:var(--secondary-text-color,#666)}.savings-chart{width:100%;height:auto;display:block;overflow:visible}.savings-chart text{fill:var(--secondary-text-color,#666);font-size:12px}.savings-chart__axis{stroke:var(--primary-text-color,#212121);stroke-width:1px}.savings-chart__bar{fill:var(--sax-green,var(--primary-color,#006e5c))}.savings-chart__bar--negative{fill:var(--error-color,#db4437)}.savings-card summary{cursor:pointer;min-height:24px;font-weight:500;line-height:1.6}.savings-chart-table{margin-top:16px}.savings-status{margin:0;line-height:1.6}@container sax-content (width>=860px){.savings-view{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px;margin-top:16px}.savings-view>*{grid-column:1/-1}.savings-overview{gap:16px;min-width:0;display:grid}.savings-overview:empty{display:none}.savings-view:has(>.savings-overview>section):has(>.savings-tariff)>:is(.savings-overview,.savings-tariff){grid-column:auto}.savings-card{padding:18px}.savings-card h2{margin-bottom:12px;font-size:16px}.savings-card h3{margin-top:16px;font-size:14px}.savings-card p{margin-top:10px;line-height:1.5}.savings-progress h3{margin-top:0}.savings-card .savings-large{margin-top:0;margin-bottom:8px;font-size:24px}.savings-rows{margin-top:12px}.savings-rows>div{gap:12px;padding:8px 0}.savings-rows dt{min-width:0}.savings-rows dd{flex-shrink:0;max-width:58%}.savings-periods{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.savings-view:has(>.savings-tariff) .savings-periods{grid-template-columns:repeat(2,minmax(0,1fr))}.savings-periods .savings-card{padding:14px 16px}.savings-periods h2{margin-bottom:6px;font-size:14px}.savings-periods .savings-large{margin-bottom:0;font-size:22px}.savings-table th,.savings-table td{padding:7px 8px}.savings-dates{gap:12px}.savings-dates label{flex:0 220px;gap:6px}.savings-range .savings-selected-dates{margin-bottom:8px}.savings-range .savings-chart-hint{margin-top:0;margin-bottom:8px}.savings-chart-table{margin-top:12px}}@media (max-width:600px){.savings-view{gap:16px}.savings-card{padding:20px}.savings-rows>div{flex-wrap:wrap;gap:4px 16px}.savings-rows dd{margin-left:auto}}"]]]), vy = ["lang"], yy = { class: "topbar" }, by = { class: "header" }, xy = ["aria-label"], Sy = { class: "brand" }, Cy = { class: "brand-icon" }, wy = ["aria-label"], Ty = [
 	"href",
 	"aria-current",
 	"onClick"
-], Vv = {
+], Ey = {
 	key: 0,
 	class: "status",
 	role: "alert"
-}, Hv = { class: "page-title" }, Uv = ["href"], Wv = {
+}, Dy = { class: "page-title" }, Oy = ["href"], ky = {
 	key: 0,
 	class: "status",
 	role: "status"
-}, Gv = {
+}, Ay = {
 	key: 1,
 	class: "status",
 	role: "status"
-}, Kv = {
+}, jy = {
 	key: 6,
 	class: "status"
-}, qv = ["href"], Jv = /* @__PURE__ */ Ha(/* @__PURE__ */ Co(/* @__PURE__ */ Gn({
+}, My = ["href"], Ny = /* @__PURE__ */ Ha(/* @__PURE__ */ Co(/* @__PURE__ */ Gn({
 	__name: "Panel.ce",
 	props: {
 		hass: { type: Object },
@@ -10836,7 +11233,7 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 		return (t, n) => (W(), G("div", {
 			class: I(["dashboard", { narrow: e.narrow }]),
 			lang: i.value
-		}, [K("div", Pv, [K("header", Fv, [o.value ? (W(), G("button", {
+		}, [K("div", yy, [K("header", by, [o.value ? (W(), G("button", {
 			key: 0,
 			class: "menu-button",
 			type: "button",
@@ -10845,7 +11242,7 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 		}, [...n[2] ||= [K("svg", {
 			viewBox: "0 0 24 24",
 			"aria-hidden": "true"
-		}, [K("path", { d: "M4 6h16M4 12h16M4 18h16" })], -1)]], 8, Iv)) : Y("", !0), K("div", Lv, [K("span", Rv, [q(Z, { name: "battery" })]), n[3] ||= K("span", null, "SAX Power", -1)])]), K("nav", {
+		}, [K("path", { d: "M4 6h16M4 12h16M4 18h16" })], -1)]], 8, xy)) : Y("", !0), K("div", Sy, [K("span", Cy, [q(Z, { name: "battery" })]), n[3] ||= K("span", null, "SAX Power", -1)])]), K("nav", {
 			class: "navigation",
 			"aria-label": a.value.navigation
 		}, [(W(!0), G(U, null, H(B(cs), (e) => (W(), G("a", {
@@ -10853,12 +11250,12 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 			href: `${s.value}/${e.path}`,
 			"aria-current": p.value === e.path ? u.value === e.path ? "page" : "location" : void 0,
 			onClick: (t) => _(t, `${s.value}/${e.path}`)
-		}, [q(Z, { name: e.icon }, null, 8, ["name"]), J(L(e[i.value]), 1)], 8, Bv))), 128))], 8, zv)]), K("main", null, [B(r).error.value && !d.value ? (W(), G("p", Vv, L(B(r).error.value), 1)) : Y("", !0), (W(), G("section", {
+		}, [q(Z, { name: e.icon }, null, 8, ["name"]), J(L(e[i.value]), 1)], 8, Ty))), 128))], 8, wy)]), K("main", null, [B(r).error.value && !d.value ? (W(), G("p", Ey, L(B(r).error.value), 1)) : Y("", !0), (W(), G("section", {
 			key: e.panel?.config?.entry_id,
 			class: I(["section", { "section--overview": u.value === "allgemein" }]),
 			"aria-labelledby": "section-heading"
 		}, [
-			K("div", Hv, [K("h1", {
+			K("div", Dy, [K("h1", {
 				id: "section-heading",
 				ref_key: "heading",
 				ref: h,
@@ -10871,8 +11268,8 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 				class: "section-link",
 				href: `${s.value}/${m.value.path}`,
 				onClick: n[0] ||= (e) => _(e, `${s.value}/${m.value.path}`)
-			}, [J(L(m.value[i.value]), 1), q(Z, { name: "next" })], 8, Uv)) : Y("", !0)]),
-			(W(), yi(er, null, [d.value ? (W(), yi(V_, {
+			}, [J(L(m.value[i.value]), 1), q(Z, { name: "next" })], 8, Oy)) : Y("", !0)]),
+			(W(), yi(er, null, [d.value ? (W(), yi(Ev, {
 				key: 0,
 				language: i.value,
 				hass: e.hass,
@@ -10882,7 +11279,7 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 				"hass",
 				"storage-scope"
 			])) : Y("", !0)], 1024)),
-			d.value ? Y("", !0) : (W(), G(U, { key: 0 }, [e.hass ? e.panel?.config?.entry_id ? u.value === "allgemein" ? (W(), yi(rl, {
+			d.value ? Y("", !0) : (W(), G(U, { key: 0 }, [e.hass ? e.panel?.config?.entry_id ? u.value === "allgemein" ? (W(), yi(Hl, {
 				key: 2,
 				hass: e.hass,
 				"entry-id": e.panel.config.entry_id,
@@ -10892,10 +11289,10 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 				"hass",
 				"entry-id",
 				"base-path"
-			])) : u.value === "netzdienliches-laden" ? (W(), yi(pu, {
+			])) : u.value === "netzdienliches-laden" ? (W(), yi(Qu, {
 				key: 3,
 				hass: e.hass
-			}, null, 8, ["hass"])) : u.value === "stromtarif" || u.value === "laden" ? (W(), yi(yh, {
+			}, null, 8, ["hass"])) : u.value === "stromtarif" || u.value === "laden" ? (W(), yi(ig, {
 				key: 4,
 				"charging-only": u.value === "laden",
 				"base-path": s.value,
@@ -10905,17 +11302,17 @@ var Kg = { class: "comparison-tools sax-card" }, qg = { class: "toolbar" }, Jg =
 				"charging-only",
 				"base-path",
 				"hass"
-			])) : u.value === "ersparnis" ? (W(), yi(Mv, {
+			])) : u.value === "ersparnis" ? (W(), yi(_y, {
 				key: 5,
 				hass: e.hass,
 				"entry-id": e.panel?.config?.entry_id
-			}, null, 8, ["hass", "entry-id"])) : (W(), G("div", Kv, [K("p", null, L(a.value.notFoundDescription), 1), K("a", {
+			}, null, 8, ["hass", "entry-id"])) : (W(), G("div", jy, [K("p", null, L(a.value.notFoundDescription), 1), K("a", {
 				href: `${s.value}/allgemein`,
 				onClick: n[1] ||= (e) => _(e, `${s.value}/allgemein`)
-			}, L(a.value.returnToOverview), 9, qv)])) : (W(), G("p", Gv, L(a.value.missingEntry), 1)) : (W(), G("p", Wv, L(a.value.loading), 1))], 64))
-		], 2))])], 10, Nv));
+			}, L(a.value.returnToOverview), 9, My)])) : (W(), G("p", Ay, L(a.value.missingEntry), 1)) : (W(), G("p", ky, L(a.value.loading), 1))], 64))
+		], 2))])], 10, vy));
 	}
 }), [["styles", [":where(.sax-card){border:1px solid var(--sax-border,var(--divider-color,#dce5e5));border-radius:var(--sax-radius,var(--ha-card-border-radius,20px));background:var(--sax-surface,var(--card-background-color,#fff));min-width:0;box-shadow:var(--sax-shadow,var(--ha-card-box-shadow,0 2px 6px #1f383c0a))}.card-heading{overflow-wrap:break-word;align-items:center;gap:12px;min-width:0;display:flex}@container sax-content (width<=520px){.card-heading{gap:9px}}", ":host{height:100%;color:var(--primary-text-color,#152e32);background:var(--primary-background-color,#f4f7f7);font-family:var(--paper-font-body1_-_font-family,-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif);font-size:14px;display:block}*{box-sizing:border-box}.dashboard{--primary-color:var(--sax-green);--text-primary-color:var(--sax-surface);--sax-surface:var(--card-background-color,#fff);--sax-border:var(--ha-card-border-color,var(--divider-color,#dce5e5));--sax-muted:var(--secondary-text-color,#556b70);--sax-green:color-mix(in srgb, #009978 58%, var(--primary-text-color,#152e32));--sax-radius:var(--ha-card-border-radius,20px);--sax-shadow:var(--ha-card-box-shadow,0 2px 6px #1f383c0a);min-height:100%;accent-color:var(--sax-green);container:sax-panel/inline-size}.topbar{background:var(--sax-surface);border-bottom:1px solid var(--sax-border);grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;min-height:70px;padding:0 clamp(16px,3cqi,40px);display:grid}.header,.brand,.navigation,.navigation a,.section-link,.page-title{align-items:center;gap:9px;display:flex}.brand{white-space:nowrap;letter-spacing:-.04em;font-size:20px;font-weight:620}.brand-icon{color:#fff;background:#006e5c;border-radius:11px;place-items:center;width:34px;height:34px;display:grid}.brand-icon svg{width:23px;height:23px}.menu-button{width:44px;height:44px;color:inherit;cursor:pointer;background:0 0;border:0;border-radius:50%;place-items:center;margin-left:-10px;display:grid}.menu-button svg{fill:none;stroke:currentColor;stroke-width:1.75px;stroke-linecap:round;width:24px;height:24px}.navigation{align-self:stretch;gap:clamp(8px,2.2cqi,32px)}.navigation a,.section-link{min-height:44px;color:var(--sax-muted);gap:7px;padding:8px;font-size:15px;font-weight:500;text-decoration:none}.navigation a{border-bottom:3px solid #0000;align-self:stretch;padding-top:11px}.navigation a[aria-current]{border-color:var(--sax-green);color:var(--sax-green);font-weight:650}.navigation a:hover,.section-link:hover{color:var(--sax-green);background:color-mix(in srgb, var(--sax-green) 6%, transparent)}a{color:inherit;text-underline-offset:3px}a:focus-visible,button:focus-visible,summary:focus-visible{outline-offset:-3px;outline:2px solid}main{max-width:1360px;margin:0 auto;padding:22px 24px 36px}.section{overflow-wrap:anywhere;container:sax-content/inline-size}.page-title{flex-wrap:wrap;justify-content:space-between;margin-bottom:12px}.section-link{color:var(--sax-green);background:var(--sax-surface);border:1px solid var(--sax-border);border-radius:11px;padding:8px 14px}.section-link svg{width:16px}.section--overview .page-title{clip-path:inset(50%);width:1px;height:1px;margin:0;position:absolute;overflow:hidden}h1,h2{letter-spacing:-.025em;font-weight:550;line-height:1.35}h1{align-items:center;gap:12px;margin:0;font-size:26px;display:flex}h1:focus{outline:none}h2{margin:0 0 12px;font-size:18px}.status{line-height:1.6}@container sax-panel (width<=920px){.topbar{grid-template-columns:1fr auto}.navigation{gap:6px}}@container sax-panel (width<=735px){.topbar{grid-template-columns:1fr;gap:0;padding:0 12px}.header{min-height:54px;padding:8px 2px 2px}.navigation{justify-content:space-between;gap:2px}.navigation a{flex:auto;justify-content:center;padding-inline:4px;font-size:14px}main{padding:16px 12px 32px}h1{gap:7px;font-size:22px}.brand{font-size:18px}}@container sax-panel (width<=490px){.navigation svg{display:none}.page-title:has(.section-link) h1{font-size:20px}.section-link{gap:3px;padding:8px;font-size:14px}}@container sax-content (width<=360px){.page-title:has(.section-link){grid-template-columns:minmax(0,1fr) auto;gap:6px;display:grid}.page-title:has(.section-link) h1{font-size:18px}}"]]]));
-customElements.get("sax-power-vue-panel") || customElements.define("sax-power-vue-panel", Jv);
+customElements.get("sax-power-vue-panel") || customElements.define("sax-power-vue-panel", Ny);
 //#endregion
-export { Jv as SaxPowerVuePanel };
+export { Ny as SaxPowerVuePanel };

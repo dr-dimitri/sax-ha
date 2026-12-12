@@ -135,7 +135,12 @@ test("production module runs independently in a browser context", async () => {
     }
     assert.equal(calls.length, 0);
     assert.ok(root.querySelector(".battery-level"));
-    assert.equal(root.querySelector(".device-details").open, false);
+    assert.equal(root.querySelector(".device-details"), null);
+    assert.equal(root.querySelector(".battery-level").dataset.variant, "ring");
+    root.querySelector(".battery-cycle").click();
+    await Promise.resolve();
+    assert.equal(root.querySelector(".battery-level").dataset.variant, "glass");
+    assert.equal(calls.length, 0);
     root.querySelector(".storage-limit summary").click();
     const input = root.querySelector('input[type="number"]');
     assert.ok(

@@ -15,6 +15,7 @@ const paths = {
   plug: "M8 3v5m8-5v5M5 8h14M6 8v3a6 6 0 0 0 12 0V8m-6 9v4",
   plus: "M12 5v14M5 12h14",
   download: "M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3",
+  cycle: "M20 11a8 8 0 1 0-2 6.3M20 5v6h-6",
   next: "m9 6 6 6-6 6",
   device:
     "M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3",

@@ -3,7 +3,6 @@ import { computed, inject, ref, useId, watch } from "vue";
 import OverviewCards from "../components/OverviewCards.vue";
 import DashboardIcon from "../components/DashboardIcon.vue";
 import EntityControl from "../components/EntityControl.vue";
-import EntityGauge from "../components/EntityGauge.vue";
 import EntityValue from "../components/EntityValue.vue";
 import { SAX_DASHBOARD_KEY, type DashboardEntity } from "../ha";
 import { finiteValue, formatSavingsNumber } from "../savings";
@@ -20,28 +19,20 @@ const id = useId();
 const text = computed(() =>
   dashboard?.language.value === "de"
     ? {
-        power: "Leistung",
-        device: "Gerät",
+        energy: "Speicher und Energie",
+        device: "System und Betrieb",
         details: "Gerätedetails",
         batteryCycles: "Ladezyklen",
         calculated: "Errechnet",
-        low: "Niedrig",
-        medium: "Mittel",
-        high: "Hoch",
-        inRange: "Im Bereich",
         loading: "Die Entitäten werden geladen …",
         empty: "Für diese Ansicht sind keine Entitäten verfügbar.",
       }
     : {
-        power: "Power",
-        device: "Device",
+        energy: "Battery and energy",
+        device: "System and operation",
         details: "Device details",
         batteryCycles: "Battery cycles",
         calculated: "Calculated",
-        low: "Low",
-        medium: "Medium",
-        high: "High",
-        inRange: "In range",
         loading: "Loading entities …",
         empty: "No entities are available for this view.",
       },
@@ -96,31 +87,28 @@ const calculatedCycles = computed(() => {
 });
 
 const definitions: {
-  title: "power" | "device";
+  title: "energy" | "device";
   entities: readonly (readonly [EntityDomain, string])[];
 }[] = [
   {
-    title: "power",
-    entities: [
-      ["sensor", "charge_power"],
-      ["sensor", "discharge_power"],
-      ["sensor", "smartmeter_power"],
-    ],
-  },
-  {
-    title: "device",
+    title: "energy",
     entities: [
       ["sensor", "battery_capacity"],
       ["sensor", "energy_charged"],
       ["sensor", "energy_discharged"],
       ["sensor", "battery_cycles"],
-      ["sensor", "sun_version_master"],
-      ["sensor", "sun_version_gateway"],
-      ["sensor", "sun_serial_number"],
-      ["sensor", "storage_event_text"],
-      ["sensor", "ic_control_mode_text"],
       ["binary_sensor", "cell_calibration_active"],
       ["sensor", "next_cell_calibration"],
+    ],
+  },
+  {
+    title: "device",
+    entities: [
+      ["sensor", "sun_serial_number"],
+      ["sensor", "sun_version_master"],
+      ["sensor", "sun_version_gateway"],
+      ["sensor", "storage_event_text"],
+      ["sensor", "ic_control_mode_text"],
       ["switch", "storage_switch"],
     ],
   },
@@ -137,13 +125,7 @@ const cards = computed(() =>
     }))
     .filter((card) => card.entities.length),
 );
-const hasGauge = computed(() =>
-  Boolean(
-    dashboard?.entity("sensor", "soc") ||
-    dashboard?.entity("sensor", "storage_max_cell_temp"),
-  ),
-);
-const hasDetails = computed(() => hasGauge.value || cards.value.length > 0);
+const hasDetails = computed(() => cards.value.length > 0);
 const details = ref<HTMLDetailsElement>();
 const storage = computed(() => dashboard?.entity("switch", "storage_switch"));
 // REQ-VUE-GENERAL: keep device feedback visible after folding or reopening the view.
@@ -159,6 +141,13 @@ const storageEvent = computed(() =>
 const hasEntities = computed(
   () =>
     hasDetails.value ||
+    [
+      "soc",
+      "storage_max_cell_temp",
+      "charge_power",
+      "discharge_power",
+      "smartmeter_power",
+    ].some((key) => dashboard?.entity("sensor", key)) ||
     dashboard?.entity("number", "max_soc") ||
     dashboard?.entity("sensor", "economics_current_import_price") ||
     dashboard?.entity("sensor", "economics_net_savings") ||
@@ -198,36 +187,14 @@ const hasEntities = computed(
         ><DashboardIcon name="next" />
       </summary>
       <div class="device-grid">
-        <div v-if="hasGauge" class="general-view__gauges">
-          <EntityGauge
-            entity-key="soc"
-            :maximum="100"
-            :segments="[
-              { from: 0, color: 'red', label: text.low },
-              { from: 20, color: 'yellow', label: text.medium },
-              { from: 50, color: 'green', label: text.high },
-            ]"
-          />
-          <EntityGauge
-            entity-key="storage_max_cell_temp"
-            :maximum="40"
-            :segments="[
-              { from: 0, color: 'red', label: text.low },
-              { from: 5, color: 'green', label: text.inRange },
-              { from: 32, color: 'red', label: text.high },
-            ]"
-          />
-        </div>
         <section
           v-for="card in cards"
           :key="card.title"
-          class="general-view__card sax-card"
+          class="general-view__card"
           :class="`general-view__card--${card.title}`"
           :aria-labelledby="`${id}-${card.title}`"
         >
-          <h2 class="card-heading" :id="`${id}-${card.title}`">
-            <DashboardIcon :name="card.title" badge />{{ text[card.title] }}
-          </h2>
+          <h2 :id="`${id}-${card.title}`">{{ text[card.title] }}</h2>
           <div class="general-view__rows">
             <template
               v-for="[domain, key] in card.entities"
@@ -282,7 +249,44 @@ const hasEntities = computed(
   margin-left: 0;
 }
 .device-grid {
-  padding: 0 18px 18px;
+  display: grid;
+  min-width: 0;
+  border-top: 1px solid var(--divider-color, #dce5e5);
+  padding: 16px 0;
+}
+.general-view__card {
+  min-width: 0;
+  padding-inline: 24px;
+}
+.general-view__card + .general-view__card {
+  border-inline-start: 1px solid var(--sax-border);
+}
+.general-view__card h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.5;
+  color: var(--sax-green, var(--primary-color));
+}
+.general-view__rows > .entity-value {
+  min-height: 36px;
+  padding-block: 7px;
+}
+.general-view__rows > * + * {
+  border-top: 1px solid var(--divider-color, #dce5e5);
+}
+.general-view__rows .entity-control {
+  padding: 4px 0 0;
+}
+.general-view__status {
+  margin: 0;
+  color: var(--secondary-text-color, #666);
+  line-height: 1.6;
+}
+@container sax-content (min-width:680px) {
+  .device-grid:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @container sax-content (max-width:679px) {
   .general-view {
@@ -293,122 +297,19 @@ const hasEntities = computed(
     padding: 10px 14px;
     gap: 8px;
   }
-  .device-grid {
-    padding: 0 8px 8px;
+  .general-view__card {
+    padding-inline: 14px;
+  }
+  .general-view__card + .general-view__card {
+    border-inline-start: 0;
+    border-top: 1px solid var(--sax-border);
+    padding-top: 14px;
+    margin-top: 8px;
   }
 }
 @container sax-content (max-width:360px) {
   .device-details summary > svg:first-child {
     display: none;
-  }
-}
-
-.device-grid {
-  display: grid;
-  gap: 20px;
-  margin-top: 0;
-  min-width: 0;
-}
-.general-view__gauges {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  gap: 20px;
-}
-.general-view__card {
-  min-width: 0;
-  padding: 24px;
-  color: var(--primary-text-color, #212121);
-}
-.general-view__card h2 {
-  margin: 0 0 20px;
-  font-size: 18px;
-  font-weight: 500;
-  line-height: 1.5;
-}
-.general-view__rows {
-  display: grid;
-  gap: 16px;
-}
-.general-view__rows .entity-control {
-  border: 0;
-  border-radius: 0;
-  padding: 0 0 16px;
-  border-bottom: 1px solid var(--divider-color, #e0e0e0);
-  box-shadow: none;
-}
-.general-view__rows .entity-control:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-.general-view__status {
-  margin: 0;
-  color: var(--secondary-text-color, #666);
-  line-height: 1.6;
-}
-@container sax-content (min-width: 860px) {
-  .device-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: 16px;
-    margin-top: 0;
-  }
-  .general-view__gauges {
-    grid-column: 1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-  .general-view__gauges:has(> :only-child) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .general-view__card {
-    padding: 18px;
-  }
-  .general-view__card--power {
-    grid-column: 1;
-  }
-  .general-view__card--device {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
-  .device-grid:not(:has(.general-view__gauges)) .general-view__card--device,
-  .device-grid:not(:has(.general-view__card--power))
-    .general-view__card--device {
-    grid-row: 1;
-  }
-  .device-grid:has(> :only-child),
-  .device-grid:not(:has(.general-view__card--device)) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .general-view__card:only-child {
-    grid-column: auto;
-    grid-row: auto;
-  }
-  .general-view__card h2 {
-    margin-bottom: 12px;
-    font-size: 16px;
-  }
-  .general-view__rows {
-    gap: 10px;
-  }
-  .general-view__rows .entity-control {
-    padding: 0 0 10px;
-  }
-  .general-view__rows .entity-control:last-child {
-    padding-bottom: 0;
-  }
-  .general-view__status {
-    grid-column: 1 / -1;
-  }
-}
-@media (max-width: 600px) {
-  .device-grid {
-    gap: 16px;
-  }
-  .general-view__gauges {
-    gap: 16px;
-  }
-  .general-view__card {
-    padding: 20px;
   }
 }
 </style>

@@ -8,6 +8,8 @@ import {
 } from "../savings";
 import { timeSeconds } from "../time";
 import type { HomeAssistant } from "../types";
+import { useBatteryStyle } from "../batteryStyle";
+import EntityGauge from "./EntityGauge.vue";
 import BatteryLevel from "./BatteryLevel.vue";
 import DashboardIcon from "./DashboardIcon.vue";
 import MetricReading from "./MetricReading.vue";
@@ -21,10 +23,21 @@ const props = defineProps<{
 }>();
 defineEmits<{ navigate: [event: MouseEvent, target: string] }>();
 const dashboard = inject(SAX_DASHBOARD_KEY)!;
+const { variant, cycle, temporary } = useBatteryStyle(() => props.entryId);
 const de = computed(() => dashboard.language.value === "de");
 const text = computed(() =>
   de.value
     ? {
+        change: "Speicherbild wechseln",
+        styles: {
+          ring: "Leuchtring",
+          glass: "Glasgehäuse",
+          segments: "Lichtsegmente",
+        },
+        temporary: "Der Browser konnte die Bildauswahl nicht speichern.",
+        low: "Niedrig",
+        medium: "Mittel",
+        high: "Hoch",
         charging: "Lädt mit",
         discharging: "Entlädt mit",
         idle: "Weder Ladung noch Entladung",
@@ -46,6 +59,16 @@ const text = computed(() =>
         disabled: "Deaktiviert",
       }
     : {
+        change: "Change battery image",
+        styles: {
+          ring: "Light ring",
+          glass: "Glass case",
+          segments: "Light segments",
+        },
+        temporary: "The browser could not save the image choice.",
+        low: "Low",
+        medium: "Medium",
+        high: "High",
         charging: "Charging at",
         discharging: "Discharging at",
         idle: "No power flow",
@@ -66,6 +89,9 @@ const text = computed(() =>
         setup: "Set up tariff",
         disabled: "Disabled",
       },
+);
+const imageLabel = computed(
+  () => text.value.change + " · " + text.value.styles[variant.value],
 );
 const sensor = (key: string) => computed(() => dashboard.entity("sensor", key));
 const soc = sensor("soc");
@@ -102,6 +128,14 @@ const reading = (entity: DashboardEntity) =>
     ? text.value.unknown
     : entity.displayValue;
 const level = computed(() => numeric(soc.value));
+const displayLevel = computed(() => {
+  const value = level.value;
+  if (value === null || value < 0 || value > 100) return "–";
+  return (
+    formatSavingsNumber(value, props.hass, Number.isInteger(value) ? 0 : 1) ??
+    "–"
+  );
+});
 const gridValue = computed(() => numeric(grid.value));
 const gridLabel = computed(() => {
   const value = gridValue.value;
@@ -135,7 +169,11 @@ const flow = computed(() => {
   if (discharge !== null && discharge > 0 && !(charge !== null && charge > 0))
     return text.value.discharging + " " + power(discharging.value!);
   if (charge === 0 && discharge === 0) return text.value.idle;
-  return null;
+  // REQ-VUE-GENERAL: preserve the readings when the direction is ambiguous.
+  return [charging.value, discharging.value]
+    .filter((entity): entity is DashboardEntity => Boolean(entity))
+    .map((entity) => entity.name + " " + reading(entity))
+    .join(" · ");
 });
 function clock(entity: DashboardEntity | null) {
   const value = entity?.available ? entity.state?.state : undefined;
@@ -232,14 +270,25 @@ const href = (path: PagePath) =>
     <div v-if="hasBattery" class="storage-summary sax-card">
       <div v-if="soc || flow || limit" class="storage-main">
         <div class="storage-info">
-          <template v-if="soc">
-            <h2>{{ soc.name }}</h2>
-            <MetricReading
-              class="storage-level"
-              :class="{ 'storage-level--missing': level === null }"
-              :value="reading(soc)"
+          <details v-if="soc" class="storage-soc">
+            <summary>
+              <span>{{ soc.name }}<DashboardIcon name="next" /></span>
+              <MetricReading
+                class="storage-level"
+                :class="{ 'storage-level--missing': level === null }"
+                :value="reading(soc)"
+              />
+            </summary>
+            <EntityGauge
+              entity-key="soc"
+              :maximum="100"
+              :segments="[
+                { from: 0, color: 'red', label: text.low },
+                { from: 20, color: 'yellow', label: text.medium },
+                { from: 50, color: 'green', label: text.high },
+              ]"
             />
-          </template>
+          </details>
           <div v-if="flow" class="storage-flow">
             <DashboardIcon name="power" />{{ flow }}
           </div>
@@ -254,8 +303,26 @@ const href = (path: PagePath) =>
             />
           </details>
         </div>
-        <BatteryLevel v-if="level !== null" :value="level" />
+        <template v-if="level !== null">
+          <BatteryLevel
+            :value="level"
+            :variant="variant"
+            :display="displayLevel"
+          />
+          <button
+            type="button"
+            class="battery-cycle"
+            :aria-label="imageLabel"
+            :title="imageLabel"
+            @click="cycle"
+          >
+            <DashboardIcon name="cycle" />
+          </button>
+        </template>
       </div>
+      <p v-if="temporary" class="battery-warning" role="status">
+        {{ text.temporary }}
+      </p>
       <div v-if="grid || temp" class="storage-facts">
         <div v-if="grid">
           <span
@@ -343,12 +410,38 @@ const href = (path: PagePath) =>
   align-items: start;
   gap: 10px;
 }
-.storage-info h2 {
+.storage-soc {
+  max-width: 100%;
+}
+.storage-soc summary {
+  cursor: pointer;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.storage-soc summary::-webkit-details-marker {
+  display: none;
+}
+.storage-soc summary > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0;
   font-size: 17px;
   font-weight: 500;
 }
+.storage-soc summary svg {
+  width: 16px;
+  transform: rotate(90deg);
+}
+.storage-soc[open] summary svg {
+  transform: rotate(-90deg);
+}
+.storage-soc[open] .storage-level {
+  font-size: 30px;
+}
 .storage-level {
+  display: block;
+  margin-top: 8px;
   font-size: clamp(40px, 6.8cqi, 80px);
   letter-spacing: -0.06em;
   line-height: 1.05;
@@ -368,6 +461,8 @@ const href = (path: PagePath) =>
   gap: 7px;
 }
 .storage-flow {
+  overflow-wrap: anywhere;
+  max-width: 100%;
   color: var(--sax-green);
   font-size: 16px;
   font-weight: 500;
@@ -414,13 +509,43 @@ const href = (path: PagePath) =>
 .storage-main:has(.storage-limit[open]) .storage-info {
   width: 100%;
 }
-.storage-main:has(.storage-limit[open]) .battery-level {
+.battery-cycle {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--sax-muted);
+  border: 0;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+}
+.battery-cycle:hover,
+.battery-cycle:focus-visible {
+  background: color-mix(in srgb, var(--sax-green) 10%, transparent);
+  color: var(--sax-green);
+}
+.battery-cycle svg {
+  width: 18px;
+  height: 18px;
+}
+.battery-warning {
+  margin: 0 var(--inset) 12px;
+}
+.storage-main:has(.storage-limit[open]) :is(.battery-level, .battery-cycle) {
   display: none;
 }
 .battery-level {
   flex: none;
-  width: 47%;
-  max-width: 280px;
+  width: 49%;
+  max-width: 320px;
+  margin-top: 16px;
+  margin-right: 2%;
   position: relative;
 }
 .storage-facts {
@@ -501,7 +626,7 @@ const href = (path: PagePath) =>
   .storage-level:not(.storage-level--missing) {
     font-size: clamp(36px, 11cqi, 54px);
   }
-  .storage-info h2,
+  .storage-soc summary > span,
   .storage-flow {
     font-size: 14px;
   }
@@ -545,7 +670,8 @@ const href = (path: PagePath) =>
     gap: 4px;
   }
   .battery-level {
-    width: 41%;
+    width: 42%;
+    margin-right: 0;
   }
 }
 </style>

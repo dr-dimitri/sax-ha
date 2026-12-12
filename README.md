@@ -13,22 +13,14 @@ Modbus TCP mit Home Assistant. Du siehst, was der Speicher gerade macht,
 legst Ladezeiten und Ladegrenzen fest und kannst seine Ersparnis verfolgen.
 Alles läuft im lokalen Netzwerk, ohne Cloud-Konto und ohne YAML-Konfiguration.
 
-![SAX Power Dashboard: Ladezustand, Leistung und Gerätedaten](docs/images/vue-allgemein-desktop-light-de.png)
-
-- **Messwerte:** Ladezustand, Leistung, Temperatur und Energiezähler für eigene
-  Dashboards und Automationen.
-- **Ladesteuerung:** feste Ladezeiten, günstige Börsenpreise oder eine
-  Ladepause für die PV-Mittagsspitze.
-- **Ladegrenze:** einen maximalen Ladezustand für Netz- und PV-Ladung festlegen.
-- **Wirtschaftlichkeit:** Kosten, Netto-Ersparnis und Amortisationsstand mit
-  deinem Tarif berechnen.
-- **Dashboard:** eine eigene SAX-Power-Ansicht für Computer und Smartphone,
-  auf Deutsch und Englisch, im hellen oder dunklen Design.
-
 [Installation](#installation) · [Einrichtung](#einrichtung) ·
-[Dashboard](#dashboard) · [Ladefunktionen](#ladefunktionen) ·
-[Wirtschaftlichkeit](#tarifmodell-für-die-wirtschaftlichkeit) ·
+[Dashboard](#dashboard) · [Tarifvergleich](#tarifvergleich) ·
+[Entitäten](#wichtige-entitäten) · [Ladegrenze](#max-soc-sperre) ·
+[Ladefunktionen](#ladefunktionen) · [Wirtschaftlichkeit](#tarifmodell-für-die-wirtschaftlichkeit) ·
+[Energy-Dashboard](#energy-dashboard) · [Automationen](#aktionen-für-automationen) ·
 [Fehlersuche](#diagnose-und-fehlersuche)
+
+![SAX Power Home mit Ladezustand, Zelltemperatur, Leistung und Ladezyklen](docs/images/vue-allgemein-desktop-light-de.png)
 
 ## Voraussetzungen
 
@@ -98,43 +90,37 @@ Richtung. Bereits gezählte Energiemengen bleiben erhalten.
 
 ## Dashboard
 
-Das Dashboard ist integraler Bestandteil der Integration und erscheint nach
-Einrichtung oder Update automatisch als **SAX Power** in der Seitenleiste.
-Es gibt dafür keine Auswahl im Einrichtungs- oder Konfigurationsdialog und
-keine zusätzliche Installation. Auch eine früher gespeicherte Abwahl entfällt.
-Preise und Zeitfenster eines zeitvariablen Tarifs bearbeitest du direkt unter
-**Stromtarif → Preise & Zeiten → Bearbeiten**.
+Nach der Einrichtung findest du **SAX Power** in der Seitenleiste.
+Die Bilder zeigen Beispieldaten. In der [Bilderübersicht](docs/vue-dashboard-parity.md#dashboard-screenshots)
+findest du alle Ansichten auf Deutsch im hellen Design und auf Englisch im dunklen Design.
 
-Die Screenshots zeigen Bereiche des Dashboards mit Beispieldaten, am Computer
-auf Deutsch im hellen Design und auf dem Smartphone auf Englisch im dunklen Design.
-
-| Bereich | Das findest du dort |
+| Bereich | Was möchtest du tun? |
 | --- | --- |
-| Allgemeine Informationen | Ladezustand, Leistung, Temperatur, Energiezähler und Speicherschalter |
-| Stromtarif | Aktiven Tarif wählen, Tagespreise vergleichen, Tarifpreise und automatische Netzladung einstellen |
-| Tarifvergleich | Jahreskosten manuell eingegebener Fixpreis- und Zeitfenstertarife vergleichen |
-| Netzdienliches Laden | PV-Ladepause, PV-Sensor auswählen, Monate und Prognoseschwelle |
-| Amortisation | Netto-Ersparnis, Tarifplan und Auswertung eigener Zeiträume |
+| [Allgemeine Informationen](#wichtige-entitäten) | Ladezustand, Leistung und Ladezyklen prüfen, Max. SOC einstellen oder den Speicher schalten |
+| [Stromtarif](#stromtarif) | Preise hinterlegen, Ladeart wählen und den nächsten Ladestart prüfen |
+| [Tarifvergleich](#tarifvergleich) | Bis zu vier Angebote mit deinem Jahresverbrauch vergleichen |
+| [Netzdienliches Laden](#netzdienliches-laden) | Platz für Solarstrom lassen und die Ladepause nach Monaten und PV-Prognose steuern |
+| [Amortisation](#ersparnisübersicht) | Netto-Ersparnis und verbleibende Investitionskosten ansehen oder einen Zeitraum auswerten |
 
-Schalter und Monatsauswahl zeigen ihren Zustand direkt am Haken. Zahlen
-und Uhrzeiten sendest du mit **Übernehmen**. Die Zeitfenster lassen sich
-über die 24-Stunden-Leiste verschieben oder als Uhrzeit eingeben; Start und
-Ende werden gemeinsam übernommen. Vor dem Ein- oder Ausschalten des
-Speichers erscheint eine Bestätigung.
+Zahlen und Uhrzeiten speicherst du mit **Übernehmen**. Bei einer Ladepause
+kannst du Anfang und Ende auch auf der 24-Stunden-Leiste verschieben.
+Monatsschalter speichern jede Auswahl sofort. Vor dem Ein- oder Ausschalten
+des Speichers fragt das Dashboard nach einer Bestätigung.
 
-Im Tab **Stromtarif** wählst du zwischen **Zeitvariabel** und **Dynamisch**.
-Es wird immer nur der aktive Tarif angezeigt; die Einstellungen des anderen
-bleiben für einen späteren Wechsel gespeichert. **Automatische Netzladung**
-schaltet die zum Tarif passende Ladefunktion. Auch bei ausgeschalteter
-Netzladung bleiben die Preise für Anzeige und Amortisation gültig.
+### Stromtarif
 
-Das Diagramm zeigt die Strompreise des heutigen Tages in **ct/kWh**, bei
-dynamischen Tarifen auch die bereits verfügbaren Preise für morgen.
-Beide Tarifarten bündeln die Einstellungen in **Preise & Zeiten** und
-**Netzladung**. Auf breiten Ansichten stehen die Bereiche nebeneinander, auf
-dem Smartphone untereinander. Netzladeziel, Startschwelle und Monate sind direkt
-sichtbar. Auch die Ladeplanung ist dauerhaft sichtbar; den Preisverlauf kannst
-du bei Bedarf aufklappen.
+Unter **Tarif wechseln** wählst du den passenden Tarif. Die Einstellungen
+des jeweils anderen Tarifs bleiben gespeichert.
+
+- **[Zeitvariabel](#zeitgesteuerte-netzladung)** eignet sich für feste Tarifzeiten.
+  Unter **Preise & Zeiten → Bearbeiten** trägst du Standardpreis und Zeitfenster ein.
+- **[Dynamisch](#preisoptimiertes-laden)** verwendet einen Strompreis-Sensor.
+  Unter **Preisverlauf** siehst du die heutigen Preise und, soweit verfügbar,
+  die Preise für morgen.
+
+Unter **Netzladung → Bearbeiten** wählst du die [Ladeart](#ladefunktionen).
+Nach dem Speichern kannst du **Automatische Netzladung** einschalten.
+Auch bei ausgeschalteter Automatik gelten die Preise für die Amortisation.
 
 ![Zeitvariabler Stromtarif: Preise und Zeiten links, Netzladung mit Netzladeziel und Automatik rechts](docs/images/vue-stromtarif-desktop-light-de.png)
 
@@ -148,33 +134,49 @@ du bei Bedarf aufklappen.
 
 </details>
 
-Unter **Tarifvergleich** trägst du den Jahresverbrauch einmal für alle Angebote
-in kWh ein. Pro Angebot gibst du den Brutto-Arbeitspreis in ct/kWh, die
-Grundgebühr in €/Monat oder €/Jahr und bei Bedarf einen einmaligen Bonus ein.
-Tägliche Zeitfenster können über Mitternacht laufen. Gib je Fenster einen
-eigenen Arbeitspreis und den Anteil am Jahresverbrauch ein. Den Rest berechnet
-der Vergleich zum Standard-Arbeitspreis. Eine Eingabe wie `6` wird zu `06:00`.
-Beim Kopieren eines Zeitfensters werden Arbeitspreis und Verbrauchsanteil
-übernommen, Beginn und Ende gibst du neu ein. Unter **Kostenverlauf** siehst
-du, wie sich die Gesamtkosten im ersten Jahr und in den Folgejahren bei
-unterschiedlichem Verbrauch entwickeln. **Als PDF exportieren** öffnet den
-Druckdialog mit Tarifdetails, Jahreskosten und beiden Kostenkurven. Wähle
-dort **Als PDF speichern**. Home Assistant speichert den Jahresverbrauch und
-bis zu vier Angebote automatisch für dein Benutzerkonto. Mit demselben Konto
-kannst du den Vergleich auch in einem anderen Browser öffnen. Mit
-**Zurücksetzen** löschst du die gespeicherten Angebote und kannst mit
-dem eingegebenen Jahresverbrauch einen neuen Vergleich beginnen.
+### Tarifvergleich
 
-Nach einem Dashboard-Update kann unter **Einstellungen → System →
-Reparaturen** ein Hinweis erscheinen. Folge den Schritten und lade danach
-die Home-Assistant-Seite im Browser vollständig neu. Das Integrationsupdate
-selbst installierst du wie gewohnt über HACS. Bestehende eigene
-Lovelace-Dashboards bleiben erhalten.
+Hier kannst du Angebote durchrechnen, ohne den aktiven Stromtarif oder die
+Ladesteuerung zu ändern.
+
+1. Gib den **Jahresverbrauch** in kWh für alle Angebote ein.
+2. Wähle **Tarif hinzufügen**. Trage den Brutto-Arbeitspreis in ct/kWh, die
+   monatliche oder jährliche Grundgebühr und gegebenenfalls den Bonus ein.
+3. Bei **Zeitvariabel** gibst du für jedes Zeitfenster Beginn, Ende, Preis und
+   Anteil am Jahresverbrauch an. Für den Rest gilt der Standardpreis.
+   Zeitfenster dürfen über Mitternacht reichen und sich nicht überschneiden.
+4. Vergleiche **Kosten im ersten Jahr** und **Kosten pro Folgejahr**.
+   Unter **Kostenverlauf** siehst du, wie sich ein anderer Verbrauch auswirkt.
+
+**Beispiel mit 3.600 kWh pro Jahr**
+
+Durch den einmaligen Bonus von 200 € ist „Fest 30“ im ersten Jahr um 4,70 €
+günstiger. Ab dem zweiten Jahr sparst du mit „Nacht & Mittag“ bei gleichem
+Verbrauch und unveränderten Preisen 195,30 € pro Jahr.
+
+| Angebot | Erstes Jahr | Pro Folgejahr |
+| --- | ---: | ---: |
+| Fest 30 | 1.009,00 € | 1.209,00 € |
+| Nacht & Mittag | 1.013,70 € | 1.013,70 € |
+
+<details>
+<summary>Beispiel mit Kostenkurven und Zeitfenstern ansehen</summary>
+
+![Vergleich von Festpreis und zwei günstigen Zeitfenstern bei 3.600 kWh Jahresverbrauch](docs/images/vue-tarifvergleich-desktop-light-de.png)
+
+[Tarifvergleich auf dem Smartphone](docs/images/vue-tarifvergleich-mobile-dark-en.png)
+
+</details>
+
+Home Assistant speichert den Vergleich automatisch für dein Benutzerkonto.
+**Zurücksetzen** entfernt die Angebote und behält den Jahresverbrauch.
+Über **Als PDF exportieren → Als PDF speichern** erhältst du im Druckdialog
+die Tarifdetails und beide Kostenkurven.
 
 ## Wichtige Entitäten
 
-Die Gerätewerte findest du beim SAX-Power-Gerät. Selten benötigte Detailwerte
-findest du dort unter **Diagnose**.
+Öffne in Home Assistant das SAX-Power-Gerät. Unter **Diagnose** findest du
+weitere Messwerte. SOC steht für „State of Charge“, also den Ladezustand.
 
 | Entität | Bedeutung |
 | --- | --- |
@@ -241,12 +243,27 @@ bedeutet also: nächste Fälligkeit am 15. September.
 
 ## Ladefunktionen
 
-Die zeitgesteuerte und die preisoptimierte Netzladung sind Alternativen.
-Die Auswahl im Tab **Stromtarif** bestimmt die passende Ladefunktion; ein
-Tarifwechsel übernimmt den Zustand der automatischen Netzladung. Bei einem
-noch unvollständigen Zielprofil bleibt sie bis zur Einrichtung ausgeschaltet.
-Netzdienliches Laden lässt sich zusätzlich nutzen
-und hat während seiner wirksamen Ladepause Vorrang vor der Preisoptimierung.
+| Dein Ziel | Tarif | Einstellung oder Anleitung |
+| --- | --- | --- |
+| In den günstigsten Zeitfenstern bis zu einem festen Ladestand laden | Zeitvariabel | [Festes Netzladeziel](#zeitgesteuerte-netzladung) |
+| Nur die Zeit bis zum nächsten Solarstrom überbrücken | Zeitvariabel | [Nur Bedarf bis Solarstrom](#verbrauchsabhängig-bis-zum-pv-start-laden) |
+| Jedes Fenster unter dem Standardpreis nutzen | Zeitvariabel | [In allen Niedrigtarifen](#netzladung-in-allen-niedrigtarifen) |
+| Täglich zur selben Zeit beginnen | Beide | [Ab fester Uhrzeit](#netzladung-ab-fester-uhrzeit) |
+| Nach aktuellen oder vorhergesagten Preisen laden | Dynamisch | [Preisoptimiertes Laden](#preisoptimiertes-laden) |
+| Platz für die PV-Mittagsspitze lassen | Beide | [Netzdienliches Laden](#netzdienliches-laden) |
+
+Beim Tarifwechsel bleibt der Zustand der automatischen Netzladung erhalten.
+Ist das Zielprofil unvollständig, bleibt die Automatik bis zur Einrichtung aus.
+Eine wirksame PV-Ladepause hat Vorrang vor der Preisoptimierung.
+
+<details>
+<summary>Ladearten, Wirkungsgrad und aktive Monate im zeitvariablen Tarif</summary>
+
+![Netzladung bearbeiten mit vier Ladearten, SOC-Grenzen und Monatsauswahl](docs/images/vue-stromtarif-ladearten-desktop-light-de.png)
+
+[Ladearten auf dem Smartphone](docs/images/vue-stromtarif-ladearten-mobile-dark-en.png)
+
+</details>
 
 ### Netzladung ab fester Uhrzeit
 
@@ -297,44 +314,42 @@ bestätigt die Ladeplanung das Ausschalten und blendet den bisherigen Auftrag au
 Wähle im Tab **Stromtarif** den Tarif **Zeitvariabel**. Er passt zu festen
 günstigen Tarifzeiten, etwa einem Nachttarif. Die Einrichtung hat drei Schritte:
 
-1. **Preise & Zeiten:** Öffne **Bearbeiten** und übertrage die
-   Preise aus deinem Vertrag in **ct/kWh**. Der Standardpreis gilt außerhalb
-   deiner abweichenden Preiszeiten. Speichere den Tarif.
-2. **Netzladung:** Öffne **Bearbeiten** und wähle **Festes Netzladeziel**, wenn der Speicher
-   in den günstigsten Zeiten bis zu deinem eingestellten Prozentwert laden
-   soll. **Nur Bedarf bis Solarstrom** prüft anhand einer PV-Prognose, ob bis
-   zum erwarteten Solarstrom Energie fehlt. Bei Bedarf plant die Integration
-   die eingestellte Mindestladung ein, standardmäßig 1 kWh. Das maximale
-   Netzladeziel begrenzt die Lademenge.
-3. **Automatik einschalten:** Schließe die Bearbeitung und aktiviere **Automatische Netzladung**, sobald
-   die Einstellungen passen. Einschalten erlaubt die Ladung unter den
-   angezeigten Bedingungen; es bedeutet nicht, dass der Speicher sofort lädt.
+1. Öffne **Preise & Zeiten → Bearbeiten**. Trage die Preise aus deinem
+   Vertrag in **ct/kWh** ein und speichere den Tarif. Außerhalb der
+   Preisfenster gilt der Standardpreis.
+2. Öffne **Netzladung → Bearbeiten**. Wähle **Festes Netzladeziel** für einen
+   festen Prozentwert oder **[Nur Bedarf bis Solarstrom](#verbrauchsabhängig-bis-zum-pv-start-laden)**
+   für eine Ladung nach Verbrauch und PV-Prognose.
+3. Speichere die Einstellungen und schalte **Automatische Netzladung** ein.
+   Der Speicher lädt, sobald die angezeigten Bedingungen erfüllt sind.
 
-Beim **Bearbeiten** sind **Netzladeziel (%)**, Ladestart, globale Ladegrenze
-und aktive Monate direkt sichtbar. Zusätzliche Aufklappbereiche und lange
-Erklärungstexte entfallen. Bei Bedarfsladung heißt die Obergrenze
-**Maximales Netzladeziel (%)**. Die Zusammenfassung zeigt die bestätigten Werte.
-Bei festem Netzladeziel startet die Ladung unter der Startschwelle;
-die Übersicht zeigt **Start nur unter**, **Netzladeziel** und **Max SOC**
-nebeneinander, jeweils mit der Beschriftung über dem Zahlwert.
-**Ladestart 0 % erlaubt den Start bei genau 0 % SOC**. Die globale Ladegrenze gilt auch für Solarstrom. Eine fällige
-Zellkalibrierung darf die eingestellten Grenzen vorübergehend bis 100 % erweitern;
-die Bedarfsladung plant deshalb keine zusätzliche Vollladung ein.
-Das Startfeld heißt **Ladestart unter (%)**. Alle geänderten Zahleneingaben
-werden mit **Übernehmen** oben in der Netzladung gemeinsam gespeichert.
-Bei ungültigen Werten bleibt die Bearbeitung offen und zeigt das
-betroffene Feld. **Abbrechen** unten verwirft ungespeicherte Zahleneingaben
-und schließt die Bearbeitung. Bereits übernommene Ladeweisen und Monate
-bleiben erhalten. Bei **Preise & Zeiten** steht **Übernehmen** oben und unten
-zur Verfügung; beide Buttons speichern dieselben Eingaben.
-Bereits gespeicherte Werte ändern sich beim Öffnen nicht.
+#### Startschwelle und Ladeziel
 
-Unter **Ladeplanung** erscheint die aktuelle Entladeprognose, sobald
-ausreichend gültige Verbrauchsdaten vorliegen. Sie zeigt, wie lange der Speicher
-voraussichtlich bis zur unteren Ladegrenze reicht, auch bei ausgeschalteter
-Ladeautomatik. Prognose und Ladeentscheidung stehen ohne Wiederholung in einem
-zusammenhängenden Text. Die Planung bleibt dauerhaft sichtbar und muss nicht
-aufgeklappt werden. Ohne gültige Prognose werden keine Zeiten geschätzt.
+Wählst du **Festes Netzladeziel**, startet die Ladung im günstigen Zeitfenster,
+sobald der Ladezustand die eingestellte Startschwelle unterschreitet.
+Die Schwelle darf höchstens so hoch wie das Netzladeziel sein. Ein Sonderfall ist **0 %**. Damit kann die Ladung bei
+genau 0 % beginnen, sofern das Ziel höher liegt.
+
+| Einstellung im Dashboard | Entität in Home Assistant | Wirkung |
+| --- | --- | --- |
+| Ladestart unter (%) | Netzladung Min. SOC | Startschwelle bei festem Ziel |
+| Netzladeziel (%) | Netzladen Max. SOC | Obergrenze für die zeitgesteuerte Netzladung |
+| Max. SOC | Max. SOC | Globale Grenze, auch für Solarstrom |
+
+Bei **Nur Bedarf bis Solarstrom** ersetzt die Bedarfsberechnung die
+Startschwelle. Das Ziel heißt dann **Maximales Netzladeziel (%)**.
+Eine fällige [Zellkalibrierung](#regelmäßige-zellkalibrierung) kann beide
+Obergrenzen vorübergehend auf 100 % anheben.
+
+**Übernehmen** speichert die geänderten Zahlen gemeinsam. Bei einem Fehler
+bleibt das betroffene Feld zur Korrektur geöffnet. **Abbrechen** verwirft
+ungespeicherte Eingaben. Bereits bestätigte Ladearten und Monate bleiben erhalten.
+
+#### Ladeplanung und Prognose
+
+Die **Ladeplanung** zeigt, wie lange der Speicher voraussichtlich bis zur
+unteren Ladegrenze reicht. Das funktioniert auch bei ausgeschalteter Automatik,
+sobald genügend [Verbrauchsdaten](#wichtige-entitäten) vorliegen.
 
 Die **PV-Ertragsprognose** zeigt den Ertragswert in kWh. Solange noch kein Wert
 vorliegt, erscheint **Warte auf Ertragswert …**; bei einem Abruffehler
@@ -343,55 +358,29 @@ bei vorübergehenden Ausfällen erhalten. Der PV-Start wird separat aus den
 Zeitabschnitten der Solarprognose berechnet und kann bereits bekannt sein,
 während der Ertragswert noch fehlt.
 
-Die Integration fordert den Wert beim Start und Quellenwechsel sofort an.
-Solange noch kein gültiger Wert vorliegt, versucht sie es 30 Sekunden nach jedem
-erfolglosen Abruf erneut. Neue Werte der PV-Quelle erscheinen sofort; mit gültigem
-Ertrag bleibt es bei zusätzlichen Abfragen im Abstand von zehn Minuten.
+Nach dem Start oder einem Quellenwechsel ruft die Integration den Wert sofort
+ab. Bis zum ersten gültigen Wert wiederholt sie den Abruf alle 30 Sekunden,
+danach alle zehn Minuten. Änderungen der Quelle erscheinen sofort.
 
-Der bisherige Tab **Zeitvariabler Tarif** entfällt. Alte Links öffnen automatisch
-**Stromtarif**. Die folgenden technischen Namen bezeichnen weiterhin die
-vorhandenen Home-Assistant-Entitäten.
+#### Wann die Automatik lädt
 
-Schalte **Netzladung aktiv** ein und wähle die gewünschten Monate. Beim
-Tarifmodell **Tageszeitabhängig** bestimmen die gespeicherten
-**Tarifpreisfenster** die erlaubten Ladezeiten: freigegeben sind alle Abschnitte
-mit dem niedrigsten tatsächlich täglich vorkommenden Preis. Auch Lücken mit
-Standardpreis zählen dazu, wenn dieser am günstigsten ist. Ohne
-verbrauchsbasierte Planung bestimmt **Netzladung Min. SOC**,
-wann eine Ladung beginnen darf;
-**Netzladen Max. SOC** bestimmt das Ziel. Das Ziel kann unter der globalen
-Grenze **Max. SOC** liegen, etwa um Platz für späteren PV-Ertrag zu lassen.
-Das Ladeziel darf nicht kleiner als der Ladestart eingestellt werden; auch
-umgekehrt wird ein Ladestart über dem Ziel abgelehnt. Gleiche Werte sind erlaubt.
-Bei einem Ladestart von **0 %** beginnt die Netzladung bei **0 % SOC**, sobald
-auch die übrigen Ladebedingungen erfüllt sind. 0 % schaltet die Netzladung
-nicht ab. Bei ebenfalls 0 % Ladeziel ist das Ziel schon erreicht.
+Bei festem Ziel zählen die günstigsten Abschnitte des Tages. Dazu gehören
+auch Lücken zwischen Preisfenstern, wenn der Standardpreis am günstigsten ist.
+Für [alle Niedrigtarife](#netzladung-in-allen-niedrigtarifen) gilt eine andere
+Regel. Dort zählt jedes Fenster unter dem Standardpreis.
 
 **Beispiel:** Günstigster Tarifabschnitt von 01:00 bis 05:00 Uhr,
 Startschwelle 40 %, Netzladeziel 70 %
 und globale Grenze 90 %. Liegt der Speicher im Zeitfenster unter 40 %, lädt
 er bis 70 % oder bis 05:00 Uhr. PV-Strom darf anschließend weiter bis 90 %
 laden. Nach tatsächlich erfolgter Netzladung bleibt die Entladung bis zum
-Fensterende gesperrt; den Zustand zeigt **Entladestatus**.
+Fensterende gesperrt. Fehler bei der Gerätesteuerung findest du im
+[Home-Assistant-Protokoll](#diagnose-und-fehlersuche).
 
-Bei einem fehlgeschlagenen Steuerauftrag nennt **Entladestatus** die Ursache,
-etwa „Steuermodus konnte nicht gesetzt werden“, „Ladeleistung konnte nicht
-gesetzt werden“ oder „SmartMeter-Nullregelung konnte nicht aktiviert werden“.
-Fehlende Gerätedaten und noch nicht bestätigte Sperren/Freigaben werden ebenfalls
-benannt. Nach erfolgreicher Wiederholung aktualisiert sich die Anzeige
-automatisch; dazu muss keine Einstellung geändert werden.
-
-Der gespeicherte Tarif gilt sofort nach einem Update oder Tarifwechsel.
-Bisherige Start-/Endzeiten werden weder übertragen noch mit dem Tarif
-kombiniert: Sie bleiben für andere Tarifarten gespeichert, sind im
-tageszeitabhängigen Modus aber unwirksam und nicht bearbeitbar. Beim Rückwechsel
-auf eine andere Tarifart werden sie erneut auf Überschneidungen mit der
-PV-Ladepause geprüft; ein widersprüchliches altes Netzladefenster wird geleert.
-Bei ungültigen
-Tarifdaten startet keine automatische Tarifladung. Für andere Tarifarten ohne
-verbrauchsbasierte Planung bleiben die bisherigen Start-/Endwerte über die
-nativen Home-Assistant-Time-Entitäten verfügbar. Diese Vereinheitlichung setzt
-[Issue #237](https://github.com/dr-dimitri/sax-ha/issues/237) um.
+Der gespeicherte Tarif gilt sofort. Bei ungültigen Tarifdaten startet keine
+automatische Tarifladung. Separate Start- und Endzeiten der Home-Assistant-
+Entitäten bleiben für andere Tarifmodelle gespeichert. Beim Rückwechsel
+entfällt ein gespeichertes Zeitfenster, falls es die PV-Ladepause überschneidet.
 
 Erkennt die Integration ausreichend PV-Überschuss, beendet sie die
 Netzladung und der Speicher kann Sonnenstrom nutzen.
@@ -416,9 +405,10 @@ Solange diese Ladeplanung eingeschaltet ist, bleibt ihre PV-Start-Quelle
 erforderlich. Du kannst sie unter **Preise & Zeiten → Bearbeiten → Zusätzlich: Solarprognose für die Ladeplanung** ersetzen;
 zum Entfernen schaltest du zuerst die verbrauchsbasierte Ladeplanung aus.
 Ein abgelehnter Speicherversuch erhält deine Eingaben und die bisherigen Werte.
-**Netzladung aktiv** muss ebenfalls eingeschaltet sein. Die ausgewählten
+Schalte **Automatische Netzladung** ein. Die ausgewählten
 Monate gelten weiterhin. Die Planung berechnet aus dem Verbrauch der letzten
 1 bis 15 Minuten, wie viel Energie bis zum erwarteten PV-Start fehlt.
+
 Unter **Mindestlademenge (kWh)** bedeutet **0 kWh**, dass die Netzladung genau
 nach diesem Bedarf geplant wird. Für eine feste Mindestmenge kannst du **0,5 bis
 100 kWh** in **0,1-kWh-Schritten** einstellen. Voreingestellt ist **1,0 kWh**.
@@ -498,8 +488,6 @@ Mindestlademenge gelten weiterhin innerhalb der Tarifpreisfenster. Das verborgen
 Netzladezeitfenster und Min. SOC werden auch dann nicht verwendet; eine
 zusätzliche Vollladung aus dem Netz wird nicht gestartet. PV oder ein entsprechend
 hoher Überbrückungsbedarf können den Speicher bis 100 % bringen.
-Die Berechnung ist für eine spätere Verwendung beim dynamischen Tarif gekapselt;
-dessen bestehende Ladesteuerung wird dadurch nicht umgestellt.
 
 ### Netzdienliches Laden
 
@@ -521,17 +509,14 @@ und wähle die Monate. Außerhalb dieser Zeiten arbeitet der Speicher normal.
 Wähle den Sensor direkt unter **Solarprognose für die Ladepause → Bearbeiten**.
 Alternativ findest du ihn in den Integrationsoptionen unter **Konfigurieren**
 als **PV-Prognose-Sensor für die Ladepause (heute verbleibend)**.
-Die **Mindest-PV-Prognose** entscheidet, ob die Pause sinnvoll ist:
+Die Einstellung **Mindest PV-Prognose** entscheidet, ob die Pause sinnvoll ist:
 Bei 8 kWh gilt sie nur, wenn mindestens 8 kWh Ertrag erwartet werden.
 Liegt die Prognose darunter oder fehlt sie, darf der Speicher früher laden.
 Mit **0 kWh** schaltest du die Prognoseprüfung aus.
 
-Nach einem Update bleibt die bisherige Sensorauswahl bei Smart erhalten.
-Für die Ladepause musst du die Heute-Quelle einmal ausdrücklich auswählen.
-Bis dahin greift bei einem Mindestwert über 0 kWh keine prognoseabhängige
-Ladepause; der Status fordert im wirksamen Zeitfenster zur Auswahl auf.
-Die Prognosekarte mit heutigem Datum zeigt ausschließlich den verbleibenden
-Ertrag dieser Heute-Quelle.
+Die Ladepause braucht eine eigene Prognose für den **Rest des heutigen Tages**.
+Die Prognose für **Smart** bezieht sich auf morgen. Fehlt bei einem Mindestwert
+über 0 kWh die Quelle für heute, weist der Status im Zeitfenster darauf hin.
 
 ### Preisoptimiertes Laden
 
@@ -546,7 +531,7 @@ Die Integration ruft selbst keine Preise vom Anbieter ab.
 
 <p>
   <img src="docs/images/vue-stromtarif-dynamisch-mobile-dark-en.png" alt="Dynamischer Tarif mit gruppierten Preis- und Ladeeinstellungen im dunklen Design, englische Sprache" width="320">
-  <img src="docs/images/vue-stromtarif-ladehilfe-mobile-dark-en.png" alt="Geöffnete dynamische Ladeeinstellungen auf dem Smartphone mit Erläuterungen zu Ladegrenze und Ladedauer" width="320">
+  <img src="docs/images/vue-stromtarif-ladehilfe-mobile-dark-en.png" alt="Geöffnete dynamische Ladeeinstellungen auf dem Smartphone mit Ladeziel und maximaler Ladezeit" width="320">
 </p>
 
 </details>
@@ -556,8 +541,7 @@ Die Einrichtung besteht aus drei Schritten:
 1. Wähle unter **Preise & Zeiten → Bearbeiten** deinen Strompreis-Sensor
    und trage die Einspeisevergütung in ct/kWh ein. Bestätige mit **Übernehmen**.
 2. Öffne **Netzladung → Bearbeiten**. Wähle, wie der Speicher laden soll,
-   und stelle den gewünschten maximalen Speicherfüllstand ein. Die Erklärung
-   zur Ladeweise zeigt, welche Einstellungen dafür benötigt werden. Bestätige
+   und stelle den gewünschten maximalen Speicherfüllstand ein. Bestätige
    geänderte Zahlen gemeinsam mit **Übernehmen** oben.
 3. Schalte anschließend **Automatische Netzladung** ein.
    Der Status erklärt, ob die Ladung läuft oder worauf sie wartet.
@@ -569,11 +553,12 @@ EUR/MWh und ct/MWh. Ein Klick auf den Hauptschalter zeigt sofort den Fortschritt
 der Haken folgt der Bestätigung aus Home Assistant, ohne auf die
 Gerätekommunikation zu warten.
 
-**Hinweis beim Update:** Fremde Währungen wie SEK werden nicht mehr als
-Europreise interpretiert. Eine solche Quelle setzt die preisbasierte Ladeplanung
-aus und erzeugt sofort einen Hinweis unter **Einstellungen → System → Reparaturen**.
-Verwende eine Quelle mit Europreisen einschließlich ihrer Preisvorschau;
-eine Währungsumrechnung übernimmt die Integration nicht. Die Einheit manuell
+**Währung prüfen**
+
+Verwende einen Sensor mit Europreisen. Ein Sensor mit einer anderen
+Währung setzt die preisbasierte Ladeplanung aus. Ein Hinweis erscheint
+unter **Einstellungen → System → Reparaturen**.
+Auch die Preisvorschau muss Europreise liefern. Die Einheit manuell
 zu überschreiben ist nur für falsche Metadaten bei bereits korrekten Euro- oder
 Centwerten gedacht.
 
@@ -591,10 +576,10 @@ beispielsweise von 10 kWh Vorhersage 7 kWh angerechnet.
 | Keine automatische Ladung (Aus) | Preisautomatik aus; Einstellungen bleiben erhalten |
 
 Die Ansicht zeigt nur die Felder, die zur gewählten Ladeweise passen.
-Bei einer festen Preisgrenze stellst du den höchsten erlaubten Preis ein;
-bei den beiden anderen aktiven Ladeweisen die maximale Ladedauer. Dort ist
-die absolute Preisgrenze unwirksam: Auch die günstigsten verfügbaren Stunden
-können teuer sein. Bei den preisabhängigen Ladeweisen ist das **Netzladeziel (%)** dieselbe globale Obergrenze wie
+Für **Absolut** legst du den höchsten erlaubten Preis fest. Bei **Smart**
+und **Relativ** begrenzt du die Ladedauer. Hier greift keine Preisobergrenze.
+Auch die günstigsten verfügbaren Stunden können teuer sein.
+Bei den preisabhängigen Ladeweisen ist das **Netzladeziel (%)** dieselbe globale Obergrenze wie
 **Max. SOC** und gilt auch für PV-Ladung. Zeitbudget, Preise und PV-Prognose
 können dazu führen, dass weniger Netzstrom geladen wird.
 **Ab fester Uhrzeit** verwendet dagegen das separate Netzladeziel und die
@@ -609,7 +594,7 @@ Wähle hier einen Energiesensor für den gesamten erwarteten Ertrag morgen;
 der nutzbare Anteil berücksichtigt Eigenverbrauch und Verluste.
 **Smart** reduziert die Netzladung um den nutzbaren PV-Ertrag und berechnet
 die Zeit bis zum verbleibenden Netzladeziel aus der Ladekurve. Deckt die
-Prognose den Bedarf vollständig, entfällt die Netzladung. **Anzahl Stunden**
+Prognose den Bedarf vollständig, entfällt die Netzladung. **Maximale Ladezeit je 24 Stunden**
 bleibt die Obergrenze; das Ladeziel ist **Max. SOC**.
 Fehlen Messwerte für Speicherfüllung, Kapazität oder Ladeleistung, nutzt
 Smart die eingestellte Anzahl der günstigsten Stunden. Die Übersicht zeigt
@@ -670,7 +655,7 @@ Investitionskosten bleiben Eurobeträge. Beim tageszeitabhängigen
 Tarif dürfen sich Fenster nicht überschneiden; außerhalb der Fenster gilt
 der Standardpreis. Maßgeblich ist die Home-Assistant-Zeitzone. Den
 hinterlegten Plan bearbeitest du als Administrator im Tab **Stromtarif** unter
-**Preise & Zeiten → Bearbeiten**. Derselbe Editor ist unter **Tarifpreisfenster →
+**Preise & Zeiten → Bearbeiten**. Derselbe Editor ist unter **Dein Stromtarif →
 Bearbeiten** im Tab **Amortisation** verfügbar.
 Der Editor klappt direkt in der Karte auf: Standardpreis, Einspeisevergütung
 und vorhandene Zeitfenster mit **Von**, **Bis** und **Preis**. Über
@@ -681,11 +666,7 @@ zwischenzeitliche Tarifänderungen werden angezeigt und überschreiben keine
 gespeicherten Werte. Der Standardpreis gilt außerhalb der Fenster und ist
 ein Arbeitspreis pro kWh; monatliche Grundgebühren gehören nicht dazu.
 
-Für diesen Tarif entfallen die Preiseingaben im Konfigurationsdialog.
-Standardpreis, Einspeisevergütung und Zeitfenster bearbeitest du im Dashboard
-unter **Stromtarif → Preise & Zeiten → Bearbeiten**.
-Bestehende Tarifwerte bleiben beim Update und bei Änderungen anderer
-Einstellungen erhalten. Nach der erstmaligen Auswahl von **Tageszeitabhängig**
+Nach der erstmaligen Auswahl von **Tageszeitabhängig**
 vervollständigst du das Profil im Dashboard. Bis dahin gibt es keinen gültigen
 Tarif und keine automatische Tarifladung. Den Festpreis bearbeitest du
 weiterhin unter **Konfigurieren**, die dynamische Einspeisevergütung auch
@@ -846,6 +827,10 @@ Eine manuelle Entladung wird nicht unterstützt.
 
 ## Diagnose und Fehlersuche
 
+Zeigt das Dashboard nach einem Update noch die frühere Oberfläche, prüfe
+**Einstellungen → System → Reparaturen**. Folge dem Hinweis für SAX Power
+und lade die Home-Assistant-Seite anschließend vollständig neu.
+
 | Problem | Das kannst du prüfen |
 | --- | --- |
 | Keine Verbindung | IP-Adresse, Port und Erreichbarkeit im lokalen Netzwerk |
@@ -856,7 +841,6 @@ Eine manuelle Entladung wird nicht unterstützt.
 | Keine Preisdaten | Strompreis-Sensor, Vorschauattribut und Preis-Einheit unter **Konfigurieren** |
 | Zeitangabe wurde geleert | Überschneidung zwischen Netzladung und PV-Ladepause |
 | PV-Leistung dauerhaft 0 W | Unterstützung durch den verwendeten Smart Meter |
-| Dashboard nach Update unverändert | Reparaturhinweis bearbeiten, Browserseite vollständig neu laden |
 
 Unter **Einstellungen → Geräte & Dienste → SAX Power Home → Diagnose
 herunterladen** erhältst du eine Datei für die Fehlersuche. Die IP-Adresse

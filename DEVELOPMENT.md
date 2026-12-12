@@ -12,7 +12,7 @@ Ist-Zustand-Anforderungen je REQ-ID).
 - [Datenfluss](#datenfluss)
 - [Startreihenfolge und Persistenz der Ladeeinstellungen](#startreihenfolge-und-persistenz-der-ladeeinstellungen)
 - [Register-Mapping](#register-mapping)
-- [SunSpec-Skalierung](#sunspec-skalierung)
+- [SunSpec-Skalierung](#sunspec-skalierung-und-datentypen)
 - [Refresh-Verhalten](#refresh-verhalten)
 - [Tests](#tests)
   - [Manuelle Testausführung](#manuelle-testausführung)
@@ -122,9 +122,8 @@ in `hacs.json` angegebene HA-Mindestversion. Der Panel-Adapter erhält
 `hass`, `narrow`, `panel` und `route` vom HA-Frontend; `panel.config.entry_id`
 ordnet die Entity-Anbindung dem Config Entry zu. Die fünf navigierbaren Views
 unter `frontend/src/views/` bilden das einzige mitgelieferte Dashboard **SAX Power**.
-Der technische Pfad `/sax-power-vue`, das Custom Element und die bestehenden
-Config-Schlüssel bleiben kompatibel; UI-Name und Aktivierungsoption tragen
-keine Vue-/Vorschaukennzeichnung.
+Das Panel wird automatisch eingerichtet. Die [Prüfübersicht](docs/vue-dashboard-parity.md)
+verknüpft die fünf Ansichten mit ihren Datenquellen, Tests und Screenshots.
 
 | View | Anforderungen | Aufgabe |
 | --- | --- | --- |
@@ -561,7 +560,7 @@ npm ci
 npm run check
 npm test
 npm run build
-npx playwright install chromium
+npx playwright install chromium webkit
 npm run test:browser
 ```
 
@@ -2565,8 +2564,8 @@ tests/
 │                                  Ablehnung überlappender Änderungen), aktive Monate
 │                                  (Enforcement, Default "alle Monate", Überlappungsprüfung
 │                                  inkl. erlaubter Zeitfenster-Überlappung bei disjunkten Monaten)
-├── test_config_flow.py            Unit-Tests: erfolgreicher vierstufiger Config Flow
-│                                  (Verbindung, optionale Netzladung-/Dashboard-Vorbelegung
+├── test_config_flow.py            Unit-Tests: erfolgreicher dreistufiger Config Flow
+│                                  (Verbindung, optionale Vorbelegung der Netzladung
 │                                  inkl. Defaults bei leeren Schritten, Abschlussseite mit
 │                                  Firmware/Seriennummer/SunSpec-Status/Entity-Anzahl als
 │                                  description_placeholders - auch bei nicht erreichbarem
@@ -2851,7 +2850,8 @@ pytest tests/test_real_hardware.py -v
 
 `custom_components/sax_power/manifest.json` ist die ausgelieferte
 Versionsquelle. Jeder Pull Request trägt genau eines der Labels
-`release:major`, `release:minor`, `release:patch` oder `release:snapshot`.
+`release:major`, `release:minor`, `release:patch`, `release:snapshot` oder
+`release:none`.
 Stabile Pull Requests setzen die Manifest-Version auf den daraus berechneten
 nächsten stabilen SemVer-Tag. Ausgehend vom letzten stabilen Tag `1.2.3` sind
 das beispielsweise `2.0.0`, `1.3.0` oder `1.2.4`. Prerelease- und
@@ -2877,12 +2877,21 @@ vollständige CI erneut ausgeführt. Als zweite Sicherung erzeugt der stabile
 Release-Workflow bei einem versehentlichen Snapshot-Merge weder Tag noch
 Produktiv-Release.
 
+Mit `release:none` lassen sich Dokumentation und freigegebene Dateien der
+Release-Werkzeuge ohne Tag oder GitHub-Release mergen. Die Manifest-Version
+bleibt auf dem letzten stabilen Stand. CI prüft die geänderten Dateipfade
+gegen [die Freigabeliste](scripts/release_metadata.py). Verwende einen
+Merge-Commit oder Squash-Merge. Der Release-Workflow prüft den vollständigen
+PR-Diff gegen den ersten Elterncommit.
+
 Die Prüfung lässt sich vor dem Push lokal ausführen (Label anpassen):
 
 ```bash
 python scripts/release_metadata.py --labels-json '["release:patch"]'
 # oder ohne Manifest-Bump für einen Snapshot-PR:
 python scripts/release_metadata.py --labels-json '["release:snapshot"]'
+# Für einen eingecheckten Stand ohne Release:
+python scripts/release_metadata.py --labels-json '["release:none"]' --base-ref origin/main
 ```
 
 Im Pull Request prüft CI dieselbe Logik und führt zusätzlich die HACS-Action
@@ -2897,8 +2906,8 @@ Nach dem Merge testet der `push`-Lauf der Continuous Integration den neuen
 `main`-Commit. Erst dessen erfolgreicher Abschluss startet den
 Release-Workflow. Dieser checkt exakt den in CI getesteten SHA aus, liest das
 eine Release-Label des zugehörigen gemergten Pull Requests und wiederholt alle
-Metadatenprüfungen, bevor er den Manifest-Wert als Tag schreibt. Erst danach
-wird der GitHub Release erzeugt. Schlägt eine Prüfung fehl, existieren weder
+Metadatenprüfungen. Bei einem stabilen Versionssprung schreibt er den
+Manifest-Wert als Tag und erstellt anschließend den GitHub-Release. Schlägt eine Prüfung fehl, existieren weder
 neuer Tag noch neuer Release.
 
 ## Lokale Entwicklung (DevContainer)

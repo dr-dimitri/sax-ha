@@ -164,8 +164,11 @@ def test_stable_release_is_suppressed_after_accidental_snapshot_merge() -> None:
         encoding="utf-8"
     )
 
-    assert workflow.count("'release:snapshot'") == 3
-    assert "Snapshot-Merge ohne Produktiv-Release melden" in workflow
+    for step in ("Versions-Tag erstellen", "GitHub Release erstellen"):
+        step_body = workflow.split(f"- name: {step}\n", 1)[1].split("- name:", 1)[0]
+        assert "if: steps.version.outputs.publish == 'true'" in step_body
+    summary = workflow.split("- name: Snapshot-Merge ohne Produktiv-Release melden")[1]
+    assert "'release:snapshot'" in summary.split("- name:", 1)[0]
 
 
 def test_snapshot_rejects_non_object_manifest(tmp_path: Path) -> None:

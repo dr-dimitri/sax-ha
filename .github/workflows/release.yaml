@@ -15,7 +15,9 @@ concurrency:
 
 jobs:
   release:
-    if: github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -54,9 +56,6 @@ jobs:
           echo "body_path=$RUNNER_TEMP/release-body.md" >> "$GITHUB_OUTPUT"
 
       - name: Release-Metadaten und Commit prüfen
-        # Läuft absichtlich immer, auch für release:snapshot-PRs: nur so
-        # scheitert ein mehrdeutiges Label-Set (z. B. snapshot + patch)
-        # laut statt den Merge stillschweigend durchzulassen.
         id: version
         env:
           PR_LABELS: ${{ steps.pull_request.outputs.labels }}
@@ -66,12 +65,11 @@ jobs:
           --labels-json "$PR_LABELS"
           --manifest custom_components/sax_power/manifest.json
           --expected-commit "$TESTED_COMMIT"
+          --base-ref HEAD^1
           --github-output "$GITHUB_OUTPUT"
 
       - name: Versions-Tag erstellen
-        if: >-
-          !contains(fromJSON(steps.pull_request.outputs.labels),
-          'release:snapshot')
+        if: steps.version.outputs.publish == 'true'
         env:
           NEXT_TAG: ${{ steps.version.outputs.tag }}
         run: |
@@ -81,9 +79,7 @@ jobs:
           git push origin "$NEXT_TAG"
 
       - name: GitHub Release erstellen
-        if: >-
-          !contains(fromJSON(steps.pull_request.outputs.labels),
-          'release:snapshot')
+        if: steps.version.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
@@ -101,3 +97,7 @@ jobs:
           echo "::warning::Ein Snapshot-PR wurde gemergt; stabiler Tag und Release bleiben unverändert."
           echo "### Kein Produktiv-Release" >> "$GITHUB_STEP_SUMMARY"
           echo "Der gemergte PR trug \`release:snapshot\`." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Merge ohne Release melden
+        if: contains(fromJSON(steps.pull_request.outputs.labels), 'release:none')
+        run: echo "Der PR wurde ohne Release gemergt." >> "$GITHUB_STEP_SUMMARY"

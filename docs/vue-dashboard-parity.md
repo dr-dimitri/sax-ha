@@ -1,22 +1,9 @@
 # Dashboard SAX Power: Funktionen und Prüfnachweise
 
-Das optionale Panel **SAX Power** unter `/sax-power-vue` ist das einzige
-mitgelieferte Dashboard. Es verwendet Vue; der kompatible URL-Pfad und die
-technischen Schlüssel bleiben erhalten. Die Aktivierungsoption ist
-standardmäßig ausgeschaltet. Die Anforderungen stehen in
-[anforderung.yaml](../anforderung.yaml), die Views unter
-[frontend/src/views](../frontend/src/views).
-
-Die folgende Matrix beschreibt die aktuelle Implementierung der Issues
-[#196](https://github.com/dr-dimitri/sax-ha/issues/196) bis
-[#203](https://github.com/dr-dimitri/sax-ha/issues/203) sowie die
-Dashboard-Reparatur [#205](https://github.com/dr-dimitri/sax-ha/issues/205).
-Die Lovelace-Anforderungen sind abgelöst; bereits in Home Assistant gespeicherte
-Dashboards und Karten bleiben beim Upgrade erhalten. Die Entfernung des alten
-Builders verändert keine Geräte-Entitäten, Services zur Gerätesteuerung oder
-Tarifkonfiguration.
-
-Die Navigation verwendet folgende Reihenfolge und Namen:
+Die Integration richtet **SAX Power** unter `/sax-power-vue` automatisch ein.
+Die Matrix verknüpft [Anforderungen](../anforderung.yaml),
+[Views](../frontend/src/views) und Tests.
+Die [Screenshots](#dashboard-screenshots) zeigen alle fünf Bereiche.
 
 | Deutsch | Englisch | Pfad unter `/sax-power-vue` |
 | --- | --- | --- |
@@ -98,7 +85,7 @@ Energiezähler und Speicherschalter mit den Gerätedaten zusammen.
 | Ladezustand | `sensor.soc` | Skala 0–100 %, unter 20 rot, ab 20 gelb, ab 50 grün; tatsächlicher Wert und Bereich zusätzlich als Text. | [Allgemein][general-tests]: Grenzwerte, ungültige Zustände, zugänglicher Meter |
 | Zelltemperatur | `sensor.storage_max_cell_temp` | Skala 0–40 °C, unter 5 rot, 5 bis unter 32 grün, ab 32 rot. Außerhalb der Skala wird nur der Zeiger begrenzt, der tatsächliche Wert bleibt sichtbar. | [Allgemein][general-tests]: 5-/32-°C-Grenzen und Werte außerhalb der Skala |
 | Leistung | `number.max_soc`, `sensor.charge_power`, `sensor.discharge_power`, `sensor.smartmeter_power` | Globaler Max-SOC mit HA-Grenzen; Leistungswerte mit ihren Einheiten. Label für `smartmeter_power`: Netzleistung. | [Allgemein][general-tests], [Ladeansichten][charging-tests]: gemeinsamer Max-SOC |
-| Gerät, erste Zeilen | `sensor.energy_charged`, `sensor.energy_discharged` | Vorhandene Energiezähler und ihre Einheiten; keine Frontend-Akkumulation und keine eigene Energie-Karte. | [Allgemein][general-tests]: Anordnung und fehlende optionale Zeilen |
+| Gerät, erste Zeilen | `sensor.battery_capacity`, `sensor.energy_charged`, `sensor.energy_discharged` | Speicherkapazität und Energiezähler mit ihren Einheiten; keine Frontend-Akkumulation und keine eigene Energie-Karte. | [Allgemein][general-tests]: Anordnung und fehlende optionale Zeilen |
 | Gerät, nach entladener Energie | `sensor.battery_cycles`, `sensor.energy_charged`, `sensor.battery_capacity` | Der Gerätezähler hat Vorrang. Bei gültigen Eingangswerten ergibt geladene Gesamtenergie geteilt durch Speicherkapazität den Ersatzwert „(Errechnet)“. | [Allgemein][general-tests], [Browser][browser-tests] |
 | Gerät | `sensor.sun_version_master`, `sensor.sun_version_gateway`, `sensor.sun_serial_number` | Optionale SunSpec-Daten; fehlende Zeilen und leere Karte werden ausgelassen. | [Allgemein][general-tests]: optionale Geräteinformationen |
 | Gerät, Fortsetzung | `sensor.storage_event_text`, `sensor.ic_control_mode_text`, `binary_sensor.cell_calibration_active`, `sensor.next_cell_calibration` | HA-Zustände/Enum-Texte, Steuermodus, Kalibrierstatus und lokalisiertes Datum ohne Uhrzeit. Hersteller, Modell und entfernte Statuskarten werden nicht wieder eingeführt. | [Allgemein][general-tests]: vollständige Reihenfolge, Live-Werte und Zeitformat |
@@ -114,10 +101,10 @@ beiden Tarifarten durch Preise/Quelle, Ladeverhalten und Aktivierung.
 | Bereich | Datenquelle und Bedienung | Prüfung |
 | --- | --- | --- |
 | Aktiver Tarif | `tariff/get` bestätigt `tariff_type`. „Tarif wechseln“ öffnet einen Entwurf; erst „Tarif übernehmen“ aktiviert `time_of_use` oder `dynamic` über `tariff/configure`. Gespeicherte inaktive Profile bleiben erhalten. Ein unvollständiges Zielprofil wird mit ausgeschalteter Netzladung übernommen und anschließend eingerichtet. | [Stromtarif][electricity-tests], [Tarifkonfiguration][tariff-configuration-tests] |
-| Automatische Netzladung | Ein gemeinsamer Hauptschalter sendet `tariff/configure` mit `automation_enabled`. Reines Umschalten des unveränderten Tarifs wartet weder Geräte-Lock noch Modbus ab und verändert keine Tarif-Options/Revision. Sofortige Fortschrittsanzeige, gesperrte Doppelklicks und Bestätigung durch den Server; unbekannte Zustände sperren den Schalter. Abschalten erhält Preise und Auswertung. | [Stromtarif][electricity-tests], [Ladesteuerung][tariff-control-tests] |
+| Automatische Netzladung | Ein gemeinsamer Hauptschalter sendet `tariff/configure` mit `automation_enabled`. Die Bestätigung wartet auch bei Tarif- oder Quellenwechseln weder auf die Gerätesperre noch auf Modbus. Reines Umschalten der Automatik lässt Tarifoptionen und Revision unverändert. Sofortige Fortschrittsanzeige, gesperrte Doppelklicks und Bestätigung durch den Server; unbekannte Zustände sperren den Schalter. Abschalten erhält Preise und Auswertung. | [Stromtarif][electricity-tests], [Ladesteuerung][tariff-control-tests] |
 | Gruppierte Tarifübersicht | Beide Tarifarten zeigen Preise & Zeiten links und Netzladung mit Hauptschalter, Zielwerten und Status rechts; unter 860 px Inhaltsbreite stehen sie in derselben DOM-Reihenfolge untereinander. Der aktuelle Preis bleibt sichtbar; die Kurve ist unter Preisverlauf einklappbar. Öffnen/Abbrechen aktiviert keine Automatik. | [Bedienkomponente](../frontend/tests/time-of-use-charging.test.ts), [Browser](../frontend/browser/time-of-use-usability.spec.ts) |
 | Strompreis | Gleiche Tageskurve für beide Tarifarten aus `tariff/series`; dynamisch mit Heute/Morgen-Auswahl. Alle vorhandenen Tagespreise einschließlich Vergangenheit und negativer Preise, aktuelle Preisangabe, Jetzt-Markierung und Ladezustand. Fehlende Preise bleiben Lücken; fehlende Morgenpreise erhalten einen Hinweis. | [Preisreihen][price-series-tests], [Stromtarif][electricity-tests] |
-| PV-Prognose Netzladung | Im aufklappbaren Bereich „Ladeplan & Prognose“: `sensor.charging_pv_forecast` als Zahlenwert mit kWh statt Name der gewählten Quelle, auch während der Netzladebearbeitung. Zentrale Aktualisierung beim Einrichten/Quellenwechsel und alle zehn Minuten, auch ohne geöffnetes Dashboard. Lesefehler erhalten den letzten gültigen Wert; 0 kWh bleibt gültig. Eine andere Quelle erhält keinen alten Wert. | [Stromtarif][electricity-tests], `tests/test_pv_forecast_reading.py`, [Browser][browser-tests] |
+| PV-Prognose Netzladung | Dauerhaft sichtbare PV-Ertragsprognose über `sensor.charging_pv_forecast` als Zahlenwert mit kWh statt Name der gewählten Quelle, auch während der Netzladebearbeitung. Zentrale Aktualisierung beim Einrichten/Quellenwechsel und alle zehn Minuten, auch ohne geöffnetes Dashboard. Lesefehler erhalten den letzten gültigen Wert; 0 kWh bleibt gültig. Eine andere Quelle erhält keinen alten Wert. | [Stromtarif][electricity-tests], `tests/test_pv_forecast_reading.py`, [Browser][browser-tests] |
 | Diagrammbedienung | `TariffPriceChart.vue` nutzt reale Zeitgrenzen und HA-Zeitzone, auch für 23-/25-Stunden-Tage. Antippen, Pfeiltasten und eine aufklappbare Tabelle zeigen Preisdetails. Kein Zusammenziehen auf ausgewählte Ladestunden und keine künstliche Kurve aus einem einzelnen Sensorzustand. | [Stromtarif][electricity-tests], [Browser][browser-tests] |
 | Preise & Zeiten: zeitvariabel | Kompakte `TariffPlan.vue` mit Standardpreis, Einspeisevergütung, bis zu acht täglichen Preisfenstern und PV-Start-Prognosequelle. „Übernehmen“ oben und unten übernimmt das vollständige Profil über `tariff/configure`; „Abbrechen“ verwirft den Entwurf. | [Tarifpreisfenster][tariff-plan-tests], [Tarifkonfiguration][tariff-configuration-tests] |
 | Preise & Zeiten: dynamisch | Strompreis-Sensor, Einspeisevergütung und optionale Smart-PV-Prognose zuerst. Weitere Einstellungen enthalten Preisattribut, Einheit `auto`/`eur_kwh`/`ct_kwh`/`eur_mwh`/`ct_mwh` und anrechenbaren PV-Anteil 0–100 %. Vorhandene Sonderwerte bleiben erhalten und erkennbar. Profile halten getrennte PV-Quellen. Der Sensor muss gewünschte Steuern/Zuschläge selbst enthalten. | [Stromtarif][electricity-tests], [Tarifkonfiguration][tariff-configuration-tests] |
@@ -156,8 +143,6 @@ Sensorattribute mit `*_eur_kwh` bleiben intern Euro.
 zwischen festem Netzladeziel und Bedarf bis Solarstrom. Netzladeziel, Startschwelle und
 Monate verwenden weiter die vorhandenen HA-Entitäten. Zusammenfassung,
 Fehler und ausstehende Änderungen bleiben auch eingeklappt sichtbar.
-Der frühere Entladestatus ist einschließlich HA-Sensor und Statusberechnung
-entfernt. Die Entladesperre und Gerätefehlerprotokolle bleiben erhalten.
 `ChargePlan.vue` zeigt die Backend-Ergebnisse aus `bridge_charge_plan` ohne
 eigenen Aktivierungsschalter. Die aktuelle Entladeprognose wird aus
 `discharge_forecast` angezeigt, sobald ihre Voraussetzungen erfüllt sind.
@@ -386,90 +371,6 @@ nicht benötigt. Das JSON-Ergebnis enthält Manifestversion, ZIP-SHA-256,
 Asset-SHA-256, Dateianzahl und Ergebnis. Die JS-Ausführung selbst wird separat
 im Produktionsmodul- und Browserlauf geprüft.
 
-### Minutenfelder, Tarifnavigation und Zellkalibrierung vom 12.09.2026
-
-Die aktuelle Ergänzung bestand lokal mit **278 Frontendtests** und
-**1.801 Python-Tests, zwei erwarteten Hardware-Skips**. TypeScript, Prettier,
-Produktionsbuild samt Modultest, Ruff, Black und Release-Metadaten waren
-erfolgreich. Die lokale Browserprobe am Produktionsbundle prüfte HH:MM ohne
-Sekundenfeld, minutengenaue gemeinsame Übernahme, die 22×22-Pixel-Speichercheckbox
-mit 44×44-Pixel-Klickfläche, das reine Kalibrierungsdatum sowie Tarifwechsel
-und verborgene Direktlinks ohne Serviceaktion. Desktop und eine dunkle
-390-Pixel-Ansicht wurden visuell kontrolliert.
-
-Der unabhängige Review gegen die Anforderungen fand einen zusätzlichen
-PV-Regelpfad, der vor seiner Leistungsentscheidung ebenfalls die Fälligkeit
-aktualisieren muss. Der Fehler wurde behoben und einschließlich Basic-Ausfall
-und Bootstrap durch Regressionstests abgesichert; das erneute Review ergab
-keine offenen materiellen Codebefunde. Die Kalibrierung gilt ab Tagesbeginn
-am dritten HA-lokalen Kalendertag, verwendet keine eigene Netzladung und
-belässt die gespeicherten Benutzergrenzen. Die späteren CI- und Paketnachweise
-zum veröffentlichten Commit stehen in PR #204.
-
-### Gemeinsame Zeitfenster-Leisten vom 12.09.2026
-
-Die Umstellung beider editierbaren Zeitfenster wurde lokal mit **255
-Frontend-Tests**, Typprüfung, Prettier und dem Produktionsmodultest geprüft.
-Die vollständige Python-Suite bestand mit **1.780 Tests und zwei erwarteten
-Hardware-Skips**; Ruff und Black waren erfolgreich. Die neuen nativen
-HA-WebSocket-Fälle prüfen beide atomaren Fenster mit umbenannten Entitäten,
-sekundengenauen Zuständen und Kontrollrechten auf beide Grenzen.
-
-Die lokale Browserprobe am gebauten Modul prüfte Mausziehen, Pfeiltasten,
-Tagesgrenzen, genaue Zeiteingaben, Servicefehler und erneute Übernahme.
-Desktop sowie dunkle Ansichten mit 390 und 320 Pixeln wurden visuell geprüft.
-Bei 320 Pixeln standen in diesem historischen Stand die vollständigen
-Sekundenfelder untereinander; die
-Skalenbeschriftungen überlappen nicht. Der unabhängige Review führte zu einem
-zusätzlichen Regressionstest für gemeinsam geänderte Registry-Geräte-IDs.
-
-Die CI-Browserfälle prüfen beide Fenster zusätzlich mit echten Touch-Ereignissen
-in den mobilen Chromium-Projekten, getrennten Markenzielen bei gleichen
-Uhrzeiten und genau einem atomaren Serviceaufruf je Übernahme. Die Ergebnisse
-des veröffentlichten Commits stehen in den Checks von PR #204; die folgenden
-älteren Nachweise beziehen sich jeweils auf ihre ausdrücklich genannten Stände.
-
-### Frühere Frontend-Abnahme vom 12.09.2026
-
-Dieser Nachweis betrifft den Stand vor der gemeinsamen Zeitfenster-Leiste
-und der aufklappbaren Monatsauswahl mit Quartalsgruppen. Er ist kein
-Prüfnachweis für diese Erweiterungen.
-
-Der vollständige
-[CI-Lauf 34688788120](https://github.com/dr-dimitri/sax-ha/actions/runs/34688788120)
-prüfte den Code aus
-[Commit f50e9e69ae0d](https://github.com/dr-dimitri/sax-ha/commit/f50e9e69ae0d9310385d48a314c52e911fc90811)
-im zugehörigen PR-Testmerge erfolgreich. Der Browserbericht zeigt:
-**28 von 28 Browserfällen bestanden,
-keine Fehler, keine erst nach Wiederholung bestandenen Fälle und keine Skips**.
-Die damalige Prüfung umfasst das einzige Dashboard **SAX Power**, alle fünf damaligen Ansichten,
-die kompakten Monatsraster mit kleineren sichtbaren Kästchen und das Entfernen
-des zweiten Dashboard-Einstiegs. Die Browserfälle prüfen zusätzlich, dass
-Randklick und Leertaste jeweils genau einen HA-Serviceaufruf auslösen.
-Das Produktionsmodul verwendet in diesen Browserprüfungen simulierte HA-Daten.
-
-Für diesen Stand bestanden **202 Komponententests**, Typprüfung, Prettier und
-der reproduzierbare Build. Die lokale Python-Gesamtsuite bestand mit
-**1.748 Tests und zwei erwarteten Hardware-Skips**; Ruff und Black waren grün.
-
-Die damalige lokale Browserprüfung über CUA maß für beide Monatsraster:
-
-| Verfügbarer Platz | Monatsspalten | Rasterhöhe |
-| --- | --- | --- |
-| 1110 px Panelbreite | 6 | 116 px |
-| 390 px Browserbreite | 2 | 364 px |
-
-Die Messwerte gelten für die damaligen Monatsraster mit den geprüften
-Beispieldaten, nicht für die aktuelle Quartalsauswahl. Fehler und ausstehende
-Aktionen dürfen die Kacheln vergrößern. Alle zwölf Monatsnamen bleiben lesbar
-und die Bedienflächen mindestens 44 × 44 px groß, während die sichtbaren
-Checkboxen nur 22 × 22 px messen. Die lokale Maus- und Tastaturprüfung zeigte
-jeweils genau eine simulierte Aktion. Gespeicherte HA-Dashboards werden durch
-die Legacy-Migration nicht gelöscht. Es fand kein
-Test an einer physischen Batterie statt. Die finale isolierte Paketprüfung
-wird mit dem tatsächlichen Commit und den Prüfsummen in
-[PR #204](https://github.com/dr-dimitri/sax-ha/pull/204) festgehalten.
-
 ### Bestätigung der Softwarekonfiguration
 
 [test_control_response.py](../tests/test_control_response.py) und
@@ -481,64 +382,25 @@ Die Tests sichern auch die gemeinsame Auswertung aufeinanderfolgender
 nach Shutdown vor einer Mutation ab. Der Hinweis auf eine ausstehende
 Serviceantwort bleibt dadurch nicht wegen eines Modbus-Zugriffs stehen.
 
-### Frühere Korrektur der Monatsbestätigung
-
-Der HA-WebSocket-Test in [test_vue_dashboard_e2e.py](../tests/test_vue_dashboard_e2e.py)
-bestätigt alle zwölf Monatsschalter beider Gruppen bereits bei absichtlich
-gehaltener Geräte-Steuerungssperre. Mit der früheren Implementierung blieb
-die erste Serviceantwort aus; die korrigierte Implementierung liefert
-Serviceantwort und HA-Zustandsereignis, bevor die Sperre freigegeben wird.
-Danach läuft die reguläre Geräteauswertung weiter.
-[test_month_switch_response.py](../tests/test_month_switch_response.py)
-sichert Folgeänderungen, abgelehnte Überschneidungen, Speichervormerkung,
-Gerätefehler sowie Bootstrap und Shutdown ab. Das Frontend zeigt weiterhin
-den bestätigten HA-Zustand. Diese Korrektur veränderte die Darstellung nicht;
-die spätere Zeitfenster-Umstellung und aufklappbare Quartalsauswahl sind in
-den Screenshots unten noch nicht enthalten. Der zugehörige CI- und Paketnachweis steht in
-[PR #204](https://github.com/dr-dimitri/sax-ha/pull/204).
-
-### Historische Prüfnachweise vom 12.09.2026
-
-Die folgenden Ergebnisse betreffen den jeweiligen früheren Code- und
-Paketstand. Sie belegen noch nicht die Entfernung des Lovelace-Dashboards,
-das Branding **SAX Power** oder die weitere Verdichtung der Monatsraster.
-Die Browserläufe verwenden simulierte HA-Daten; physische Hardware wurde
-nicht getestet. Die damaligen Python-Gesamtsuiten umfassten 1.813 bestandene
-Tests und zwei erwartete Hardware-Skips.
-
-| Historischer Stand | Code und CI | Ergebnis |
-| --- | --- | --- |
-| Tarif-Tabnamen, Reihenfolge und Uhr-Suffix | [936eaeae6c97](https://github.com/dr-dimitri/sax-ha/commit/936eaeae6c972fe99e53f2f6d40af58ded6a80ab), [CI 34685941171](https://github.com/dr-dimitri/sax-ha/actions/runs/34685941171) | Vollständige CI erfolgreich; 202 Komponententests und 28 Browserfälle ohne Wiederholung oder Skips. |
-| Kompakte Desktopansichten | [e6cf1672d17b](https://github.com/dr-dimitri/sax-ha/commit/e6cf1672d17b35ffd586bb85b4dec12d567cb089), [CI 34684553344](https://github.com/dr-dimitri/sax-ha/actions/runs/34684553344) | 199 Komponenten- und 28 Browserfälle; Prüfung mehrerer verfügbarer Panelbreiten. |
-| Gerätekarte und Schaltbestätigung | [639695e5e347](https://github.com/dr-dimitri/sax-ha/commit/639695e5e3479f802c568704f3ae34f3e5bd473c), [CI 34683284222](https://github.com/dr-dimitri/sax-ha/actions/runs/34683284222) | 199 Komponenten- und 24 Browserfälle; beide Schaltrichtungen und Abbruch geprüft. |
-| Erste vollständige Paketabnahme | [acb49d089767](https://github.com/dr-dimitri/sax-ha/commit/acb49d089767f45bc25cbaa41c47728f083a1a84), [CI 34681752310](https://github.com/dr-dimitri/sax-ha/actions/runs/34681752310) | 186 Komponenten- und 20 Browserfälle; isolierte Installation von Snapshot und Quellarchiv samt HA-HTTP-Route und Reparatur. |
-
-Das historisch geprüfte Paket `snapshot-pr-204-acb49d089767` enthielt 57 Dateien,
-Manifest `2.0.3-snapshot.pr204.shaacb49d089767`, ZIP-SHA-256
-`d0f406fd06d367dbf82b30cd197e0f0e4dbde5521e26f1b77c9756fbbfd72ac3` und
-Bundle-SHA-256 `dc3d1df0032f8e6d8ba500c2ffb942e8f463188c016202932fbdcb1d419ac1dd`.
-Der Tag bezeichnet einen historischen Prüfgegenstand, keine dauerhaft
-bereitgehaltene Snapshot-Veröffentlichung. Weitere Paketnachweise sind mit
-Commit und Prüfsummen in [PR #204](https://github.com/dr-dimitri/sax-ha/pull/204)
-zugeordnet.
-
 ### Dashboard-Screenshots
 
-Alle Bilder zeigen das Produktionsbundle für Version 3.5.0 mit simulierten
-HA-Daten und wurden am 14.09.2026 erneuert. Zeitvariabler und dynamischer Tarif
-verwenden dieselbe dreistufige Einrichtung und dasselbe Preisdiagramm. Die
-Navigation enthält vier Ansichten. Die Hilfsleiste der Testumgebung ist
-ausgeblendet; die Werte sind Beispiele und keine Messungen eines realen Speichers.
+Die Aufnahmen zeigen das ausgelieferte Vue-Bundle mit simulierten
+Home-Assistant-Daten in Chromium. Die Desktopansicht ist 1440 Pixel breit,
+die mobile Ansicht 390 Pixel. Die Bestätigungen zeigen jeweils den Dialog.
+Die [Anleitung für neue Aufnahmen](../.agents/skills/sax-dashboard-docs/SKILL.md)
+beschreibt die verwendete Vorschau.
 
 | Ansicht | Desktop, Deutsch, hell | Smartphone, Englisch, dunkel |
 | --- | --- | --- |
 | Stromtarif: zeitvariabel | [Screenshot](images/vue-stromtarif-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-mobile-dark-en.png) |
+| Zeitvariabel – Ladearten und Monate | [Screenshot](images/vue-stromtarif-ladearten-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-ladearten-mobile-dark-en.png) |
 | Stromtarif: dynamisch | [Screenshot](images/vue-stromtarif-dynamisch-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-dynamisch-mobile-dark-en.png) |
 | Stromtarif: Ladeeinstellungen | [Screenshot](images/vue-stromtarif-ladehilfe-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-ladehilfe-mobile-dark-en.png) |
 | Stromtarif: aktuelle Prognose und Ladeplan | [Screenshot](images/vue-stromtarif-prognose-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-prognose-mobile-dark-en.png) |
 | Allgemeine Informationen | [Screenshot](images/vue-allgemein-desktop-light-de.png) | [Screenshot](images/vue-allgemein-mobile-dark-en.png) |
 | Speicher ausschalten – Bestätigung | [Screenshot](images/vue-storage-confirm-off-desktop-light-de.png) | [Screenshot](images/vue-storage-confirm-off-mobile-dark-en.png) |
 | Speicher einschalten – Bestätigung | [Screenshot](images/vue-storage-confirm-on-desktop-light-de.png) | [Screenshot](images/vue-storage-confirm-on-mobile-dark-en.png) |
+| Tarifvergleich mit Kostenverlauf | [Screenshot](images/vue-tarifvergleich-desktop-light-de.png) | [Screenshot](images/vue-tarifvergleich-mobile-dark-en.png) |
 | Netzdienliches Laden | [Screenshot](images/vue-netzdienliches-laden-desktop-light-de.png) | [Screenshot](images/vue-netzdienliches-laden-mobile-dark-en.png) |
 | Amortisation | [Screenshot](images/vue-ersparnis-desktop-light-de.png) | [Screenshot](images/vue-ersparnis-mobile-dark-en.png) |
 

@@ -256,6 +256,7 @@ onBeforeUnmount(() => timers.forEach((timer) => window.clearTimeout(timer)));
   </div>
 </template>
 
+<style src="./cards.css"></style>
 <style>
 :host {
   display: block;

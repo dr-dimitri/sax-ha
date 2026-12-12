@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import MetricReading from "../components/MetricReading.vue";
+import DashboardIcon from "../components/DashboardIcon.vue";
 import { computed, inject, ref, useId, watch } from "vue";
 import { SAX_DASHBOARD_KEY } from "../ha";
 import TariffPlan from "../components/TariffPlan.vue";
@@ -286,10 +288,12 @@ const chartDate = (value: string) =>
     <div class="savings-overview">
       <section
         v-if="configured?.available && configured.state?.state === 'off'"
-        class="savings-card savings-payback"
+        class="sax-card savings-card savings-payback"
         :aria-labelledby="`${id}-investment`"
       >
-        <h2 :id="`${id}-investment`">{{ text.payback }}</h2>
+        <h2 class="card-heading" :id="`${id}-investment`">
+          <DashboardIcon name="savings" badge />{{ text.payback }}
+        </h2>
         <p>{{ text.investment }}</p>
       </section>
       <section
@@ -298,10 +302,12 @@ const chartDate = (value: string) =>
           configured.state?.state === 'on' &&
           (progress || remaining || roi || net || status)
         "
-        class="savings-card savings-payback"
+        class="sax-card savings-card savings-payback"
         :aria-labelledby="`${id}-payback`"
       >
-        <h2 :id="`${id}-payback`">{{ text.payback }}</h2>
+        <h2 class="card-heading" :id="`${id}-payback`">
+          <DashboardIcon name="savings" badge />{{ text.payback }}
+        </h2>
         <div v-if="progress" class="savings-progress">
           <h3 :id="`${id}-progress`">{{ progress.name }}</h3>
           <p class="savings-large">
@@ -367,26 +373,29 @@ const chartDate = (value: string) =>
         <article
           v-for="period in periodKeys"
           :key="period"
-          class="savings-card"
+          class="sax-card savings-card"
         >
           <h2>{{ text[period] }}</h2>
-          <p class="savings-large">
-            {{
+          <MetricReading
+            class="savings-large"
+            :value="
               statistics.loading.value
-                ? "…"
+                ? '…'
                 : money(statistics.data.value?.periods[period].change)
-            }}
-          </p>
+            "
+          />
         </article>
       </section>
     </div>
     <TariffPlan :hass="hass" class="savings-tariff" />
     <section
       v-if="net"
-      class="savings-card savings-range"
+      class="sax-card savings-card savings-range"
       :aria-labelledby="`${id}-range`"
     >
-      <h2 :id="`${id}-range`">{{ text.range }}</h2>
+      <h2 class="card-heading" :id="`${id}-range`">
+        <DashboardIcon name="chart" badge />{{ text.range }}
+      </h2>
       <form
         class="savings-dates"
         @submit.prevent="statistics.select(startDate, endDate)"
@@ -517,7 +526,7 @@ const chartDate = (value: string) =>
         </p>
       </template>
     </section>
-    <details class="savings-card savings-explanation">
+    <details class="sax-card savings-card savings-explanation">
       <summary>{{ text.explain }}</summary>
       <p>{{ text.netHint }}</p>
       <p>{{ text.calendarHint }}</p>
@@ -525,7 +534,7 @@ const chartDate = (value: string) =>
     </details>
     <p
       v-if="statusMessage && dashboard?.ready.value"
-      class="savings-card savings-status"
+      class="sax-card savings-card savings-status"
       role="status"
     >
       {{ statusMessage }}
@@ -537,7 +546,7 @@ const chartDate = (value: string) =>
 .savings-view {
   display: grid;
   gap: 20px;
-  margin-top: 24px;
+  margin-top: 12px;
   min-width: 0;
 }
 .savings-overview {
@@ -546,11 +555,6 @@ const chartDate = (value: string) =>
 .savings-card {
   min-width: 0;
   padding: 24px;
-  border: var(--ha-card-border-width, 1px) solid
-    var(--ha-card-border-color, var(--divider-color, #e0e0e0));
-  border-radius: var(--ha-card-border-radius, 12px);
-  background: var(--ha-card-background, var(--card-background-color, #fff));
-  box-shadow: var(--ha-card-box-shadow, none);
   color: var(--primary-text-color, #212121);
 }
 .savings-card h2 {
@@ -586,7 +590,7 @@ const chartDate = (value: string) =>
 .savings-progress__track span {
   display: block;
   height: 100%;
-  background: var(--info-color, #039be5);
+  background: var(--sax-green, var(--primary-color, #006e5c));
 }
 .savings-rows {
   margin: 20px 0 0;
@@ -613,7 +617,14 @@ const chartDate = (value: string) =>
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
   gap: 16px;
 }
+.savings-periods .savings-large {
+  display: block;
+  letter-spacing: -0.03em;
+  margin-bottom: 0;
+}
 .savings-periods h2 {
+  color: var(--sax-muted, var(--secondary-text-color, #556b70));
+  margin-bottom: 6px;
   font-size: 16px;
 }
 .savings-table-scroll {
@@ -694,7 +705,7 @@ const chartDate = (value: string) =>
   stroke-width: 1;
 }
 .savings-chart__bar {
-  fill: var(--info-color, #039be5);
+  fill: var(--sax-green, var(--primary-color, #006e5c));
 }
 .savings-chart__bar--negative {
   fill: var(--error-color, #db4437);

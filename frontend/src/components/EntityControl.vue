@@ -391,12 +391,7 @@ async function changeSelect(event: Event): Promise<void> {
   flex-wrap: wrap;
   gap: 12px 24px;
   padding: 20px;
-  border: var(--ha-card-border-width, 1px) solid
-    var(--ha-card-border-color, var(--divider-color, #e0e0e0));
-  border-radius: var(--ha-card-border-radius, 12px);
-  background: var(--ha-card-background, var(--card-background-color, #fff));
   color: var(--primary-text-color, #212121);
-  box-shadow: var(--ha-card-box-shadow, none);
 }
 
 .entity-control__description {

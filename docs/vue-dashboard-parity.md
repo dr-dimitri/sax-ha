@@ -56,6 +56,7 @@ Klickfläche. Status und Fehler bleiben sichtbar und zugänglich.
 
 | Funktion | Verhalten | Automatisierte Prüfung |
 | --- | --- | --- |
+| Gestaltung der Karten | Die Folgeseiten übernehmen Kartenrand, Rundung, Hintergrund und Schatten der Übersicht. Symbole für Tarif, Ladepause und Bilanz behalten Form und Farbe. Die Illustrationen neben den Seitentiteln sind rein dekorativ. | [Browser][browser-tests] vergleicht die berechneten Stile bei unterschiedlichen Theme-Farben für Karten und Trennlinien. |
 | Zugehörigkeit und Berechtigung | `sax_power/dashboard/subscribe` liefert nur aktive, lesbare SAX-Entitäten des angeforderten Eintrags mit `entity_id`, `device_id`, `domain`, `key`, `name`, `states` und `can_control`. | [Metadaten-API][metadata-tests] |
 | Live-Zustände | `hass.states` ist die gemeinsame Datenquelle. HA formatiert Werte; Sprach-/Zeitzoneneinstellungen werden beim Fallback beachtet. | [HA-Kontext][ha-tests], [Allgemein][general-tests] |
 | Fehlende Werte | Fehlende Metadaten lassen normale Entity-Zeilen und leere Karten entfallen. In der Monatsauswahl bleiben fehlende Monate ausdrücklich erkennbar. Registrierte `unknown`-/`unavailable`-Zustände bleiben erkennbar; es entsteht keine Ersatz-Null. | [Controls][control-tests], alle View-Tests |

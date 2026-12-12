@@ -229,7 +229,7 @@ const href = (path: PagePath) =>
 </script>
 <template>
   <div class="overview" v-if="hasBattery || shortcuts.length">
-    <div v-if="hasBattery" class="storage-summary">
+    <div v-if="hasBattery" class="storage-summary sax-card">
       <div v-if="soc || flow || limit" class="storage-main">
         <div class="storage-info">
           <template v-if="soc">
@@ -247,7 +247,11 @@ const href = (path: PagePath) =>
             <summary>
               {{ text.limit }} {{ reading(limit) }}<DashboardIcon name="next" />
             </summary>
-            <EntityControl domain="number" entity-key="max_soc" />
+            <EntityControl
+              class="sax-card"
+              domain="number"
+              entity-key="max_soc"
+            />
           </details>
         </div>
         <BatteryLevel v-if="level !== null" :value="level" />
@@ -273,13 +277,12 @@ const href = (path: PagePath) =>
     <div v-if="shortcuts.length" class="overview-links">
       <a
         v-for="item in shortcuts"
+        class="sax-card"
         :key="item.path"
         :href="href(item.path)"
         @click="$emit('navigate', $event, href(item.path))"
       >
-        <span class="overview-icon" :class="'overview-icon--' + item.icon"
-          ><DashboardIcon :name="item.icon"
-        /></span>
+        <DashboardIcon :name="item.icon" badge />
         <span class="overview-value"
           ><span>{{ item.label }}</span
           ><MetricReading :value="item.value" /><span v-if="item.note">{{
@@ -304,14 +307,6 @@ const href = (path: PagePath) =>
 .storage-facts > *,
 .overview-value {
   min-width: 0;
-}
-.storage-summary,
-.overview-links a,
-.device-details {
-  border-radius: var(--sax-radius);
-  background: var(--sax-surface);
-  border: 1px solid var(--sax-border);
-  box-shadow: var(--sax-shadow);
 }
 .storage-summary {
   display: flex;
@@ -483,30 +478,10 @@ const href = (path: PagePath) =>
 .device-details summary:hover {
   background: color-mix(in srgb, var(--sax-green) 5%, var(--sax-surface));
 }
-.overview-links a > svg,
+.overview-links a > svg:last-child,
 .device-details summary > svg:last-child {
   color: var(--sax-muted);
   margin-left: auto;
-}
-.overview-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  color: var(--sax-green);
-  background: color-mix(in srgb, currentColor 11%, var(--sax-surface));
-}
-.overview-icon svg {
-  width: 22px;
-  height: 22px;
-}
-.overview-icon--tariff {
-  color: color-mix(in srgb, #9167fe 65%, var(--primary-text-color, #152e32));
-}
-.overview-icon--sun {
-  color: color-mix(in srgb, #ef8800 65%, var(--primary-text-color, #152e32));
 }
 @container sax-content (min-width:680px) {
   .overview:has(> :nth-child(2)) {
@@ -559,10 +534,6 @@ const href = (path: PagePath) =>
   }
   .overview-value strong {
     font-size: 20px;
-  }
-  .overview-icon {
-    width: 39px;
-    height: 39px;
   }
 }
 @container sax-content (max-width:360px) {

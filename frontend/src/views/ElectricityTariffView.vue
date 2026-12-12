@@ -942,10 +942,12 @@ async function applyCharging(): Promise<void> {
 </script>
 <template>
   <div class="electricity-tariff-view">
-    <section class="electricity-card electricity-tariff-bar">
+    <section class="sax-card electricity-card electricity-tariff-bar">
       <div class="electricity-tariff-bar__row">
         <div class="electricity-active">
-          <span>{{ text.active }}</span
+          <DashboardIcon name="tariff" class="active-tariff-icon" /><span>{{
+            text.active
+          }}</span
           ><strong>{{ activeName }}</strong>
           <a
             v-if="!showPrices"
@@ -1039,7 +1041,7 @@ async function applyCharging(): Promise<void> {
     <div v-if="known || (!showPrices && profile)" class="electricity-columns">
       <section
         v-if="showPrices"
-        class="electricity-card electricity-price-card"
+        class="sax-card electricity-card electricity-price-card"
         :aria-label="text.prices"
       >
         <TariffPlan
@@ -1070,7 +1072,9 @@ async function applyCharging(): Promise<void> {
         >
           <header>
             <div>
-              <h2>{{ text.prices }}</h2>
+              <h2 class="card-heading">
+                <DashboardIcon name="tariff" badge />{{ text.prices }}
+              </h2>
             </div>
             <EditorActions>
               <button
@@ -1304,11 +1308,14 @@ async function applyCharging(): Promise<void> {
           />
         </details>
       </section>
-      <section v-if="known" class="electricity-card electricity-charging">
+      <section
+        v-if="known"
+        class="sax-card electricity-card electricity-charging"
+      >
         <header>
           <div>
-            <h2>
-              {{ text.charging }}
+            <h2 class="card-heading">
+              <DashboardIcon name="plug" badge />{{ text.charging }}
             </h2>
           </div>
           <EditorActions>
@@ -1475,7 +1482,9 @@ async function applyCharging(): Promise<void> {
           :aria-label="text.details"
         >
           <h3 v-if="automatic && active === 'dynamic' && !fixedTimeEnabled">
-            {{ text.details }}
+            <DashboardIcon name="clock" class="heading-icon" />{{
+              text.details
+            }}
           </h3>
           <dl
             v-if="!fixedTimeEnabled"
@@ -1520,8 +1529,10 @@ async function applyCharging(): Promise<void> {
           </template>
         </section>
       </section>
-      <section v-else class="electricity-card">
-        <h2>{{ text.charging }}</h2>
+      <section v-else class="sax-card electricity-card">
+        <h2 class="card-heading">
+          <DashboardIcon name="plug" badge />{{ text.charging }}
+        </h2>
         <p>
           {{
             german
@@ -1532,9 +1543,13 @@ async function applyCharging(): Promise<void> {
       </section>
       <section
         v-if="!showPrices && pauseRows.length"
-        class="electricity-card electricity-pause"
+        class="sax-card electricity-card electricity-pause"
       >
-        <h2>{{ german ? "Ladepause" : "Charging pause" }}</h2>
+        <h2 class="card-heading">
+          <DashboardIcon name="sun" badge />{{
+            german ? "Ladepause" : "Charging pause"
+          }}
+        </h2>
         <EntityValue
           v-for="[domain, key] in pauseRows"
           :key="key"
@@ -1543,9 +1558,11 @@ async function applyCharging(): Promise<void> {
         />
       </section>
     </div>
-    <section v-else-if="profile" class="electricity-card">
+    <section v-else-if="profile" class="sax-card electricity-card">
       <header>
-        <h2>{{ text.charging }}</h2>
+        <h2 class="card-heading">
+          <DashboardIcon name="plug" badge />{{ text.charging }}
+        </h2>
         <button type="button" disabled>{{ text.allLowTariffs }}</button>
       </header>
       <p>{{ text.timeOfUseRequired }}</p>
@@ -1561,9 +1578,16 @@ async function applyCharging(): Promise<void> {
   align-content: start;
   gap: 18px;
 }
+.electricity-pause h2 {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--divider-color, #ddd);
+}
+.active-tariff-icon {
+  color: var(--sax-muted);
+}
 .electricity-pause .entity-value {
   padding-bottom: 14px;
-  border-bottom: 1px solid var(--sax-border);
+  border-bottom: 1px solid var(--divider-color, #ddd);
 }
 .electricity-pause .entity-value:last-child {
   border: 0;
@@ -1578,9 +1602,6 @@ async function applyCharging(): Promise<void> {
 .electricity-card {
   min-width: 0;
   padding: 16px 18px;
-  border: 1px solid var(--divider-color, #ddd);
-  border-radius: var(--sax-radius, 12px);
-  background: var(--card-background-color, #fff);
 }
 .electricity-card h2 {
   font-size: 18px;
@@ -1615,10 +1636,6 @@ async function applyCharging(): Promise<void> {
   align-items: center;
   flex-wrap: wrap;
   gap: 16px;
-}
-.electricity-card header > div:not(.editor-actions) {
-  min-width: 0;
-  flex: 1;
 }
 .electricity-card header > .editor-actions {
   flex-shrink: 0;
@@ -1790,6 +1807,7 @@ async function applyCharging(): Promise<void> {
   align-content: center;
 }
 .electricity-plan > .charge-plan {
+  background: var(--sax-surface, var(--card-background-color, #fff));
   border: 0;
   padding: 16px 0 0;
   box-shadow: none;
@@ -1814,7 +1832,7 @@ async function applyCharging(): Promise<void> {
     padding: 16px;
   }
   .electricity-card header {
-    align-items: flex-start;
+    gap: 10px;
   }
   .electricity-current-price {
     font-size: 28px;
@@ -1927,7 +1945,7 @@ async function applyCharging(): Promise<void> {
 .electricity-charge-status .entity-value {
   padding: 12px 0;
 }
-.electricity-plan,
+.electricity-plan:not(:has(> .electricity-pv-summary:first-child)),
 .electricity-price-details,
 .tou-charging-rules {
   margin-top: 10px;
@@ -1953,6 +1971,23 @@ async function applyCharging(): Promise<void> {
   .electricity-fields {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
+  }
+}
+@container sax-content (max-width: 420px) {
+  .electricity-card.electricity-tariff-bar {
+    padding-inline: 14px;
+  }
+  .electricity-active {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 2px 8px;
+  }
+  .electricity-active > .active-tariff-icon {
+    grid-row: 1 / 3;
+  }
+  .electricity-active > :is(a, button) {
+    grid-column: 3;
+    grid-row: 1 / 3;
   }
 }
 </style>

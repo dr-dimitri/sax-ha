@@ -180,15 +180,16 @@ function changeConnection(): void {
         <p v-if="dashboard.error.value" role="alert">
           {{ dashboard.error.value }}
         </p>
-        <EntityControl domain="switch" entity-key="storage" />
-        <EntityControl domain="number" entity-key="target" />
-        <EntityControl domain="time" entity-key="start" />
-        <EntityControl domain="select" entity-key="mode" />
+        <EntityControl class="sax-card" domain="switch" entity-key="storage" />
+        <EntityControl class="sax-card" domain="number" entity-key="target" />
+        <EntityControl class="sax-card" domain="time" entity-key="start" />
+        <EntityControl class="sax-card" domain="select" entity-key="mode" />
       </div>
     </main>
   </div>
 </template>
 
+<style src="./cards.css"></style>
 <style>
 :host {
   display: block;

@@ -11,6 +11,7 @@ import {
   watch,
 } from "vue";
 import DashboardIcon from "./components/DashboardIcon.vue";
+import SectionArt from "./components/SectionArt.vue";
 import { messages, pages, tabPath, tabs } from "./tabs";
 import { SAX_DASHBOARD_KEY, useSaxDashboard } from "./ha";
 import GeneralView from "./views/GeneralView.vue";
@@ -212,7 +213,10 @@ function openSidebar(): void {
       >
         <div class="page-title">
           <h1 id="section-heading" ref="heading" tabindex="-1">
-            {{ activePage?.[language] ?? text.notFound }}
+            <SectionArt
+              v-if="activePage && activePage.path !== 'allgemein'"
+              :page="activePage.path"
+            />{{ activePage?.[language] ?? text.notFound }}
           </h1>
           <a
             v-if="relatedPage"
@@ -274,6 +278,7 @@ function openSidebar(): void {
   </div>
 </template>
 
+<style src="./cards.css"></style>
 <style>
 :host {
   display: block;
@@ -307,6 +312,7 @@ function openSidebar(): void {
   --sax-radius: var(--ha-card-border-radius, 20px);
   --sax-shadow: var(--ha-card-box-shadow, 0 2px 6px rgb(31 56 60 / 4%));
   min-height: 100%;
+  accent-color: var(--sax-green);
   container: sax-panel / inline-size;
 }
 .topbar {
@@ -446,6 +452,9 @@ h2 {
   letter-spacing: -0.025em;
 }
 h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin: 0;
   font-size: 26px;
 }
@@ -491,6 +500,7 @@ h2 {
     padding: 16px 12px 32px;
   }
   h1 {
+    gap: 7px;
     font-size: 22px;
   }
   .brand {
@@ -501,10 +511,23 @@ h2 {
   .navigation svg {
     display: none;
   }
+  .page-title:has(.section-link) h1 {
+    font-size: 20px;
+  }
   .section-link {
     font-size: 14px;
     padding: 8px;
     gap: 3px;
+  }
+}
+@container sax-content (max-width: 360px) {
+  .page-title:has(.section-link) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .page-title:has(.section-link) h1 {
+    font-size: 18px;
   }
 }
 </style>

@@ -3180,6 +3180,14 @@ requirement_vue_dashboard:
     REQ-VUE-TARIFF-COMPARISON beschreibt den lokalen Tarifvergleich.
     REQ-VUE-PARITY sichert die HA-Anbindung und Auslieferung ab.
 
+    Die äußeren Karten auf allen sechs Seiten übernehmen Rahmen, Ecken,
+    Hintergrund und Schatten der Übersicht aus dem HA-Theme. Die Speicherkarte
+    behält ihren farbigen Verlauf. Für Strompreis, Ladepause und Bilanz
+    werden dieselben Symbole und Akzentfarben wie in der Übersicht verwendet.
+    Jede Folgeseite zeigt neben ihrem Titel eine eigene Illustration.
+    Symbole und Illustrationen sind dekorativ, lokal im Bundle enthalten
+    und verändern weder zugängliche Namen noch Bedienung.
+
     Die Darstellung nutzt auf normalen Desktop-PCs den verfügbaren Platz
     mit mehrspaltigen Karten und maßvoll reduzierten Abständen. Entscheidend
     ist die tatsächliche Panel- und Inhaltsbreite neben der HA-Seitenleiste,
@@ -3247,6 +3255,9 @@ requirement_vue_dashboard:
        keine zusätzliche Geräteaktion."
     - "Die sechs Unterpfade funktionieren bei Navigation, direktem Einstieg
        und Browser-Zurück; Mount/Unmount räumt Frontend-Listener auf."
+    - "Ein Browsertest mit unterschiedlichen Karten- und Trennlinienfarben
+       prüft Rahmen, Schatten und Symbole der Folgeseiten gegen die Übersicht
+       sowie den Verlauf der Speicherkarte."
     - "Browserprüfungen belegen geringeren Desktop-Platzbedarf auch mit
        HA-Seitenleiste, vollständige Inhalte, erreichbare Bedienelemente
        und eine weiterhin lesbare mobile Ansicht ohne Seitenüberlauf."

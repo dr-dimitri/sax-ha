@@ -53,7 +53,11 @@ const arcs = computed(() =>
 </script>
 
 <template>
-  <section v-if="entity" class="entity-gauge" :aria-labelledby="headingId">
+  <section
+    v-if="entity"
+    class="entity-gauge sax-card"
+    :aria-labelledby="headingId"
+  >
     <h2 :id="headingId">{{ entity.name }}</h2>
     <div
       class="entity-gauge__meter"
@@ -103,11 +107,6 @@ const arcs = computed(() =>
 .entity-gauge {
   min-width: 0;
   padding: 24px;
-  border: var(--ha-card-border-width, 1px) solid
-    var(--ha-card-border-color, var(--divider-color, #e0e0e0));
-  border-radius: var(--ha-card-border-radius, 12px);
-  background: var(--ha-card-background, var(--card-background-color, #fff));
-  box-shadow: var(--ha-card-box-shadow, none);
   color: var(--primary-text-color, #212121);
   text-align: center;
 }

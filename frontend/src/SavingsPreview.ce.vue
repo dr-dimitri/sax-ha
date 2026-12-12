@@ -240,6 +240,7 @@ provide(
   </div>
 </template>
 
+<style src="./cards.css"></style>
 <style>
 :host {
   display: block;

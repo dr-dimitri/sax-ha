@@ -1,0 +1,23 @@
+/* REQ-VUE-DASHBOARD: keep the light and dark HA theme values identical on every page. */
+:where(.sax-card) {
+  min-width: 0;
+  border: 1px solid var(--sax-border, var(--divider-color, #dce5e5));
+  border-radius: var(--sax-radius, var(--ha-card-border-radius, 20px));
+  background: var(--sax-surface, var(--card-background-color, #fff));
+  box-shadow: var(
+    --sax-shadow,
+    var(--ha-card-box-shadow, 0 2px 6px rgb(31 56 60 / 4%))
+  );
+}
+.card-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+@container sax-content (max-width: 520px) {
+  .card-heading {
+    gap: 9px;
+  }
+}

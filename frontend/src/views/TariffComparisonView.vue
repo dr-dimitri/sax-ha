@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DashboardIcon from "../components/DashboardIcon.vue";
 import { computed, nextTick, ref, useId, watch } from "vue";
 import type { Language } from "../tabs";
 import type { HomeAssistant } from "../types";
@@ -424,79 +425,84 @@ async function exportPdf(): Promise<void> {
 
 <template>
   <div ref="view" class="tariff-comparison-view">
-    <div class="toolbar">
-      <TariffComparisonField
-        :id="consumptionId"
-        v-model="annualConsumption"
-        class="consumption"
-        :label="text.annualConsumption"
-        :error="consumptionError"
-      />
-      <div class="actions">
-        <button
-          ref="addButton"
-          type="button"
-          class="primary"
-          :disabled="limitReached"
-          :aria-describedby="limitReached ? `${id}-limit` : undefined"
-          @click="addTariff"
-        >
-          {{ text.addTariff }}
-        </button>
-        <button
-          v-if="drafts.length"
-          type="button"
-          :aria-expanded="showCostChart"
-          :aria-controls="`${id}-cost-chart`"
-          :disabled="!showCostChart && !chartTariffs.length"
-          @click="showCostChart = !showCostChart"
-        >
-          {{ text.costChart }}
-        </button>
-        <button
-          v-if="drafts.length"
-          type="button"
-          :disabled="preparingPdf || !validComparisons.length"
-          :aria-busy="preparingPdf"
-          @click="exportPdf"
-        >
-          {{ preparingPdf ? text.preparingPdf : text.exportPdf }}
-        </button>
-        <button type="button" :disabled="!drafts.length" @click="reset">
-          {{ text.reset }}
-        </button>
+    <div class="comparison-tools sax-card">
+      <div class="toolbar">
+        <TariffComparisonField
+          :id="consumptionId"
+          v-model="annualConsumption"
+          class="consumption"
+          :label="text.annualConsumption"
+          :error="consumptionError"
+        />
+        <div class="actions">
+          <button
+            ref="addButton"
+            type="button"
+            class="primary"
+            :disabled="limitReached"
+            :aria-describedby="limitReached ? `${id}-limit` : undefined"
+            @click="addTariff"
+          >
+            <DashboardIcon name="plus" />{{ text.addTariff }}
+          </button>
+          <button
+            v-if="drafts.length"
+            type="button"
+            :aria-expanded="showCostChart"
+            :aria-controls="`${id}-cost-chart`"
+            :disabled="!showCostChart && !chartTariffs.length"
+            @click="showCostChart = !showCostChart"
+          >
+            <DashboardIcon name="chart" />{{ text.costChart }}
+          </button>
+          <button
+            v-if="drafts.length"
+            type="button"
+            :disabled="preparingPdf || !validComparisons.length"
+            :aria-busy="preparingPdf"
+            @click="exportPdf"
+          >
+            <DashboardIcon name="download" />{{
+              preparingPdf ? text.preparingPdf : text.exportPdf
+            }}
+          </button>
+          <button type="button" :disabled="!drafts.length" @click="reset">
+            {{ text.reset }}
+          </button>
+        </div>
       </div>
-    </div>
-    <p v-if="!drafts.length" class="hint">{{ text.noTariffs }}</p>
-    <p v-else class="hint">{{ text.pricesHint }}</p>
-    <p v-if="limitReached" :id="`${id}-limit`" class="hint" role="status">
-      {{ text.tariffLimit(MAX_COMPARISON_TARIFFS) }}
-    </p>
-    <div
-      v-if="storageStatus !== 'local' && storageStatus !== 'ready'"
-      class="storage"
-    >
-      <p
-        :class="storageError ? 'error' : 'hint'"
-        :role="storageError ? 'alert' : 'status'"
-      >
-        {{ text.storage[storageStatus] }}
+      <p v-if="!drafts.length" class="hint">{{ text.noTariffs }}</p>
+      <p v-else class="hint">{{ text.pricesHint }}</p>
+      <p v-if="limitReached" :id="`${id}-limit`" class="hint" role="status">
+        {{ text.tariffLimit(MAX_COMPARISON_TARIFFS) }}
       </p>
-      <div v-if="storageError" class="actions">
-        <button type="button" @click="storage.retry">
-          {{ storageStatus === "conflict" ? text.keepDraft : text.retry }}
-        </button>
-        <button
-          v-if="storageStatus === 'conflict'"
-          type="button"
-          @click="storage.acceptStored"
+      <div
+        v-if="storageStatus !== 'local' && storageStatus !== 'ready'"
+        class="storage"
+      >
+        <p
+          :class="storageError ? 'error' : 'hint'"
+          :role="storageError ? 'alert' : 'status'"
         >
-          {{ text.loadStored }}
-        </button>
+          {{ text.storage[storageStatus] }}
+        </p>
+        <div v-if="storageError" class="actions">
+          <button type="button" @click="storage.retry">
+            {{ storageStatus === "conflict" ? text.keepDraft : text.retry }}
+          </button>
+          <button
+            v-if="storageStatus === 'conflict'"
+            type="button"
+            @click="storage.acceptStored"
+          >
+            {{ text.loadStored }}
+          </button>
+        </div>
       </div>
+      <p v-if="exportError" class="error" role="alert">
+        {{ text[exportError] }}
+      </p>
     </div>
-    <p v-if="exportError" class="error" role="alert">{{ text[exportError] }}</p>
-
     <div v-if="preparingPdf" ref="printContent" hidden>
       <TariffComparisonPrintReport
         :language="language"
@@ -506,7 +512,12 @@ async function exportPdf(): Promise<void> {
       />
     </div>
 
-    <div v-if="drafts.length" v-show="showCostChart" :id="`${id}-cost-chart`">
+    <div
+      v-if="drafts.length"
+      v-show="showCostChart"
+      class="comparison-chart sax-card"
+      :id="`${id}-cost-chart`"
+    >
       <TariffComparisonCostChart
         v-if="showCostChart && chartTariffs.length"
         :language="language"
@@ -522,11 +533,13 @@ async function exportPdf(): Promise<void> {
       <article
         v-for="{ tariff, name, result } in comparisons"
         :key="tariff.id"
-        class="tariff"
+        class="tariff sax-card"
         :aria-labelledby="`${tariff.id}-heading`"
       >
         <div class="card-header">
-          <h2 :id="`${tariff.id}-heading`">{{ name }}</h2>
+          <h2 class="card-heading" :id="`${tariff.id}-heading`">
+            <DashboardIcon name="tariff" badge />{{ name }}
+          </h2>
           <button type="button" @click="removeTariff(tariff)">
             {{ text.removeTariff }}
           </button>
@@ -635,16 +648,16 @@ async function exportPdf(): Promise<void> {
 
     <div
       v-if="drafts.length"
-      class="comparison"
+      class="comparison sax-card"
       role="region"
       :aria-labelledby="`${id}-results`"
       tabindex="0"
     >
       <table>
         <caption :id="`${id}-results`">
-          {{
-            text.comparison
-          }}
+          <span class="card-heading"
+            ><DashboardIcon name="balance" badge />{{ text.comparison }}</span
+          >
         </caption>
         <thead>
           <tr>
@@ -689,9 +702,29 @@ async function exportPdf(): Promise<void> {
 .tariff-comparison-view {
   display: grid;
   gap: 16px;
-  margin-top: 16px;
+  margin-top: 12px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
+.comparison-tools {
+  display: grid;
+  gap: 10px;
+}
+.comparison-tools,
+.comparison-chart,
+.comparison {
+  padding: 16px;
+}
+.toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.toolbar .dashboard-icon {
+  width: 18px;
+  height: 18px;
+}
 .storage {
   display: grid;
   gap: 4px;
@@ -734,6 +767,7 @@ async function exportPdf(): Promise<void> {
 }
 
 .card-header h2 {
+  overflow-wrap: anywhere;
   margin: 0;
 }
 
@@ -743,9 +777,6 @@ async function exportPdf(): Promise<void> {
   gap: 12px;
   min-width: 0;
   margin: 0;
-  padding: 12px;
-  border: 1px solid var(--divider-color, #ddd);
-  border-radius: 8px;
 }
 
 .tariff {
@@ -754,6 +785,8 @@ async function exportPdf(): Promise<void> {
 }
 
 .window {
+  border: 1px solid var(--divider-color, #ddd);
+  border-radius: 10px;
   padding: 2px 8px 8px;
 }
 
@@ -873,7 +906,7 @@ table {
 }
 
 caption {
-  padding: 8px 0;
+  padding: 0 0 8px;
   text-align: start;
   font-size: 18px;
   font-weight: 500;

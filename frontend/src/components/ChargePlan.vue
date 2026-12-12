@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DashboardIcon from "./DashboardIcon.vue";
 import { computed, inject, useId } from "vue";
 import { useStoragePrices } from "../storage-prices";
 import { SAX_DASHBOARD_KEY } from "../ha";
@@ -691,7 +692,9 @@ const orderDetails = computed(() => {
     class="charge-plan"
     :aria-labelledby="`${id}-charge-plan`"
   >
-    <h3 :id="`${id}-charge-plan`">{{ text.title }}</h3>
+    <h3 :id="`${id}-charge-plan`">
+      <DashboardIcon name="clock" class="heading-icon" />{{ text.title }}
+    </h3>
     <p role="status">
       {{ automatic === false ? text.automaticOff : text.automaticUnknown }}
     </p>
@@ -711,7 +714,8 @@ const orderDetails = computed(() => {
     :aria-labelledby="`${id}-charge-plan`"
   >
     <h2 :id="`${id}-charge-plan`">
-      {{ chargingActive ? `${text.title}: ` : text.title
+      <DashboardIcon name="clock" class="heading-icon" />{{
+        chargingActive ? `${text.title}: ` : text.title
       }}<span
         v-if="chargingActive"
         class="charge-plan__demand charge-plan__demand--charging"
@@ -737,7 +741,8 @@ const orderDetails = computed(() => {
     :aria-labelledby="`${id}-charge-plan`"
   >
     <h2 :id="`${id}-charge-plan`">
-      {{ demandLabel ? `${text.title}: ` : text.title
+      <DashboardIcon name="clock" class="heading-icon" />{{
+        demandLabel ? `${text.title}: ` : text.title
       }}<span
         v-if="demandLabel"
         class="charge-plan__demand"

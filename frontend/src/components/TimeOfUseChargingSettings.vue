@@ -665,4 +665,14 @@ function chooseAllLowTariffs(): void {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+@container sax-content (max-width: 360px) {
+  .tou-charging-soc-row > .electricity-target {
+    padding-inline: 6px;
+    hyphens: auto;
+  }
+  .tou-charging-settings:lang(de)
+    .tou-charging-soc-row:not(.tou-charging-soc-row--bridge) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 0.9fr);
+  }
+}
 </style>

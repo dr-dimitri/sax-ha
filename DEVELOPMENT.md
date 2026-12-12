@@ -12,7 +12,7 @@ Ist-Zustand-Anforderungen je REQ-ID).
 - [Datenfluss](#datenfluss)
 - [Startreihenfolge und Persistenz der Ladeeinstellungen](#startreihenfolge-und-persistenz-der-ladeeinstellungen)
 - [Register-Mapping](#register-mapping)
-- [SunSpec-Skalierung](#sunspec-skalierung)
+- [SunSpec-Skalierung](#sunspec-skalierung-und-datentypen)
 - [Refresh-Verhalten](#refresh-verhalten)
 - [Tests](#tests)
   - [Manuelle Testausführung](#manuelle-testausführung)
@@ -122,9 +122,8 @@ in `hacs.json` angegebene HA-Mindestversion. Der Panel-Adapter erhält
 `hass`, `narrow`, `panel` und `route` vom HA-Frontend; `panel.config.entry_id`
 ordnet die Entity-Anbindung dem Config Entry zu. Die fünf navigierbaren Views
 unter `frontend/src/views/` bilden das einzige mitgelieferte Dashboard **SAX Power**.
-Der technische Pfad `/sax-power-vue`, das Custom Element und die bestehenden
-Config-Schlüssel bleiben kompatibel; UI-Name und Aktivierungsoption tragen
-keine Vue-/Vorschaukennzeichnung.
+Das Panel wird automatisch eingerichtet. Die [Prüfübersicht](docs/vue-dashboard-parity.md)
+verknüpft die fünf Ansichten mit ihren Datenquellen, Tests und Screenshots.
 
 | View | Anforderungen | Aufgabe |
 | --- | --- | --- |
@@ -561,7 +560,7 @@ npm ci
 npm run check
 npm test
 npm run build
-npx playwright install chromium
+npx playwright install chromium webkit
 npm run test:browser
 ```
 
@@ -2565,8 +2564,8 @@ tests/
 │                                  Ablehnung überlappender Änderungen), aktive Monate
 │                                  (Enforcement, Default "alle Monate", Überlappungsprüfung
 │                                  inkl. erlaubter Zeitfenster-Überlappung bei disjunkten Monaten)
-├── test_config_flow.py            Unit-Tests: erfolgreicher vierstufiger Config Flow
-│                                  (Verbindung, optionale Netzladung-/Dashboard-Vorbelegung
+├── test_config_flow.py            Unit-Tests: erfolgreicher dreistufiger Config Flow
+│                                  (Verbindung, optionale Vorbelegung der Netzladung
 │                                  inkl. Defaults bei leeren Schritten, Abschlussseite mit
 │                                  Firmware/Seriennummer/SunSpec-Status/Entity-Anzahl als
 │                                  description_placeholders - auch bei nicht erreichbarem

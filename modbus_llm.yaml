@@ -1,4 +1,7 @@
-# LLM: Dies ist die Beschfreibung der Modbusschnittstelle für den SAX Speicher
+# Registerreferenz für SAX Power Home und Home Plus.
+# Protokolladresse vor dem Zugriff in einen Registeroffset umrechnen.
+# Basic Mode verwendet Adresse minus 40001, SunSpec Adresse minus 40000.
+# Schreibgrenzen und Freigaben zusätzlich anhand von anforderung.yaml prüfen.
 #
 # Basic Mode (Slave-ID 64) und SunSpec-Modus (Slave-ID 100) sind gegen
 # modbus.pdf und echte Hardware verifiziert (REQ-SUNSPEC-MODE-CORRECTION).

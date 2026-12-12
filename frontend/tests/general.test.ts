@@ -30,6 +30,7 @@ const entities: readonly (readonly [EntityDomain, string])[] = [
   ["sensor", "battery_capacity"],
   ["sensor", "energy_charged"],
   ["sensor", "energy_discharged"],
+  ["sensor", "battery_cycles"],
   ["sensor", "sun_version_master"],
   ["sensor", "sun_version_gateway"],
   ["sensor", "sun_serial_number"],
@@ -49,6 +50,7 @@ const names: Record<string, string> = {
   battery_capacity: "Speicherkapazität",
   energy_charged: "Energie geladen",
   energy_discharged: "Energie entladen",
+  battery_cycles: "Ladezyklen",
   sun_version_master: "Firmware Master",
   sun_version_gateway: "Firmware Gateway",
   sun_serial_number: "Seriennummer",
@@ -268,6 +270,7 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
         "battery_capacity",
         "energy_charged",
         "energy_discharged",
+        "battery_cycles",
         "sun_version_master",
         "sun_version_gateway",
         "sun_serial_number",
@@ -289,16 +292,40 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
     const deviceRows = [
       ...device.querySelectorAll(".entity-control__name, .entity-value__name"),
     ].map((item) => item.textContent);
-    expect(deviceRows.slice(0, 3)).toEqual([
+    expect(deviceRows.slice(0, 4)).toEqual([
       "Speicherkapazität",
       "Energie geladen",
       "Energie entladen",
+      "Ladezyklen",
     ]);
     expect(deviceRows.at(-1)).toBe("Speicher");
     expect(root.textContent).toContain("Netzleistung");
     expect(root.textContent).toContain("Steuermodus");
     expect(root.querySelectorAll("input")).toHaveLength(2);
     expect(callService).not.toHaveBeenCalled();
+  });
+
+  it("shows the cycle counter as reported by the registered entity", async () => {
+    const { root, update, emit, metadata } = await mount({
+      keys: ["energy_discharged", "battery_cycles"],
+      values: { battery_cycles: "0" },
+    });
+    const row = root.querySelector(".entity-value:last-child")!;
+    const value = row.querySelector(".entity-value__state")!;
+    expect(row.querySelector(".entity-value__name")?.textContent).toBe(
+      "Ladezyklen",
+    );
+    expect(value.textContent).toBe("0");
+    await update("battery_cycles", "1234");
+    expect(value.textContent).toBe("1.234");
+    await update("battery_cycles", "unknown");
+    expect(value.textContent).toBe("Unbekannt");
+    await update("battery_cycles", "unavailable");
+    expect(value.textContent).toBe("Nicht verfügbar");
+    await emit(metadata.filter((item) => item.key !== "battery_cycles"));
+    expect(root.querySelectorAll(".entity-value")).toHaveLength(1);
+    expect(root.textContent).toContain("Energie entladen");
+    expect(root.textContent).not.toContain("Ladezyklen");
   });
 
   it("renders and updates the device-reported capacity with registry metadata and Wh", async () => {

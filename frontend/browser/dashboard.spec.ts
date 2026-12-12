@@ -66,6 +66,25 @@ test("device information shows the reported capacity and live availability", asy
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
+test("device information shows the SAX cycle counter below discharged energy", async ({
+  page,
+}, testInfo) => {
+  const english = testInfo.project.name.endsWith("en");
+  const rows = page.locator(
+    "sax-power-vue-panel .general-view__card--device .entity-value",
+  );
+  await expect(rows.nth(2).locator(".entity-value__name")).toHaveText(
+    english ? "Total energy discharged" : "Entladene Energie (gesamt)",
+  );
+  const cycles = rows.nth(3);
+  await expect(cycles.locator(".entity-value__name")).toHaveText(
+    english ? "Battery cycles" : "Ladezyklen",
+  );
+  await expect(cycles.locator(".entity-value__state")).toHaveText(
+    english ? "1,234" : "1.234",
+  );
+});
+
 test("compact device views retain readable controls and entities across available panel widths", async ({
   page,
 }, testInfo) => {

@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
+from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ModbusException
+from pymodbus.pdu import ExceptionResponse
+from pymodbus.pdu.register_message import ReadHoldingRegistersResponse
 
 from custom_components.sax_power.const import (
     CONF_ECONOMICS_TARIFF_TYPE,
+    LEGACY_BATTERY_CYCLES_SLAVE_ID,
     READ_BLOCK_EXT_COUNT,
     READ_BLOCK_EXT_START,
     REG_SUN_IC_CONTROL_MODE,
@@ -257,8 +261,22 @@ async def test_sunspec_read_failure_preserves_basic_data_until_recovery(
     coordinator, client = charge_system
     coordinator._async_read_basic = AsyncMock(return_value={"soc": 39})
     coordinator._async_read_low_block = AsyncMock(return_value={})
-    client.read_holding_registers = AsyncMock(
-        side_effect=ModbusException("SunSpec-Abfrage abgelehnt")
+    sunspec_response: ReadHoldingRegistersResponse | None = None
+
+    def read_registers(
+        *, address: int, count: int, device_id: int
+    ) -> ReadHoldingRegistersResponse | ExceptionResponse:
+        if device_id == LEGACY_BATTERY_CYCLES_SLAVE_ID:
+            return ExceptionResponse(3, ExcCodes.GATEWAY_NO_RESPONSE)
+        if sunspec_response is None:
+            raise ModbusException("SunSpec-Abfrage abgelehnt")
+        return sunspec_response
+
+    client.read_holding_registers = AsyncMock(side_effect=read_registers)
+    sunspec_read = call(
+        address=READ_BLOCK_EXT_START,
+        count=READ_BLOCK_EXT_COUNT,
+        device_id=100,
     )
 
     coordinator.data = await coordinator._async_update_data()
@@ -266,21 +284,19 @@ async def test_sunspec_read_failure_preserves_basic_data_until_recovery(
     assert not coordinator._extended_available
     assert coordinator.data["soc"] == 39
     client.write_register.assert_not_awaited()
-    client.read_holding_registers.assert_awaited_once_with(
-        address=READ_BLOCK_EXT_START,
-        count=READ_BLOCK_EXT_COUNT,
-        device_id=100,
-    )
+    assert sunspec_read in client.read_holding_registers.await_args_list
 
-    success = MagicMock()
-    success.isError.return_value = False
-    success.registers = [0] * READ_BLOCK_EXT_COUNT
-    client.read_holding_registers.side_effect = None
-    client.read_holding_registers.return_value = success
+    sunspec_response = ReadHoldingRegistersResponse(
+        registers=[0] * READ_BLOCK_EXT_COUNT
+    )
     coordinator.data = await coordinator._async_update_data()
 
     assert coordinator._extended_available
-    assert client.read_holding_registers.await_count == 2
+    assert [
+        request
+        for request in client.read_holding_registers.await_args_list
+        if request.kwargs["device_id"] == coordinator.slave_id_extended
+    ] == [sunspec_read, sunspec_read]
 
 
 async def test_existing_hold_without_writer_preserves_proof(

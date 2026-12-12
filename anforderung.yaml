@@ -38,7 +38,8 @@
 # REQ-IP-CONFIGURABLE-UI          done       IP-Adresse über die Oberfläche eintragbar, persistiert, jederzeit änderbar
 # REQ-EXTENDED-MODE-RESILIENCE    done       Nicht erreichbarer SunSpec-Modus-Block darf nicht alle Sensoren lahmlegen
 # REQ-REAL-HARDWARE-TESTS         done       Testfälle lesen echte Werte von einem physischen SAX Speicher
-# REQ-SUNSPEC-MODE-CORRECTION     done       SunSpec-Modus-Registerkarte (Slave-ID 100) als alleinige Quelle für Speicher-/Netz-/Akkudetails
+# REQ-SUNSPEC-MODE-CORRECTION     done       SunSpec-Modus-Registerkarte (Slave-ID 100) für Speicher-/Netz-/Akkumesswerte
+# REQ-BATTERY-CYCLES             done       Optionalen Ladezykluszähler direkt aus dem Speicher lesen
 # REQ-SUNSPEC-DATATYPES           done       SunSpec-Datentypen (int16/uint16/enum16/bitfield16/sunssf) und ihre Not-Implemented-Sentinels korrekt decodieren
 # REQ-TIMED-SOC-CHARGE            done       Zeitgesteuertes Laden auf Ziel-SOC + geräteunabhängige Max-SOC-Sperre + PV-Überschuss-Hysterese
 # REQ-TIME-OF-USE-CHARGE-SOURCE   done       Tarifpreisfenster für tarifgebundene Netzladung im zeitvariablen Tarif (#237)
@@ -630,7 +631,7 @@ requirement_real_hardware_tests:
 # ==============================================================================
 requirement_sunspec_mode_correction:
   id: REQ-SUNSPEC-MODE-CORRECTION
-  title: "SunSpec-Modus-Registerkarte (Slave-ID 100) als alleinige Quelle für Speicher-/Netz-/Akkudetails"
+  title: "SunSpec-Modus-Registerkarte (Slave-ID 100) für Speicher-/Netz-/Akkumesswerte"
   status: done
   description: >
     Der SunSpec-Modus liegt auf Slave-ID 100 mit Adress-Offset -40000
@@ -2069,8 +2070,7 @@ requirement_grid_serving_charge:
     (Netzladung UND netzdienliches Laden) 12 Monats-Schalter
     (switch.SaxPowerMonthSwitch, generische Klasse für beide Features/alle
     12 Monate; translation_key timed_charge_month_1..12 bzw.
-    grid_serving_month_1..12, "Netzladung/Netzdienliches Laden aktiv im
-    Januar" ... "im Dezember"), die festlegen, in welchen Kalendermonaten
+    grid_serving_month_1..12), die festlegen, in welchen Kalendermonaten
     das jeweilige Zeitfenster überhaupt wirksam ist - z. B. Netzladung nur
     November-Januar zwischen 1 und 5 Uhr, netzdienliches Laden nur
     Mai-August zwischen 11 und 14 Uhr (SaxPowerCoordinator.
@@ -2085,6 +2085,13 @@ requirement_grid_serving_charge:
     SaxPowerCoordinator._async_enforce_grid_charge prüft zusätzlich zum
     Zeitfenster now.month in self._timed_charge_months bzw.
     self._grid_serving_months.
+
+    Auf der Home-Assistant-Geräteseite unter Konfiguration zeigt jeder Schalter
+    die Ladefunktion, die zweistellige Monatsnummer und den übersetzten
+    Monatsnamen (z. B. „Netzladung · 01 Januar“). Die Namenssortierung von
+    Home Assistant gruppiert dadurch die beiden Funktionen und zeigt die Monate
+    innerhalb jeder Funktion in Kalenderreihenfolge. Die bestehenden Entitäts-IDs
+    und gespeicherten Zuordnungen gelten weiter (Issue #308).
 
     Eine gültige Monatsauswahl wird als lokale HA-Konfiguration unmittelbar
     bestätigt und zum Speichern vorgemerkt. Serviceantwort und Schalterzustand
@@ -2243,6 +2250,9 @@ requirement_grid_serving_charge:
        Fenster, unvollständige Fenster) ab - inklusive des Falls, dass
        identische Tageszeiten bei disjunkten aktiven Monaten NICHT als
        überlappend gelten."
+    - "tests/test_month_switch_response.py prüft für Deutsch und Englisch die
+       registrierten Monatsnamen und ihre Kalenderreihenfolge pro Ladefunktion
+       sowie den Erhalt der Entitäts-IDs und gespeicherten Monatsauswahlen."
     - "tests/test_coordinator.py deckt die Ablehnung überlappender
        Änderungen an den Monats-Settern (async_set_timed_charge_month,
        async_set_grid_serving_month) mit HomeAssistantError ab (bisherige
@@ -2507,6 +2517,32 @@ requirement_high_interval_registers:
     - "tests/test_integration_live.py (Storage-On/Off-Schalter, echter
        TCP-Read/Write-Zyklus) bleibt grün - der Schalter-Zustand spiegelt
        nach dem Schreiben sofort den neuen Wert."
+
+# ==============================================================================
+# ANFORDERUNG: LADEZYKLEN
+# ==============================================================================
+requirement_battery_cycles:
+  id: REQ-BATTERY-CYCLES
+  title: "Ladezyklen direkt aus dem SAX-Speicher lesen"
+  status: done
+  description: >
+    Der Sensor battery_cycles zeigt den vom Speicher gemeldeten Zählerstand.
+    Der Coordinator fragt das optionale Holding-Register an Drahtadresse
+    40116 (FC03, Unit-ID 40, uint16 ohne Skalierung) nach den regulären
+    Mess- und Steueraufgaben höchstens einmal pro Stunde ab. Die Leseprobe auf
+    der bestehenden Verbindung hat insgesamt eine Sekunde Zeit. Liefert sie
+    keine gültige Antwort oder den Sentinel 0xFFFF, wird der Sensor als
+    unbekannt angezeigt. Null ist ein gültiger Zählerstand. Die regulären
+    Basic- und SunSpec-Messwerte und die Ladefunktion bleiben verfügbar.
+    Die Gerätekarte im Bereich Allgemein zeigt den Wert direkt unter der
+    entladenen Energie (REQ-VUE-GENERAL).
+  acceptance_criteria:
+    - "tests/test_integration_live.py prüft die Drahtadresse
+       und den Zustand der HA-Entität bei vorhandener oder fehlender Unit-ID 40."
+    - "tests/test_coordinator.py prüft den Stundenabstand, die Erholung nach
+       Fehlern sowie Null und den Sentinel."
+    - "tests/test_modbus_framing.py prüft die gemeinsame TCP-Verbindung bei
+       verspäteter Antwort auf die Zyklusabfrage."
 
 # ==============================================================================
 # ANFORDERUNG: ENERGY-DASHBOARD-KOMPATIBILITÄT
@@ -3375,7 +3411,8 @@ requirement_vue_general:
     sensor.discharge_power und sensor.smartmeter_power (Netzleistung).
     Gerät beginnt mit sensor.battery_capacity (Speicherkapazität, vom Gerät
     gemeldete Gesamtkapazität in Wh), gefolgt von sensor.energy_charged und
-    sensor.energy_discharged. Die Kapazität stammt aus SunSpec 40097 mit
+    sensor.energy_discharged und direkt darunter sensor.battery_cycles
+    (REQ-BATTERY-CYCLES). Die Kapazität stammt aus SunSpec 40097 mit
     Skalierungsfaktor 40110 und ist dieselbe Grundlage wie in Smart-Ladeplanung,
     verbrauchsabhängiger Netzladung und Entladeprognose. Sie bezeichnet die
     Gesamtkapazität, nicht die aktuell gespeicherte Energie oder einen

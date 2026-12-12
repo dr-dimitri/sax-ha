@@ -14,6 +14,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import issue_registry as ir
+from pymodbus.constants import ExcCodes
+from pymodbus.pdu import ExceptionResponse
 
 from custom_components.sax_power.const import (
     ALL_MONTHS,
@@ -98,6 +100,9 @@ def _make_client() -> MagicMock:
     client = MagicMock()
     client.connected = True
     client.connect = AsyncMock(return_value=True)
+    client.read_holding_registers = AsyncMock(
+        return_value=ExceptionResponse(3, ExcCodes.GATEWAY_NO_RESPONSE)
+    )
     write_result = MagicMock()
     write_result.isError.return_value = False
     client.write_register = AsyncMock(return_value=write_result)

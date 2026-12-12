@@ -32,11 +32,8 @@ ISSUE_VUE_DASHBOARD_UPDATE = "vue_dashboard_update"
 DEFAULT_PORT = 502
 DEFAULT_SLAVE_ID_BASIC = 64
 # SunSpec-Modus (siehe modbus.pdf, offizielle sax-power.net-Dokumentation):
-# feste Slave-ID 100, unabhängig vom Basic-Mode-Gerät. Die zuvor angenommene
-# Slave-ID 40 ("Extended Mode" laut modbus_llm.yaml) existiert auf realer
-# Hardware nicht - ein Read darauf liefert eine Modbus-Exception ("Gateway
-# Target Device Failed to Respond"). Siehe anforderung.yaml,
-# REQ-SUNSPEC-MODE-CORRECTION.
+# Feste Slave-ID 100, unabhängig vom Basic-Mode-Gerät und der optionalen
+# Legacy-Schnittstelle für den Zykluszähler (REQ-SUNSPEC-MODE-CORRECTION).
 DEFAULT_SLAVE_ID_EXTENDED = 100
 DEFAULT_SCAN_INTERVAL = 10  # Steuert nur noch NORMAL (Basic Mode), siehe unten
 
@@ -140,6 +137,12 @@ REG_SOC = 46  # Read - % - SOC des Speichers
 
 READ_BLOCK_START = REG_SETPOINT_POWER
 READ_BLOCK_COUNT = REG_SOC - REG_SETPOINT_POWER + 1
+
+# REQ-BATTERY-CYCLES: Die ältere Home-5/7-Tabelle verwendet die Adresse direkt.
+LEGACY_BATTERY_CYCLES_SLAVE_ID = 40
+REG_LEGACY_BATTERY_CYCLES = 40116
+BATTERY_CYCLES_POLL_INTERVAL = 3600
+BATTERY_CYCLES_READ_TIMEOUT = 1.0
 
 # ==========================================================================
 # SunSpec-Modus (Slave-ID 100, siehe modbus.pdf / DEFAULT_SLAVE_ID_EXTENDED)

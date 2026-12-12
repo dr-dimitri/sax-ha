@@ -108,6 +108,9 @@
       "energy_discharged": {
         "name": "Total energy discharged"
       },
+      "battery_cycles": {
+        "name": "Battery cycles"
+      },
       "smartmeter_power": {
         "name": "Grid power"
       },
@@ -410,76 +413,76 @@
         "name": "Grid-serving charge active"
       },
       "timed_charge_month_1": {
-        "name": "January"
+        "name": "Grid charge · 01 January"
       },
       "timed_charge_month_2": {
-        "name": "February"
+        "name": "Grid charge · 02 February"
       },
       "timed_charge_month_3": {
-        "name": "March"
+        "name": "Grid charge · 03 March"
       },
       "timed_charge_month_4": {
-        "name": "April"
+        "name": "Grid charge · 04 April"
       },
       "timed_charge_month_5": {
-        "name": "May"
+        "name": "Grid charge · 05 May"
       },
       "timed_charge_month_6": {
-        "name": "June"
+        "name": "Grid charge · 06 June"
       },
       "timed_charge_month_7": {
-        "name": "July"
+        "name": "Grid charge · 07 July"
       },
       "timed_charge_month_8": {
-        "name": "August"
+        "name": "Grid charge · 08 August"
       },
       "timed_charge_month_9": {
-        "name": "September"
+        "name": "Grid charge · 09 September"
       },
       "timed_charge_month_10": {
-        "name": "October"
+        "name": "Grid charge · 10 October"
       },
       "timed_charge_month_11": {
-        "name": "November"
+        "name": "Grid charge · 11 November"
       },
       "timed_charge_month_12": {
-        "name": "December"
+        "name": "Grid charge · 12 December"
       },
       "grid_serving_month_1": {
-        "name": "January"
+        "name": "Grid-serving charge · 01 January"
       },
       "grid_serving_month_2": {
-        "name": "February"
+        "name": "Grid-serving charge · 02 February"
       },
       "grid_serving_month_3": {
-        "name": "March"
+        "name": "Grid-serving charge · 03 March"
       },
       "grid_serving_month_4": {
-        "name": "April"
+        "name": "Grid-serving charge · 04 April"
       },
       "grid_serving_month_5": {
-        "name": "May"
+        "name": "Grid-serving charge · 05 May"
       },
       "grid_serving_month_6": {
-        "name": "June"
+        "name": "Grid-serving charge · 06 June"
       },
       "grid_serving_month_7": {
-        "name": "July"
+        "name": "Grid-serving charge · 07 July"
       },
       "grid_serving_month_8": {
-        "name": "August"
+        "name": "Grid-serving charge · 08 August"
       },
       "grid_serving_month_9": {
-        "name": "September"
+        "name": "Grid-serving charge · 09 September"
       },
       "grid_serving_month_10": {
-        "name": "October"
+        "name": "Grid-serving charge · 10 October"
       },
       "grid_serving_month_11": {
-        "name": "November"
+        "name": "Grid-serving charge · 11 November"
       },
       "grid_serving_month_12": {
-        "name": "December"
+        "name": "Grid-serving charge · 12 December"
       },
       "price_charge_enabled": {
         "name": "Price-optimised charging active"

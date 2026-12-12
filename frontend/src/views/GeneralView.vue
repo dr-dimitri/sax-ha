@@ -50,6 +50,7 @@ const definitions: {
       ["sensor", "battery_capacity"],
       ["sensor", "energy_charged"],
       ["sensor", "energy_discharged"],
+      ["sensor", "battery_cycles"],
       ["sensor", "sun_version_master"],
       ["sensor", "sun_version_gateway"],
       ["sensor", "sun_serial_number"],

@@ -22,6 +22,7 @@ from pymodbus.exceptions import ModbusException
 from custom_components.sax_power.application.calibration import CalibrationState
 from custom_components.sax_power.const import (
     ALL_MONTHS,
+    BATTERY_CYCLES_POLL_INTERVAL,
     CELL_CALIBRATION_INTERVAL,
     CONF_ECONOMICS_FEED_IN_PRICE,
     CONF_ECONOMICS_FIXED_IMPORT_PRICE,
@@ -861,6 +862,71 @@ async def test_persistent_low_outage_limits_reads_and_warnings_until_recovery(
     assert attempts == [1000, 1002, 1062]
     assert high_reads == [1000, 1002, 1004, 1010, 1061, 1062]
     assert sum("LOW-Intervall-Register" in message for message in caplog.messages) == 1
+
+
+@pytest.mark.parametrize(
+    "failure", ["exception", "timeout", "error", "empty", "sentinel"]
+)
+async def test_battery_cycles_reads_are_throttled_and_recover(
+    hass: HomeAssistant, failure: str
+) -> None:
+    """REQ-BATTERY-CYCLES: the optional read cannot fail the main poll."""
+    client = _make_client()
+    coordinator = _make_coordinator(hass, client)
+    attempts: list[float] = []
+    now = 1000.0
+    raw: int | None = None
+
+    async def read(*, address: int, count: int, device_id: int) -> MagicMock:
+        result = MagicMock()
+        result.isError.return_value = False
+        result.registers = [0] * count
+        if device_id == 64:
+            result.registers[REG_SOC - address] = 55
+        elif device_id == 40:
+            assert (address, count) == (40116, 1)
+            attempts.append(now)
+            if raw is not None:
+                result.registers = [raw]
+            elif failure == "timeout":
+                await asyncio.Future()
+            elif failure == "exception":
+                raise ModbusException("read failed")
+            elif failure == "error":
+                result.isError.return_value = True
+            else:
+                result.registers = [] if failure == "empty" else [0xFFFF]
+        return result
+
+    client.read_holding_registers = AsyncMock(side_effect=read)
+    interval = BATTERY_CYCLES_POLL_INTERVAL
+    with (
+        patch(
+            "custom_components.sax_power.coordinator.monotonic",
+            side_effect=lambda: now,
+        ),
+        patch(
+            "custom_components.sax_power.coordinator.BATTERY_CYCLES_READ_TIMEOUT", 0.01
+        ),
+    ):
+        first = await coordinator._async_update_data()
+        assert first["battery_cycles"] is None
+        assert first["soc"] == 55
+        assert first["storage_power_active"] == 0
+
+        raw = 0
+        now = 1000 + interval - 1
+        assert (await coordinator._async_update_data())["battery_cycles"] is None
+        now += 1
+        assert (await coordinator._async_update_data())["battery_cycles"] == 0
+
+        raw = 40000
+        now = 1000 + 2 * interval - 1
+        assert (await coordinator._async_update_data())["battery_cycles"] == 0
+        now += 1
+        assert (await coordinator._async_update_data())["battery_cycles"] == 40000
+
+    assert attempts == [1000, 1000 + interval, 1000 + 2 * interval]
 
 
 @pytest.mark.parametrize(

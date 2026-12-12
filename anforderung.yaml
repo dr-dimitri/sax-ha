@@ -3191,9 +3191,9 @@ requirement_vue_dashboard:
     Die Darstellung nutzt auf normalen Desktop-PCs den verfügbaren Platz
     mit mehrspaltigen Karten und maßvoll reduzierten Abständen. Entscheidend
     ist die tatsächliche Panel- und Inhaltsbreite neben der HA-Seitenleiste,
-    nicht allein die Browserfensterbreite. Ab 860 Pixel Inhaltsbreite stehen
-    Skalen und Leistung neben den Gerätedaten, Ladeeinstellungen in Spalten
-    nebeneinander. Die Monatsauswahl zeigt zunächst eine kompakte
+    nicht allein die Browserfensterbreite. Die Gerätedetails nutzen ab
+    680 Pixel Inhaltsbreite zwei Spalten, die Ladeeinstellungen ab 860 Pixel.
+    Die Monatsauswahl zeigt zunächst eine kompakte
     Zusammenfassung. Aufgeklappt stehen vier Quartalsgruppen auf schmalen
     Bildschirmen in einer Spalte, bei ausreichender Breite in zwei Spalten.
     Monatsnamen bleiben mindestens 14 Pixel groß, Bedienflächen
@@ -3435,18 +3435,24 @@ requirement_vue_general:
     Bei einer verspäteten Fehlermeldung zum Speicherschalter öffnen sich die
     Gerätedetails wieder.
 
-    Die aufklappbaren Gerätedetails zeigen Skalen für sensor.soc (0 bis 100 Prozent) und
-    sensor.storage_max_cell_temp (0 bis 40 Grad Celsius). SOC ist unter
-    20 rot, ab 20 gelb und ab 50 grün; Zelltemperatur ist unter 5 rot,
-    ab 5 grün und ab 32 rot. Die Anzeige vermittelt den tatsächlichen Wert
-    und die Bereichsbedeutung auch als Text; Farbe ist nie der einzige
-    Informationsträger. unknown, unavailable und nichtnumerische Werte
-    erscheinen ohne vermeintliche Nullwerte oder Zeigerpositionen.
+    Ein Kreispfeil oben rechts auf der Speicherkarte wechselt zwischen
+    Leuchtring (Standard), Glasgehäuse und Lichtsegmenten des transparenten
+    SAX-Speichers. Die Auswahl bleibt je Browser und Config Entry über
+    Seitenwechsel, Neuladen und Updates erhalten. Fehlende oder ungültige
+    Werte führen zum Leuchtring. Verweigert der Browser das Speichern, bleibt
+    der Wechsel mit Hinweis möglich. Es gibt keine Geräteaktion.
 
-    Danach folgen die Karten Leistung und Gerät in dieser Reihenfolge.
-    Leistung enthält sensor.charge_power,
-    sensor.discharge_power und sensor.smartmeter_power (Netzleistung).
-    Gerät beginnt mit sensor.battery_capacity (Speicherkapazität, vom Gerät
+    Der Ladezustand öffnet die Skala für sensor.soc (0 bis 100 Prozent).
+    Speicherbild und Skala sind unter 20 rot, ab 20 gelb und ab 50 grün.
+    Wert und Bereich sind auch als Text verfügbar. Bei unknown, unavailable
+    und nichtnumerischen Werten entfallen Bild und Zeiger. Zelltemperatur
+    (sensor.storage_max_cell_temp), Lade- und Entladeleistung
+    (sensor.charge_power, sensor.discharge_power) sowie Netzleistung
+    (sensor.smartmeter_power) stehen nur in der Speicherkarte.
+
+    Die aufklappbaren Gerätedetails nutzen die volle Breite. Ab 680 Pixel
+    stehen die beiden Gruppen nebeneinander, sonst untereinander.
+    Speicher und Energie beginnt mit sensor.battery_capacity (Speicherkapazität, vom Gerät
     gemeldete Gesamtkapazität in Wh), gefolgt von sensor.energy_charged und
     sensor.energy_discharged und direkt darunter die Ladezyklen mit Vorrang
     für sensor.battery_cycles (REQ-BATTERY-CYCLES). Die Kapazität stammt aus
@@ -3454,10 +3460,11 @@ requirement_vue_general:
     in Smart-Ladeplanung, verbrauchsabhängiger Netzladung und Entladeprognose.
     Sie bezeichnet die Gesamtkapazität, unabhängig von Ladezustand und
     Software-SOC-Grenzwert. Eine fehlende Kapazität bleibt unbekannt.
-    Danach folgen sensor.sun_version_master, sensor.sun_version_gateway,
-    sensor.sun_serial_number, sensor.storage_event_text,
-    sensor.ic_control_mode_text (Steuermodus), binary_sensor.cell_calibration_active
-    und sensor.next_cell_calibration. switch.storage_switch steht als letzte
+    Danach folgen binary_sensor.cell_calibration_active und
+    sensor.next_cell_calibration. System und Betrieb zeigt
+    sensor.sun_serial_number, sensor.sun_version_master,
+    sensor.sun_version_gateway, sensor.storage_event_text und
+    sensor.ic_control_mode_text (Steuermodus). switch.storage_switch steht als letzte
     Zeile der Gerätekarte. Eine eigene Energie-Karte entfällt.
     Domains und Schlüssel bezeichnen hier
     Registry-Metadaten, keine fest konstruierten Entity-IDs.
@@ -3491,8 +3498,11 @@ requirement_vue_general:
     - "Die Speicherkapazität verwendet Registry-Name, Einheit und Live-Zustand
        der vorhandenen Entity. Änderungen, unknown, unavailable, fehlender
        Zustand und fehlende Metadaten sind auf Deutsch und Englisch geprüft."
-    - "Grenzen 20/50 Prozent und 5/32 Grad sowie nicht verfügbare Werte
-       sind getestet; Farbskalen besitzen eine verständliche Textalternative."
+    - "Alle drei Speicherbilder und die SOC-Skala sind an den Grenzen
+       20/50 Prozent geprüft. Für fehlende Werte erscheint keine Null."
+    - "Der Kreispfeil ist per Tastatur und Touch bedienbar. Geänderte
+       Bundle-Version, ungültige Auswahl und gesperrter Browserspeicher
+       sind getestet. Der Bildwechsel sendet keinen HA-Service."
     - "Hauptschalter und Max-SOC verwenden gemeinsame Validierung,
        ausstehende Aktionen und bestätigte HA-Zustände."
     - "Ein- und Ausschalten erfordern jeweils eine Bestätigung. Abbrechen,

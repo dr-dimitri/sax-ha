@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, useId } from "vue";
+import { computed, inject } from "vue";
 import { SAX_DASHBOARD_KEY } from "../ha";
 
 const props = defineProps<{
@@ -13,7 +13,6 @@ const props = defineProps<{
 }>();
 const dashboard = inject(SAX_DASHBOARD_KEY);
 const entity = computed(() => dashboard?.entity("sensor", props.entityKey));
-const headingId = `sax-gauge-${useId()}`;
 const numeric = computed(() => {
   const raw = entity.value?.state?.state.trim();
   if (!entity.value?.available || !raw) return null;
@@ -34,12 +33,6 @@ const rangeLabel = computed(() => {
     props.segments[0]?.label
   );
 });
-const valueText = computed(() => {
-  if (entity.value?.available && numeric.value === null) {
-    return dashboard?.language.value === "de" ? "Unbekannt" : "Unknown";
-  }
-  return entity.value?.displayValue;
-});
 const arcs = computed(() =>
   props.segments.map((segment, index) => ({
     ...segment,
@@ -53,73 +46,58 @@ const arcs = computed(() =>
 </script>
 
 <template>
-  <section
+  <div
     v-if="entity"
-    class="entity-gauge sax-card"
-    :aria-labelledby="headingId"
+    class="entity-gauge"
+    :role="boundedValue === null ? undefined : 'meter'"
+    :aria-label="boundedValue === null ? undefined : entity.name"
+    :aria-valuemin="boundedValue === null ? undefined : 0"
+    :aria-valuemax="boundedValue === null ? undefined : maximum"
+    :aria-valuenow="boundedValue ?? undefined"
+    :aria-valuetext="
+      boundedValue === null
+        ? undefined
+        : `${entity.displayValue} · ${rangeLabel}`
+    "
   >
-    <h2 :id="headingId">{{ entity.name }}</h2>
-    <div
-      class="entity-gauge__meter"
-      :role="boundedValue === null ? undefined : 'meter'"
-      :aria-labelledby="boundedValue === null ? undefined : headingId"
-      :aria-valuemin="boundedValue === null ? undefined : 0"
-      :aria-valuemax="boundedValue === null ? undefined : maximum"
-      :aria-valuenow="boundedValue ?? undefined"
-      :aria-valuetext="
-        boundedValue === null ? undefined : `${valueText} · ${rangeLabel}`
-      "
-    >
-      <svg viewBox="0 0 240 124" aria-hidden="true">
-        <path class="entity-gauge__track" d="M20 110 A100 100 0 0 1 220 110" />
-        <template v-if="boundedValue !== null">
-          <path
-            v-for="arc in arcs"
-            :key="arc.from"
-            class="entity-gauge__segment"
-            :class="`entity-gauge__segment--${arc.color}`"
-            d="M20 110 A100 100 0 0 1 220 110"
-            pathLength="100"
-            :stroke-dasharray="`${arc.length} 100`"
-            :stroke-dashoffset="arc.offset"
-          />
-          <line
-            class="entity-gauge__needle"
-            x1="120"
-            y1="110"
-            x2="120"
-            y2="33"
-            :transform="`rotate(${(boundedValue / maximum) * 180 - 90} 120 110)`"
-          />
-          <circle class="entity-gauge__pivot" cx="120" cy="110" r="5" />
-        </template>
-      </svg>
-      <div class="entity-gauge__scale" aria-hidden="true">
-        <span>0</span><span>{{ maximum }}</span>
-      </div>
-      <p class="entity-gauge__value">{{ valueText }}</p>
-      <p v-if="rangeLabel" class="entity-gauge__range">{{ rangeLabel }}</p>
+    <svg viewBox="0 0 240 124" aria-hidden="true">
+      <path class="entity-gauge__track" d="M20 110 A100 100 0 0 1 220 110" />
+      <template v-if="boundedValue !== null">
+        <path
+          v-for="arc in arcs"
+          :key="arc.from"
+          class="entity-gauge__segment"
+          :class="`entity-gauge__segment--${arc.color}`"
+          d="M20 110 A100 100 0 0 1 220 110"
+          pathLength="100"
+          :stroke-dasharray="`${arc.length} 100`"
+          :stroke-dashoffset="arc.offset"
+        />
+        <line
+          class="entity-gauge__needle"
+          x1="120"
+          y1="110"
+          x2="120"
+          y2="33"
+          :transform="`rotate(${(boundedValue / maximum) * 180 - 90} 120 110)`"
+        />
+        <circle class="entity-gauge__pivot" cx="120" cy="110" r="5" />
+      </template>
+    </svg>
+    <div class="entity-gauge__scale" aria-hidden="true">
+      <span>0</span
+      ><span v-if="rangeLabel" class="entity-gauge__range">{{
+        rangeLabel
+      }}</span
+      ><span>{{ maximum }}</span>
     </div>
-  </section>
+  </div>
 </template>
 
 <style>
 .entity-gauge {
-  min-width: 0;
-  padding: 24px;
-  color: var(--primary-text-color, #212121);
-  text-align: center;
-}
-.entity-gauge h2 {
-  margin: 0 0 20px;
-  font-size: 16px;
-  line-height: 1.5;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-.entity-gauge__meter {
-  max-width: 260px;
-  margin: 0 auto;
+  width: min(100%, 160px);
+  margin-top: 5px;
 }
 .entity-gauge svg {
   display: block;
@@ -159,35 +137,7 @@ const arcs = computed(() =>
   color: var(--secondary-text-color, #666);
   font-size: 12px;
 }
-.entity-gauge__value {
-  margin: 10px 0 0;
-  font-size: 28px;
-  line-height: 1.4;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
 .entity-gauge__range {
-  margin: 4px 0 0;
   font-size: 14px;
-  line-height: 1.5;
-  color: var(--secondary-text-color, #666);
-}
-@container sax-content (min-width: 860px) {
-  .entity-gauge {
-    padding: 16px;
-  }
-  .entity-gauge h2 {
-    margin-bottom: 8px;
-  }
-  .entity-gauge__meter {
-    max-width: 180px;
-  }
-  .entity-gauge__value {
-    margin-top: 6px;
-    font-size: 24px;
-  }
-  .entity-gauge__range {
-    margin-top: 2px;
-  }
 }
 </style>

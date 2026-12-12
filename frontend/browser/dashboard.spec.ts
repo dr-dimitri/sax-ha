@@ -121,6 +121,70 @@ test("cards share the overview frame and icons even when HA dividers differ", as
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
+test("battery images cycle, survive a reload and never operate the device", async ({
+  page,
+}, testInfo) => {
+  const panel = page.locator("sax-power-vue-panel");
+  const image = panel.locator(".battery-level");
+  const button = panel.locator(".battery-cycle");
+  const english = testInfo.project.name.endsWith("en");
+  await expect(image).toHaveAttribute("data-variant", "ring");
+  await expect(button).toHaveAccessibleName(
+    english
+      ? "Change battery image · Light ring"
+      : "Speicherbild wechseln · Leuchtring",
+  );
+  const box = await button.boundingBox();
+  expect(box?.width).toBeGreaterThanOrEqual(44);
+  expect(box?.height).toBeGreaterThanOrEqual(44);
+  await button.press("Enter");
+  await expect(image).toHaveAttribute("data-variant", "glass");
+  await expect(button).toBeFocused();
+  await expect(page.locator("#actions")).toHaveText("Keine Aktion");
+  // REQ-VUE-GENERAL: Home Assistant changes the module URL when the bundle changes.
+  await page.route("**/fixture.js", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      "sax-power-vue.js",
+      "sax-power-vue.js?v=updated",
+    );
+    await route.fulfill({ response, body });
+  });
+  await Promise.all([
+    page.waitForResponse("**/sax-power-vue.js?v=updated"),
+    page.reload(),
+  ]);
+  await expect(image).toHaveAttribute("data-variant", "glass");
+  await button.click();
+  await expect(image).toHaveAttribute("data-variant", "segments");
+  await panel.locator("nav a[href$='/laden']").click();
+  await panel.locator("nav a[href$='/allgemein']").click();
+  await expect(image).toHaveAttribute("data-variant", "segments");
+  await button.press("Space");
+  await expect(image).toHaveAttribute("data-variant", "ring");
+  await expect(panel.locator(".storage-soc .entity-gauge")).toBeHidden();
+  await panel.locator(".storage-soc summary").click();
+  await expect(panel.getByRole("meter")).toBeVisible();
+  await panel.locator(".device-details summary").click();
+  const columns = panel.locator(".device-grid section");
+  await expect(columns).toHaveCount(2);
+  const [first, second] = await Promise.all([
+    columns.first().boundingBox(),
+    columns.last().boundingBox(),
+  ]);
+  if (testInfo.project.name.startsWith("mobile")) {
+    expect(first!.x).toBe(second!.x);
+    expect(second!.y).toBeGreaterThan(first!.y);
+  } else {
+    expect(first!.y).toBe(second!.y);
+    expect(second!.x).toBeGreaterThan(first!.x);
+  }
+  await expect(
+    panel.locator(".device-grid .entity-gauge, .general-view__card--power"),
+  ).toHaveCount(0);
+  await expect(page.locator("#actions")).toHaveText("Keine Aktion");
+});
+
 test("overview links use confirmed values and keep the selected section on subpages", async ({
   page,
 }, testInfo) => {
@@ -227,7 +291,7 @@ test("device information shows the reported capacity and live availability", asy
   const panel = page.locator("sax-power-vue-panel");
   const english = testInfo.project.name.endsWith("en");
   const capacity = panel.locator(
-    ".general-view__card--device .entity-value:first-child",
+    ".general-view__card--energy .entity-value:first-child",
   );
   await expect(capacity.locator(".entity-value__name")).toHaveText(
     english ? "Storage capacity" : "Speicherkapazität",
@@ -261,7 +325,7 @@ test("device information shows the SAX cycle counter or labelled estimate below 
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
   const rows = page.locator(
-    "sax-power-vue-panel .general-view__card--device .entity-value",
+    "sax-power-vue-panel .general-view__card--energy .entity-value",
   );
   await expect(rows.nth(2).locator(".entity-value__name")).toHaveText(
     english ? "Total energy discharged" : "Entladene Energie (gesamt)",
@@ -307,7 +371,7 @@ test("compact device views retain readable controls and entities across availabl
     ersparnis: 1600,
   };
   const contentLabels = panel.locator(
-    ".entity-gauge h2, .entity-control__name, .entity-value__name, .savings-rows dt, .savings-periods h2, .tariff-plan h2",
+    ".storage-soc summary > span, .entity-control__name, .entity-value__name, .savings-rows dt, .savings-periods h2, .tariff-plan h2",
   );
 
   for (const tab of pages) {
@@ -513,7 +577,7 @@ test("compact device views retain readable controls and entities across availabl
               violations.push(`${name(first)} overlaps its value or input`);
           }
           for (const label of section.querySelectorAll(
-            ".entity-gauge h2, .entity-gauge__range, .entity-control__name, .entity-control__value, .entity-value__name, .entity-value__state, .savings-rows dt, .savings-rows dd, .savings-dates label, .savings-table th, .savings-table td, .tariff-plan th, .tariff-plan td",
+            ".storage-soc summary > span, .entity-gauge__range, .entity-control__name, .entity-control__value, .entity-value__name, .entity-value__state, .savings-rows dt, .savings-rows dd, .savings-dates label, .savings-table th, .savings-table td, .tariff-plan th, .tariff-plan td",
           )) {
             // Mobile retains its existing smaller confirmation helper, like scale labels.
             if (isMobile && label.classList.contains("entity-control__value"))
@@ -527,7 +591,7 @@ test("compact device views retain readable controls and entities across availabl
               );
           }
           for (const label of section.querySelectorAll(
-            ".entity-gauge h2, .entity-control__name, .entity-value__name, .savings-rows dt, .savings-periods h2, .tariff-plan h2",
+            ".storage-soc summary > span, .entity-control__name, .entity-value__name, .savings-rows dt, .savings-periods h2, .tariff-plan h2",
           )) {
             if (!visible(label)) violations.push(`${name(label)} is hidden`);
             const rect = label.getBoundingClientRect();
@@ -640,12 +704,14 @@ test("storage requires confirmation in both directions and cancellation keeps th
   });
   const device = panel.locator(".general-view__card").filter({
     has: page.getByRole("heading", {
-      name: english ? "Device" : "Gerät",
+      name: english ? "System and operation" : "System und Betrieb",
       exact: true,
     }),
   });
   await expect(panel.locator(".general-view__card > h2")).toHaveText(
-    english ? ["Power", "Device"] : ["Leistung", "Gerät"],
+    english
+      ? ["Battery and energy", "System and operation"]
+      : ["Speicher und Energie", "System und Betrieb"],
   );
   await expect(
     device.locator(".general-view__rows > :last-child input[role='switch']"),

@@ -141,6 +141,15 @@ der Hinweis auf eine laufende Ladepause von `binary_sensor.grid_serving_active`.
 Die Tagesbilanz übernimmt `periods.day.change` aus `useSavingsStatistics`.
 Fehlt die Statistik, erscheint kein geschätzter Betrag.
 
+Der Kreispfeil in `OverviewCards.vue` wechselt die Darstellung von
+`BatteryLevel.vue`. `batteryStyle.ts` speichert nur den Namen `ring`,
+`glass` oder `segments` in `localStorage` unter
+`sax_power.battery_style.<entry_id>`. Der Schlüssel bleibt über Sprachwechsel,
+Bundle-Versionen und Updates hinweg gleich. Ohne gültigen Wert erscheint der
+Leuchtring. Bei einem Schreibfehler bleibt die aktuelle Auswahl sichtbar,
+ein Hinweis erklärt die fehlende Speicherung. Das Umschalten ruft keinen
+HA-Service auf.
+
 Die Gerätekarte unter **Übersicht → Gerätedetails** beginnt mit
 `sensor.battery_capacity` (Speicherkapazität). Die vorhandene Diagnose-Entity
 liefert die vom Gerät gemeldete Gesamtkapazität in Wh aus SunSpec 40097
@@ -253,7 +262,9 @@ bestehen. Innenliegende Abschnitte verwenden einfache Trennlinien.
 `SectionArt.vue` zeichnet die fünf Illustrationen neben den Seitentiteln.
 Beide verwenden lokale SVGs und bleiben für Screenreader ausgeblendet.
 
-In den Gerätedetails folgen auf die Skalen die Karten Leistung und Gerät.
+Die Gerätedetails nutzen die volle Breite. Ab 680 px stehen Speicher und
+Energie neben System und Betrieb. Die SOC-Skala öffnet sich in der
+Speicherkarte, die auch Temperatur und Leistung anzeigt.
 `Panel.ce.vue` stellt die CSS-Container `sax-panel` und `sax-content` bereit.
 Die Ansichten wechseln ab 860 px Inhaltsbreite in ihr kompaktes Desktoplayout;
 die HA-Seitenleiste zählt deshalb nicht als nutzbarer Kartenplatz. Normale

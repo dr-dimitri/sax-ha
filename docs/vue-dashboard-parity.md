@@ -28,8 +28,8 @@ vier Quartalsgruppen auf dem Smartphone in einer Spalte und bei ausreichendem
 Platz in zwei Spalten, mit mindestens 14 px großen Namen und 44 × 44 px großen
 Bedienflächen. Die sichtbare native Checkbox misst nur 22 × 22 px; ihr
 zugeordnetes Label macht auch den umgebenden Bereich anklickbar. Die Reihenfolge
-Januar bis Dezember bleibt im DOM und bei Tastaturbedienung unverändert. Die Gerätedetails ordnen Skalen
-und Leistung links neben den Gerätedaten an. Die Bilanz gruppiert Fortschritt
+Januar bis Dezember bleibt im DOM und bei Tastaturbedienung unverändert. Die Gerätedetails nutzen ab
+680 px zwei Spalten, darunter stehen die Gruppen untereinander. Die Bilanz gruppiert Fortschritt
 und Kalenderwerte neben dem Tarif; die freie Auswertung nutzt die volle Breite.
 Die Darstellung passt sich der verfügbaren Breite an. Beschriftungen und Werte
 werden nicht abgeschnitten, die Bedienflächen von Eingaben und Schaltflächen
@@ -80,7 +80,11 @@ History-Eintrag nach `stromtarif` umgeleitet. Ein ausgeschalteter Hauptschalter
 
 `GeneralView.vue`, Pfad `allgemein`, Anforderung `REQ-VUE-GENERAL`.
 Die Speicherkarte und die Direktlinks stehen vor den Gerätedetails.
-Die Gerätekarte fasst Energiezähler und Speicherschalter zusammen.
+Die Gerätedetails gruppieren Speicher und Energie sowie System und Betrieb.
+Der Kreispfeil rechts oben wechselt Leuchtring, Glasgehäuse und Lichtsegmente.
+Ein Browsertest lädt das Bundle mit geändertem Versionsparameter und prüft
+die Bildauswahl ohne Geräteaktion. Die Komponententests prüfen die Farbgrenzen
+für alle drei Bilder und das Verhalten bei gesperrtem Browserspeicher.
 
 | Bereich | Domain und Schlüssel | Attribute, Grenzen und Sichtbarkeit | Prüfung |
 | --- | --- | --- | --- |
@@ -88,13 +92,14 @@ Die Gerätekarte fasst Energiezähler und Speicherschalter zusammen.
 | Strompreis | `sensor.economics_current_import_price` | Aktueller Bezugspreis in ct/kWh, Link zum Tarif. | [Browser][browser-tests] |
 | Ladepause | `switch.grid_serving_enabled`, `time.grid_serving_start`, `time.grid_serving_end`, `binary_sensor.grid_serving_active` | Aus oder gespeicherte Zeiten. Nur ein aktiver Sensor zeigt „Jetzt aktiv“. | [Browser][browser-tests] |
 | Bilanz heute | `sensor.economics_net_savings`, `sensor.economics_status` | Tagesänderung aus der Recorder-Statistik wie in der Bilanz, keine Hochrechnung. | [Browser][browser-tests], [Ersparnis][savings-tests] |
-| Ladezustand | `sensor.soc` | Skala 0–100 %, unter 20 rot, ab 20 gelb, ab 50 grün; tatsächlicher Wert und Bereich zusätzlich als Text. | [Allgemein][general-tests]: Grenzwerte, ungültige Zustände, zugänglicher Meter |
-| Zelltemperatur | `sensor.storage_max_cell_temp` | Skala 0–40 °C, unter 5 rot, 5 bis unter 32 grün, ab 32 rot. Außerhalb der Skala wird nur der Zeiger begrenzt, der tatsächliche Wert bleibt sichtbar. | [Allgemein][general-tests]: 5-/32-°C-Grenzen und Werte außerhalb der Skala |
-| Leistung | `sensor.charge_power`, `sensor.discharge_power`, `sensor.smartmeter_power` | Leistungswerte mit ihren Einheiten. Label für `smartmeter_power`: Netzleistung. | [Allgemein][general-tests], [Ladeansichten][charging-tests]: gemeinsamer Max-SOC |
-| Gerät, erste Zeilen | `sensor.battery_capacity`, `sensor.energy_charged`, `sensor.energy_discharged` | Speicherkapazität und Energiezähler mit ihren Einheiten; keine Frontend-Akkumulation und keine eigene Energie-Karte. | [Allgemein][general-tests]: Anordnung und fehlende optionale Zeilen |
-| Gerät, nach entladener Energie | `sensor.battery_cycles`, `sensor.energy_charged`, `sensor.battery_capacity` | Der Gerätezähler hat Vorrang. Bei gültigen Eingangswerten ergibt geladene Gesamtenergie geteilt durch Speicherkapazität den Ersatzwert „(Errechnet)“. | [Allgemein][general-tests], [Browser][browser-tests] |
-| Gerät | `sensor.sun_version_master`, `sensor.sun_version_gateway`, `sensor.sun_serial_number` | Optionale SunSpec-Daten; fehlende Zeilen und leere Karte werden ausgelassen. | [Allgemein][general-tests]: optionale Geräteinformationen |
-| Gerät, Fortsetzung | `sensor.storage_event_text`, `sensor.ic_control_mode_text`, `binary_sensor.cell_calibration_active`, `sensor.next_cell_calibration` | HA-Zustände/Enum-Texte, Steuermodus, Kalibrierstatus und lokalisiertes Datum ohne Uhrzeit. Hersteller, Modell und entfernte Statuskarten werden nicht wieder eingeführt. | [Allgemein][general-tests]: vollständige Reihenfolge, Live-Werte und Zeitformat |
+| Ladezustand | `sensor.soc` | Die aufklappbare Skala (0–100 %) und das Speicherbild zeigen unter 20 % Rot, ab 20 % Gelb und ab 50 % Grün. Wert und Bereich auch als Text. | [Allgemein][general-tests]: Grenzwerte, ungültige Zustände, zugänglicher Meter |
+| Zelltemperatur | `sensor.storage_max_cell_temp` | Einmal als Messwert in der Speicherkarte. | [Allgemein][general-tests] prüft auch Werte außerhalb von 0 bis 40 °C sowie fehlende Daten. |
+| Leistung | `sensor.charge_power`, `sensor.discharge_power`, `sensor.smartmeter_power` | Richtung und Betrag auf der Speicherkarte. Bei uneindeutiger Richtung bleiben die Einzelwerte sichtbar. | [Allgemein][general-tests], [Ladeansichten][charging-tests]: gemeinsamer Max-SOC |
+| Speicher und Energie | `sensor.battery_capacity`, `sensor.energy_charged`, `sensor.energy_discharged` | Speicherkapazität und Energiezähler mit ihren Einheiten; keine Frontend-Akkumulation und keine eigene Energie-Karte. | [Allgemein][general-tests]: Anordnung und fehlende optionale Zeilen |
+| Ladezyklen, nach entladener Energie | `sensor.battery_cycles`, `sensor.energy_charged`, `sensor.battery_capacity` | Der Gerätezähler hat Vorrang. Bei gültigen Eingangswerten ergibt geladene Gesamtenergie geteilt durch Speicherkapazität den Ersatzwert „(Errechnet)“. | [Allgemein][general-tests], [Browser][browser-tests] |
+| Zellkalibrierung | `binary_sensor.cell_calibration_active`, `sensor.next_cell_calibration` | Status und lokalisiertes Datum ohne Uhrzeit folgen auf die Ladezyklen. | [Allgemein][general-tests] |
+| System und Betrieb | `sensor.sun_serial_number`, `sensor.sun_version_master`, `sensor.sun_version_gateway` | Optionale SunSpec-Daten; fehlende Zeilen und leere Karte werden ausgelassen. | [Allgemein][general-tests]: optionale Geräteinformationen |
+| Betriebszustand | `sensor.storage_event_text`, `sensor.ic_control_mode_text` | Ereignis und Steuermodus als HA-Text. Hersteller, Modell und entfernte Statuskarten werden nicht wieder eingeführt. | [Allgemein][general-tests]: vollständige Reihenfolge, Live-Werte und Zeitformat |
 | Gerät, letzte Zeile | `switch.storage_switch` | Übersetzungsschlüssel `storage`; Bestätigungsdialog vor EIN und AUS. Abbrechen/Escape sowie Änderungen von Zustand, ID, Bedienrecht oder Verbindung verwerfen die Auswahl ohne Schreiben; Bestätigung sendet genau einen vorhandenen HA-Service. | [Allgemein][general-tests], [Controls][control-tests], [Browser][browser-tests] |
 
 ## Laden

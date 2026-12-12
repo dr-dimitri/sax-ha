@@ -161,7 +161,7 @@ async function mount(
           () => "entry-1",
         ),
       );
-      return () => h(GeneralView, { hass: hass.value });
+      return () => h(GeneralView, { hass: hass.value, entryId: "entry-1" });
     },
   });
   applications.push(app);
@@ -264,28 +264,24 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
     expect(
       [
         ...root.querySelectorAll(
-          ".entity-gauge h2, .entity-control__name, .entity-value__name",
+          ".storage-soc summary > span, .entity-control__name, .entity-value__name",
         ),
       ].map((item) => item.textContent),
     ).toEqual(
       [
-        "max_soc",
         "soc",
-        "storage_max_cell_temp",
-        "charge_power",
-        "discharge_power",
-        "smartmeter_power",
+        "max_soc",
         "battery_capacity",
         "energy_charged",
         "energy_discharged",
         "battery_cycles",
-        "sun_version_master",
-        "sun_version_gateway",
-        "sun_serial_number",
-        "storage_event_text",
-        "ic_control_mode_text",
         "cell_calibration_active",
         "next_cell_calibration",
+        "sun_serial_number",
+        "sun_version_master",
+        "sun_version_gateway",
+        "storage_event_text",
+        "ic_control_mode_text",
         "storage_switch",
       ].map((key) => names[key]),
     );
@@ -293,10 +289,9 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
       [...root.querySelectorAll(".general-view__card h2")].map(
         (item) => item.textContent,
       ),
-    ).toEqual(["Leistung", "Gerät"]);
-    const device = [...root.querySelectorAll(".general-view__card")].find(
-      (card) => card.querySelector("h2")?.textContent === "Gerät",
-    )!;
+    ).toEqual(["Speicher und Energie", "System und Betrieb"]);
+    const device = root.querySelector(".device-grid")!;
+    expect(device.querySelector(".entity-gauge")).toBeNull();
     const deviceRows = [
       ...device.querySelectorAll(".entity-control__name, .entity-value__name"),
     ].map((item) => item.textContent);
@@ -307,7 +302,9 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
       "Ladezyklen",
     ]);
     expect(deviceRows.at(-1)).toBe("Speicher");
-    expect(root.textContent).toContain("Netzleistung");
+    expect(root.querySelector(".storage-facts")?.textContent).toContain(
+      "Netzbezug42 W",
+    );
     expect(root.textContent).toContain("Steuermodus");
     expect(root.querySelectorAll("input")).toHaveLength(2);
     expect(callService).not.toHaveBeenCalled();
@@ -368,6 +365,111 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
     await update("smartmeter_power", "unknown");
     expect(root.querySelector(".storage-facts")?.textContent).toContain(
       "NetzleistungUnbekannt",
+    );
+    expect(callService).not.toHaveBeenCalled();
+  });
+
+  it("reads a stable image name across mounts, sensor outages and language changes", async () => {
+    const key = "sax_power.battery_style.entry-1";
+    localStorage.setItem(key, "future-variant");
+    try {
+      const { root, update, callService } = await mount();
+      const image = () =>
+        root.querySelector(".battery-level")?.getAttribute("data-variant");
+      const button = () =>
+        root.querySelector<HTMLButtonElement>(".battery-cycle")!;
+      expect(image()).toBe("ring");
+      expect(localStorage.getItem(key)).toBe("future-variant");
+      for (const variant of ["glass", "segments", "ring"]) {
+        button().click();
+        await flush();
+        expect(image()).toBe(variant);
+        expect(localStorage.getItem(key)).toBe(variant);
+        await update("soc", "unavailable");
+        expect(root.querySelector(".battery-cycle")).toBeNull();
+        await update("soc", "75");
+        expect(image()).toBe(variant);
+        const remounted = await mount({ language: "en-GB" });
+        expect(
+          remounted.root
+            .querySelector(".battery-level")
+            ?.getAttribute("data-variant"),
+        ).toBe(variant);
+        expect(remounted.callService).not.toHaveBeenCalled();
+      }
+      expect(callService).not.toHaveBeenCalled();
+    } finally {
+      localStorage.removeItem(key);
+    }
+  });
+
+  it("renders real fill levels and the same color thresholds in each illustration", async () => {
+    const { root, update } = await mount({ keys: ["soc"] });
+    const key = "sax_power.battery_style.entry-1";
+    try {
+      for (const variant of ["ring", "glass", "segments"]) {
+        const image = root.querySelector<SVGElement>(".battery-level")!;
+        expect(image.dataset.variant).toBe(variant);
+        for (const value of [0, 19.9, 20, 49.9, 50, 100]) {
+          await update("soc", String(value));
+          expect(image.classList.contains("battery-level--low")).toBe(
+            value < 20,
+          );
+          expect(image.classList.contains("battery-level--medium")).toBe(
+            value >= 20 && value < 50,
+          );
+          expect(image.querySelector(".battery-display")?.textContent).toBe(
+            String(value).replace(".", ","),
+          );
+          if (variant === "ring")
+            expect(
+              image
+                .querySelector("g[stroke-dasharray]")
+                ?.getAttribute("stroke-dasharray"),
+            ).toBe(value === 0 ? undefined : `${value} 100`);
+          else if (variant === "glass")
+            expect(
+              image
+                .querySelector("path[fill$='-water)']")
+                ?.parentElement?.getAttribute("transform"),
+            ).toBe(
+              value === 0 ? undefined : `translate(0 ${212 - 2.08 * value})`,
+            );
+          else
+            expect(
+              Number(
+                image
+                  .querySelector("clipPath[id$='-lit'] rect")
+                  ?.getAttribute("y"),
+              ),
+            ).toBeCloseTo(204 - 1.92 * value);
+        }
+        root.querySelector<HTMLButtonElement>(".battery-cycle")!.click();
+        await flush();
+      }
+    } finally {
+      localStorage.removeItem(key);
+    }
+  });
+
+  it("keeps switching locally if storage is blocked", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("blocked");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("blocked");
+    });
+    const { root, callService } = await mount();
+    expect(
+      root.querySelector(".battery-level")?.getAttribute("data-variant"),
+    ).toBe("ring");
+    root.querySelector<HTMLButtonElement>(".battery-cycle")!.click();
+    await flush();
+    expect(
+      root.querySelector(".battery-level")?.getAttribute("data-variant"),
+    ).toBe("glass");
+    expect(root.querySelector(".battery-warning")?.textContent).toContain(
+      "nicht speichern",
     );
     expect(callService).not.toHaveBeenCalled();
   });
@@ -529,7 +631,7 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
     expect(root.querySelectorAll(".entity-value")).toHaveLength(1);
   });
 
-  it("shows the SOC and temperature scales with their specified color ranges", async () => {
+  it("keeps only the expandable SOC scale and lists temperature once", async () => {
     const { root } = await mount({
       keys: ["soc", "storage_max_cell_temp"],
       values: { soc: "50", storage_max_cell_temp: "32" },
@@ -542,10 +644,7 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
         item.getAttribute("aria-valuenow"),
         item.getAttribute("aria-valuetext"),
       ]),
-    ).toEqual([
-      ["0", "100", "50", "50 % · Hoch"],
-      ["0", "40", "32", "32 °C · Hoch"],
-    ]);
+    ).toEqual([["0", "100", "50", "50 % · Hoch"]]);
     expect(
       [...meters[0].querySelectorAll(".entity-gauge__segment")].map((item) => [
         item.getAttribute("class")?.split("--")[1],
@@ -557,22 +656,11 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
       ["yellow", "30 100", "-20"],
       ["green", "50 100", "-50"],
     ]);
-    expect(
-      [...meters[1].querySelectorAll(".entity-gauge__segment")].map((item) => [
-        item.getAttribute("class")?.split("--")[1],
-        item.getAttribute("stroke-dasharray"),
-        item.getAttribute("stroke-dashoffset"),
-      ]),
-    ).toEqual([
-      ["red", "12.5 100", "0"],
-      ["green", "67.5 100", "-12.5"],
-      ["red", "20 100", "-80"],
-    ]);
-    for (const meter of meters)
-      expect(
-        root.querySelector(`[id="${meter.getAttribute("aria-labelledby")}"]`)
-          ?.textContent,
-      ).toBeTruthy();
+    expect(meters[0].getAttribute("aria-label")).toBe("Ladezustand");
+    expect(root.querySelector(".storage-facts")?.textContent).toContain(
+      "32 °C",
+    );
+    expect(root.querySelector(".device-details")).toBeNull();
   });
 
   it.each([
@@ -604,35 +692,6 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
     },
   );
 
-  it.each([
-    [0, "Niedrig"],
-    [4.9, "Niedrig"],
-    [5, "Im Bereich"],
-    [31.9, "Im Bereich"],
-    [32, "Hoch"],
-    [40, "Hoch"],
-  ] as const)(
-    "positions the temperature needle and describes the range for %s degrees",
-    async (value, range) => {
-      const { root } = await mount({
-        keys: ["storage_max_cell_temp"],
-        values: { storage_max_cell_temp: String(value) },
-      });
-      expect(
-        root.querySelector('[role="meter"]')?.getAttribute("aria-valuenow"),
-      ).toBe(String(value));
-      expect(
-        root.querySelector(".entity-gauge__needle")?.getAttribute("transform"),
-      ).toBe(`rotate(${(value / 40) * 180 - 90} 120 110)`);
-      expect(root.querySelector(".entity-gauge__range")?.textContent).toBe(
-        range,
-      );
-      expect(
-        root.querySelector('[role="meter"]')?.getAttribute("aria-valuetext"),
-      ).toContain(range);
-    },
-  );
-
   it.each(["unknown", "unavailable", "", "NaN", "Infinity"])(
     "shows %s without inventing a gauge reading",
     async (state) => {
@@ -640,44 +699,41 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
       expect(root.querySelector('[role="meter"]')).toBeNull();
       expect(root.querySelector(".entity-gauge__needle")).toBeNull();
       expect(root.querySelector(".entity-gauge__range")).toBeNull();
-      expect(root.querySelector(".entity-gauge__value")?.textContent).toBe(
+      expect(root.querySelector(".storage-level")?.textContent).toBe(
         state === "unavailable" ? "Nicht verfügbar" : "Unbekannt",
       );
-      expect(
-        root.querySelector(".entity-gauge__value")?.textContent,
-      ).not.toContain("0");
+      expect(root.querySelector(".storage-level")?.textContent).not.toContain(
+        "0",
+      );
     },
   );
 
-  it("keeps the actual out-of-scale temperature visible and bounds only the needle", async () => {
-    const { root, update } = await mount({
-      keys: ["storage_max_cell_temp"],
-      values: { storage_max_cell_temp: "-3" },
-    });
-    expect(
-      root.querySelector('[role="meter"]')?.getAttribute("aria-valuenow"),
-    ).toBe("0");
-    expect(root.textContent).toContain("-3 °C");
-    await update("storage_max_cell_temp", "44");
-    expect(
-      root.querySelector('[role="meter"]')?.getAttribute("aria-valuenow"),
-    ).toBe("40");
-    expect(root.textContent).toContain("44 °C");
-  });
+  it.each(["-3", "0", "5", "32", "44", "unavailable"])(
+    "keeps a standalone temperature reading without a duplicate gauge for %s",
+    async (state) => {
+      const { root } = await mount({
+        keys: ["storage_max_cell_temp"],
+        values: { storage_max_cell_temp: state },
+      });
+      expect(root.querySelector(".storage-facts")?.textContent).toBe(
+        "Zelltemperatur" +
+          (state === "unavailable" ? "Nicht verfügbar" : state + " °C"),
+      );
+      expect(root.querySelector(".device-details, .entity-gauge")).toBeNull();
+    },
+  );
 
   it("hides absent optional rows and whole empty cards", async () => {
     const { root, emit } = await mount({ keys: ["soc", "charge_power"] });
     expect(root.querySelectorAll(".entity-gauge")).toHaveLength(1);
-    expect(root.querySelectorAll(".general-view__card")).toHaveLength(1);
-    expect(root.querySelector(".general-view__card h2")?.textContent).toBe(
-      "Leistung",
+    expect(root.querySelector(".device-details")).toBeNull();
+    expect(root.querySelector(".storage-flow")?.textContent).toBe(
+      "Lädt mit 42 W",
     );
     expect(root.querySelector("input")).toBeNull();
     expect(root.querySelector(".general-view__card--device")).toBeNull();
     await emit([]);
-    expect(
-      root.querySelectorAll("section, form, .general-view__gauges"),
-    ).toHaveLength(0);
+    expect(root.querySelectorAll("section, form, .overview")).toHaveLength(0);
     expect(root.querySelector('[role="status"]')?.textContent).toBe(
       "Für diese Ansicht sind keine Entitäten verfügbar.",
     );
@@ -731,13 +787,13 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
       [...root.querySelectorAll(".general-view__card h2")].map(
         (item) => item.textContent,
       ),
-    ).toEqual(["Power", "Device"]);
+    ).toEqual(["Battery and energy", "System and operation"]);
     expect(root.textContent).toContain("Confirmed value");
     expect(
       [...root.querySelectorAll(".entity-gauge__range")].map(
         (item) => item.textContent,
       ),
-    ).toEqual(["Medium", "High"]);
+    ).toEqual(["Medium"]);
     await emit([]);
     expect(root.textContent).toBe("No entities are available for this view.");
   });

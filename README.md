@@ -17,7 +17,7 @@ Oberfläche ein und brauchst dafür weder Cloud-Konto noch YAML.
 [Ladepause](#netzdienliches-laden) · [Bilanz](#bilanz) ·
 [Automationen](#aktionen-für-automationen) · [Fehlersuche](#diagnose-und-fehlersuche)
 
-![Übersicht mit Ladezustand, Einspeisung, Zelltemperatur, Strompreis, Ladepause und Tagesbilanz](docs/images/vue-allgemein-desktop-light-de.png)
+![Übersicht mit Leuchtring, Ladezustand, Einspeisung, Zelltemperatur, Strompreis, Ladepause und Tagesbilanz](docs/images/vue-allgemein-desktop-light-de.png)
 
 ## Installation
 
@@ -63,10 +63,17 @@ Preis- und Prognosesensoren sowie die Wirtschaftlichkeit.
 | **Tarif** | [Preise hinterlegen](#stromtarif) und [Angebote vergleichen](#tarifvergleich) |
 | **Bilanz** | [Ersparnis und Amortisation](#bilanz) für verschiedene Zeiträume ansehen |
 
+Mit dem **Kreispfeil oben rechts auf der Speicherkarte** wechselst du zwischen
+Leuchtring (Standard), Glasgehäuse und Lichtsegmenten. Dein Browser merkt sich
+die Auswahl auch nach Updates. Wenn du die Websitedaten löschst oder den
+Browser wechselst, startest du wieder mit dem Leuchtring. Ein Klick auf den
+Ladezustand öffnet die Skala.
+
 Die Karten **Strompreis**, **Ladepause** und **Bilanz heute** führen direkt
 zur jeweiligen Ansicht. **Jetzt aktiv** erscheint erst, wenn die Ladepause
-tatsächlich läuft. Unter **Gerätedetails** findest du Messwerte, Zähler,
-Firmware und den Speicherschalter. Ein- und Ausschalten musst du bestätigen.
+tatsächlich läuft. In den **Gerätedetails** findest du Energiezähler,
+Zellkalibrierung, Systemdaten und den Speicherschalter. Ein- und Ausschalten
+musst du bestätigen.
 Geänderte Monate speichert Home Assistant sofort. Für Zahlen und Zeiten
 klickst du auf **Übernehmen**.
 

@@ -1,16 +1,9 @@
 # LLM: Dies ist die Beschfreibung der Modbusschnittstelle für den SAX Speicher
 #
-# HINWEIS (siehe anforderung.yaml, REQ-SUNSPEC-MODE-CORRECTION): Die
-# ursprüngliche Version dieser Datei enthielt für "Extended Mode" eine
-# Slave-ID 40 und einen Adress-Offset -40001, die beide gegen die offizielle
-# sax-power.net-Dokumentation (Datei modbus.pdf im Repo-Root) sowie gegen
-# echte Hardware verifiziert FALSCH waren - Slave-ID 40 existiert auf realer
-# Hardware nicht (Modbus-Exception "Gateway Target Device Failed to
-# Respond"). Der Abschnitt "SUNSPEC-MODE" unten ersetzt das vollständig,
-# transkribiert und byte-genau gegen ein echtes Gerät verifiziert
-# (SunSpec-Kennung "SunS", alle "wellknown"-Scalefaktoren, alle Werte
-# plausibel). Der Basic-Mode-Abschnitt (Slave-ID 64) bleibt unverändert
-# korrekt - dort stimmten Slave-ID und Offset bereits.
+# Basic Mode (Slave-ID 64) und SunSpec-Modus (Slave-ID 100) sind gegen
+# modbus.pdf und echte Hardware verifiziert (REQ-SUNSPEC-MODE-CORRECTION).
+# Der optionale Ladezykluszähler gehört zur älteren Home-5/7-Registerkarte
+# (REQ-BATTERY-CYCLES).
 # ==============================================================================
 # DOCUMENT METADATA & OVERVIEW
 # ==============================================================================
@@ -38,8 +31,7 @@ connection_settings:
       protocol_address: 40042
       internal_address: 41
     note: >
-      Zwei unterschiedliche Register-Karten mit unterschiedlichem Offset auf
-      demselben Gerät: Basic Mode (Slave-ID 64, Offset -40001) und
+      Die Standardabfragen verwenden Basic Mode (Slave-ID 64, Offset -40001) und
       SunSpec-Mode (Slave-ID 100, Offset -40000). Der SunSpec-Mode-Offset ist
       anhand der SunSpec-Kennung "SunS" an Protokolladresse 40000 gegen
       echte Hardware verifiziert (siehe anforderung.yaml,
@@ -281,3 +273,14 @@ register_maps:
       - { protocol_addr: 40112, internal_addr: 112, name: "Scalefaktor SoC", unit: "sunssf", datatype: "int16", access: "Read", notes: "wellknown: 0" }
       - { protocol_addr: 40113, internal_addr: 113, name: "Reserve", unit: "sunssf", datatype: "int16", access: "Read", notes: "wellknown: 0" }
       - { protocol_addr: 40114, internal_addr: 114, name: "Scalefaktor Zellspannung", unit: "sunssf", datatype: "int16", access: "Read", notes: "wellknown: 0" }
+
+  - slave_id: 40
+    mode: "Optionaler Ladezykluszähler für SAX Power Home 5/7"
+    source: "https://www.tinkerunity.org/applications/core/interface/file/attachment.php?id=4467&key=750546176921f27a0dcf4038c293f4cb#page=3"
+    registers:
+      - protocol_addr: 40116
+        internal_addr: 40116
+        name: "Ladezyklen"
+        datatype: "uint16"
+        access: "Read"
+        notes: "Drahtadresse ohne Offset (FC03). Verfügbarkeit hängt vom Firmwarestand ab (REQ-BATTERY-CYCLES)."

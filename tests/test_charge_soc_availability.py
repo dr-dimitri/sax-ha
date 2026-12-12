@@ -170,6 +170,7 @@ async def test_basic_cache_remains_valid_until_a_real_read_fails(
 ) -> None:
     """A high-frequency tick must not reject the normal Basic poll cache."""
     coordinator, client = charge_system
+    client.read_holding_registers.reset_mock()
     client.read_holding_registers.side_effect = ModbusException("noch nicht abfragen")
     with patch("custom_components.sax_power.coordinator.monotonic", return_value=1002):
         await coordinator.async_refresh()
@@ -178,7 +179,7 @@ async def test_basic_cache_remains_valid_until_a_real_read_fails(
     assert coordinator.last_update_success
     assert coordinator.sun_charge_active
     assert coordinator._sun_charge_power == -1200
-    client.read_holding_registers.assert_awaited_once()
+    client.read_holding_registers.assert_not_awaited()
 
 
 @pytest.mark.parametrize("invalid_soc", [101, 0xFFFF, -1, None, True])

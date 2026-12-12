@@ -108,6 +108,9 @@
       "energy_discharged": {
         "name": "Entladene Energie (gesamt)"
       },
+      "battery_cycles": {
+        "name": "Ladezyklen"
+      },
       "smartmeter_power": {
         "name": "Netzleistung"
       },
@@ -410,76 +413,76 @@
         "name": "Netzdienliches Laden aktiv"
       },
       "timed_charge_month_1": {
-        "name": "Januar"
+        "name": "Netzladung · 01 Januar"
       },
       "timed_charge_month_2": {
-        "name": "Februar"
+        "name": "Netzladung · 02 Februar"
       },
       "timed_charge_month_3": {
-        "name": "März"
+        "name": "Netzladung · 03 März"
       },
       "timed_charge_month_4": {
-        "name": "April"
+        "name": "Netzladung · 04 April"
       },
       "timed_charge_month_5": {
-        "name": "Mai"
+        "name": "Netzladung · 05 Mai"
       },
       "timed_charge_month_6": {
-        "name": "Juni"
+        "name": "Netzladung · 06 Juni"
       },
       "timed_charge_month_7": {
-        "name": "Juli"
+        "name": "Netzladung · 07 Juli"
       },
       "timed_charge_month_8": {
-        "name": "August"
+        "name": "Netzladung · 08 August"
       },
       "timed_charge_month_9": {
-        "name": "September"
+        "name": "Netzladung · 09 September"
       },
       "timed_charge_month_10": {
-        "name": "Oktober"
+        "name": "Netzladung · 10 Oktober"
       },
       "timed_charge_month_11": {
-        "name": "November"
+        "name": "Netzladung · 11 November"
       },
       "timed_charge_month_12": {
-        "name": "Dezember"
+        "name": "Netzladung · 12 Dezember"
       },
       "grid_serving_month_1": {
-        "name": "Januar"
+        "name": "Netzdienliches Laden · 01 Januar"
       },
       "grid_serving_month_2": {
-        "name": "Februar"
+        "name": "Netzdienliches Laden · 02 Februar"
       },
       "grid_serving_month_3": {
-        "name": "März"
+        "name": "Netzdienliches Laden · 03 März"
       },
       "grid_serving_month_4": {
-        "name": "April"
+        "name": "Netzdienliches Laden · 04 April"
       },
       "grid_serving_month_5": {
-        "name": "Mai"
+        "name": "Netzdienliches Laden · 05 Mai"
       },
       "grid_serving_month_6": {
-        "name": "Juni"
+        "name": "Netzdienliches Laden · 06 Juni"
       },
       "grid_serving_month_7": {
-        "name": "Juli"
+        "name": "Netzdienliches Laden · 07 Juli"
       },
       "grid_serving_month_8": {
-        "name": "August"
+        "name": "Netzdienliches Laden · 08 August"
       },
       "grid_serving_month_9": {
-        "name": "September"
+        "name": "Netzdienliches Laden · 09 September"
       },
       "grid_serving_month_10": {
-        "name": "Oktober"
+        "name": "Netzdienliches Laden · 10 Oktober"
       },
       "grid_serving_month_11": {
-        "name": "November"
+        "name": "Netzdienliches Laden · 11 November"
       },
       "grid_serving_month_12": {
-        "name": "Dezember"
+        "name": "Netzdienliches Laden · 12 Dezember"
       },
       "price_charge_enabled": {
         "name": "Preisoptimiertes Laden aktiv"

@@ -25,7 +25,9 @@ from homeassistant.core import State
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
+from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ModbusException
+from pymodbus.pdu import ExceptionResponse
 
 from custom_components.sax_power.application.calibration import CalibrationState
 from custom_components.sax_power.const import (
@@ -1008,6 +1010,9 @@ def _make_client() -> MagicMock:
     client = MagicMock()
     client.connected = True
     client.connect = AsyncMock(return_value=True)
+    client.read_holding_registers = AsyncMock(
+        return_value=ExceptionResponse(3, ExcCodes.GATEWAY_NO_RESPONSE)
+    )
     write_result = MagicMock()
     write_result.isError.return_value = False
     client.write_register = AsyncMock(return_value=write_result)

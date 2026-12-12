@@ -10,20 +10,136 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from pymodbus.exceptions import ModbusException
 
 from custom_components.sax_power.const import (
     ALL_MONTHS,
+    DOMAIN,
     REG_SUN_IC_CONTROL_MODE,
     REG_SUN_IC_POWER_SETPOINT_PCT,
     SUN_IC_CONTROL_MODE_SETPOINT,
     SUN_IC_CONTROL_MODE_SMARTMETER,
 )
 from custom_components.sax_power.coordinator import SaxPowerCoordinator
+from custom_components.sax_power.infrastructure.control_store import (
+    ControlConfig,
+    ControlConfigStore,
+)
+from tests.ha import MockConfigEntry
 
 from .sun_comm import expire_sun_comm_backoff
+from .test_integration_live import (
+    _build_basic_registers,
+    _build_extended_registers,
+    _modbus_server,
+)
+
+
+@pytest.mark.parametrize(
+    ("language", "timed_prefix", "grid_prefix", "months"),
+    [
+        (
+            "de",
+            "Netzladung",
+            "Netzdienliches Laden",
+            "Januar Februar März April Mai Juni Juli August September Oktober "
+            "November Dezember",
+        ),
+        (
+            "en",
+            "Grid charge",
+            "Grid-serving charge",
+            "January February March April May June July August September October "
+            "November December",
+        ),
+    ],
+)
+async def test_existing_month_switch_names_sort_in_calendar_order(
+    hass: HomeAssistant,
+    socket_enabled: None,
+    unused_tcp_port: int,
+    language: str,
+    timed_prefix: str,
+    grid_prefix: str,
+    months: str,
+) -> None:
+    """REQ-GRID-SERVING-CHARGE: Alte Monats-Entities behalten IDs und Auswahl."""
+    hass.config.language = language
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            "host": "127.0.0.1",
+            "port": unused_tcp_port,
+            "slave_id_basic": 64,
+            "slave_id_extended": 100,
+            "scan_interval": 3600,
+        },
+    )
+    entry.add_to_hass(hass)
+    await ControlConfigStore(hass, entry.entry_id).async_save(
+        ControlConfig(
+            timed_charge_months=frozenset({1, 11, 12}),
+            grid_serving_months=frozenset({4, 6, 9}),
+        ),
+    )
+    registry = er.async_get(hass)
+    expected: dict[str, tuple[str, str, bool]] = {}
+    for group, prefix, selected in (
+        ("timed_charge", timed_prefix, {1, 11, 12}),
+        ("grid_serving", grid_prefix, {4, 6, 9}),
+    ):
+        for month, name in enumerate(months.split(), start=1):
+            key = f"{group}_month_{month}"
+            old_entry = registry.async_get_or_create(
+                "switch",
+                DOMAIN,
+                f"{entry.entry_id}_{key}",
+                suggested_object_id=f"sax_power_{key}",
+                config_entry=entry,
+                entity_category=EntityCategory.CONFIG,
+                original_name=name,
+                translation_key=key,
+            )
+            expected[old_entry.entity_id] = (
+                old_entry.id,
+                f"{prefix} · {month:02} {name}",
+                month in selected,
+            )
+
+    server = _modbus_server(
+        unused_tcp_port, _build_basic_registers(), _build_extended_registers()
+    )
+    await server.serve_forever(background=True)
+    try:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        names = {}
+        for entity_id, (registry_id, name, enabled) in expected.items():
+            month_entry = registry.async_get(entity_id)
+            assert month_entry is not None
+            assert month_entry.id == registry_id
+            assert month_entry.entity_category is EntityCategory.CONFIG
+            assert month_entry.original_name == name
+            state = hass.states.get(entity_id)
+            assert state is not None
+            assert state.state == ("on" if enabled else "off")
+            names[entity_id] = month_entry.original_name
+
+        sorted_ids = sorted(names, key=names.__getitem__)
+        assert len(set(names.values())) == 24
+        for group in ("timed_charge", "grid_serving"):
+            assert [entity_id for entity_id in sorted_ids if group in entity_id] == [
+                f"switch.sax_power_{group}_month_{month}" for month in range(1, 13)
+            ]
+    finally:
+        if entry.entry_id in hass.data.get(DOMAIN, {}):
+            await hass.config_entries.async_unload(entry.entry_id)
+        await server.shutdown()
 
 
 @pytest.fixture

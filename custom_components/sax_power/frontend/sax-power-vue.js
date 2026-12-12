@@ -4117,6 +4117,7 @@ var Ro = /*#__PURE__*/ Po(Fo, [["render", Lo], ["styles", [No]]]), zo = ["aria-b
 				["sensor", "battery_capacity"],
 				["sensor", "energy_charged"],
 				["sensor", "energy_discharged"],
+				["sensor", "battery_cycles"],
 				["sensor", "sun_version_master"],
 				["sensor", "sun_version_gateway"],
 				["sensor", "sun_serial_number"],
@@ -4257,7 +4258,7 @@ var Ro = /*#__PURE__*/ Po(Fo, [["render", Lo], ["styles", [No]]]), zo = ["aria-b
 					index: i,
 					key: a,
 					entity: o,
-					name: o?.metadata.name ?? e.format(new Date(Date.UTC(2024, i, 1))),
+					name: e.format(new Date(Date.UTC(2024, i, 1))),
 					known: c,
 					selected: c && s === "on"
 				};
@@ -4317,8 +4318,9 @@ var Ro = /*#__PURE__*/ Po(Fo, [["render", Lo], ["styles", [No]]]), zo = ["aria-b
 				key: 0,
 				domain: "switch",
 				"entity-key": e.key,
+				label: e.name,
 				"month-tile": ""
-			}, null, 8, ["entity-key"])) : (G(), K("div", zs, [q("label", Bs, [q("span", null, L(e.name), 1), q("input", {
+			}, null, 8, ["entity-key", "label"])) : (G(), K("div", zs, [q("label", Bs, [q("span", null, L(e.name), 1), q("input", {
 				type: "checkbox",
 				role: "switch",
 				disabled: "",

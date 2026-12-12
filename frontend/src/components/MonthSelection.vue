@@ -61,9 +61,7 @@ const months = computed(() => {
       index,
       key,
       entity,
-      name:
-        entity?.metadata.name ??
-        formatter.format(new Date(Date.UTC(2024, index, 1))),
+      name: formatter.format(new Date(Date.UTC(2024, index, 1))),
       known,
       selected: known && state === "on",
     };
@@ -206,6 +204,7 @@ const readOnlyMonths = computed(() =>
                 v-if="month.entity && month.key"
                 domain="switch"
                 :entity-key="month.key"
+                :label="month.name"
                 month-tile
               />
               <div v-else class="month-selection__missing">

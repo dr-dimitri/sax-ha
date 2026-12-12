@@ -75,18 +75,26 @@ class RejectingGateway:
 
     writes: list[bytes] = field(default_factory=list)
     clients: list[asyncio.StreamWriter] = field(default_factory=list)
+    delayed_cycles_reply: bool = False
 
     async def handle(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
         self.clients.append(writer)
+        pending_reply: bytes | None = None
         try:
             while True:
                 header = await reader.readexactly(7)
                 payload = await reader.readexactly(
                     int.from_bytes(header[4:6], "big") - 1
                 )
-                if payload[0] == 6:
+                if header[6] == 40:
+                    assert payload == struct.pack(">BHH", 3, 40116, 1)
+                    if self.delayed_cycles_reply:
+                        pending_reply = header[:4] + b"\x00\x05\x28\x03\x02\x00\x64"
+                        continue
+                    response = header[:4] + b"\x00\x03\x28\x83\x0b"
+                elif payload[0] == 6:
                     self.writes.append(header + payload)
                     response = header + b"\x86\x06"
                 else:
@@ -107,6 +115,9 @@ class RejectingGateway:
                         + header[6:]
                         + body
                     )
+                if pending_reply is not None:
+                    writer.write(pending_reply)
+                    pending_reply = None
                 writer.write(response[:8])
                 await writer.drain()
                 await asyncio.sleep(0.001)
@@ -161,6 +172,28 @@ async def test_device_busy_is_returned_promptly_without_retries_or_success(
     assert len(server.writes) == 1
     assert readback.registers == [0]
     assert coordinator._sun_charge_commanded_mode is None
+
+
+async def test_late_cycle_reply_cannot_corrupt_shared_connection(
+    gateway: tuple[SaxPowerCoordinator, RejectingGateway],
+) -> None:
+    """REQ-BATTERY-CYCLES: the stale FC03 reply must not fulfill the next request."""
+    coordinator, server = gateway
+    server.delayed_cycles_reply = True
+    with patch(
+        "custom_components.sax_power.coordinator.BATTERY_CYCLES_READ_TIMEOUT", 0.1
+    ):
+        data = await coordinator._async_update_data()
+    assert data["battery_cycles"] is None
+    assert data["soc"] == 55
+
+    readback = await coordinator.client.read_holding_registers(
+        address=46, count=1, device_id=64
+    )
+    assert readback.registers == [55]
+    with pytest.raises(HomeAssistantError, match="Gerät beschäftigt.*Ausnahme 6"):
+        await coordinator.async_write_extended_register(51, 0)
+    assert len(server.clients) == len(server.writes) == 1
 
 
 @pytest.mark.parametrize("pending_reset", [False, True])

@@ -81,6 +81,7 @@ def _modbus_server(
     extended_registers: list[int] | None,
     *,
     host: str = "127.0.0.1",
+    battery_cycles: int | None = None,
 ) -> ModbusTcpServer:
     """Create a TCP simulator with the supported SimDevice API."""
     devices = [
@@ -100,6 +101,17 @@ def _modbus_server(
                 simdata=SimData(
                     address=0,
                     values=extended_registers,
+                    datatype=DataType.REGISTERS,
+                ),
+            )
+        )
+    if battery_cycles is not None:
+        devices.append(
+            SimDevice(
+                id=40,
+                simdata=SimData(
+                    address=40116,
+                    values=_simulator_registers([battery_cycles]),
                     datatype=DataType.REGISTERS,
                 ),
             )
@@ -443,7 +455,10 @@ async def test_live_modbus_end_to_end(hass, socket_enabled) -> None:
     Lese- und Schreibpfade (inkl. Max-SOC-Klemmung, Netzladung und die
     SunSpec-Modus-Register mit Skalierung) end-to-end."""
     server = _modbus_server(
-        TEST_PORT, _build_basic_registers(), _build_extended_registers()
+        TEST_PORT,
+        _build_basic_registers(),
+        _build_extended_registers(),
+        battery_cycles=312,
     )
     await server.serve_forever(background=True)
 
@@ -476,6 +491,8 @@ async def test_live_modbus_end_to_end(hass, socket_enabled) -> None:
         # -- Initiale Basic-Mode-Werte, gelesen über echtes TCP --
         assert hass.states.get(soc_id).state == "55"
         assert hass.states.get(switch_id).state == "on"
+        cycles_id = _entity_id(registry, entry.entry_id, "battery_cycles")
+        assert hass.states.get(cycles_id).state == "312"
 
         # -- Entlade-/Ladeleistung stammen jetzt aus dem SunSpec-Modus
         #    (Register 40029 "Wirkleistung Speicher Summe"), nicht mehr aus
@@ -680,6 +697,8 @@ async def test_live_modbus_extended_mode_unavailable_keeps_basic_sensors(
         #    "unbekannt" statt die Integration am Laden zu hindern --
         storage_current_a_id = _entity_id(registry, entry.entry_id, "storage_current_a")
         assert hass.states.get(storage_current_a_id).state == STATE_UNKNOWN
+        cycles_id = _entity_id(registry, entry.entry_id, "battery_cycles")
+        assert hass.states.get(cycles_id).state == STATE_UNKNOWN
     finally:
         await server.shutdown()
 

@@ -193,6 +193,10 @@ Energiezähler sowie Geräte-, Firmware- und Akkustatus. Die PV-Leistung ist
 laut Hersteller nur mit dem Smart Meter **ADW200** vollständig verfügbar.
 Andere Modelle können hier dauerhaft 0 W melden.
 
+**Ladezyklen** zeigt den Zählerstand des Speichers direkt unter der entladenen
+Energie. Modelle und Firmwarestände ohne das ältere Zyklusregister zeigen
+den Wert als unbekannt.
+
 Die Entladeprognose verwendet die durchschnittliche Entladeleistung der letzten
 maximal 15 Minuten, die Batteriekapazität und den verbleibenden SOC oberhalb der
 Geräte-Untergrenze. Nach mindestens einer Minute Messverlauf ab Entladebeginn

@@ -13,6 +13,8 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import UpdateFailed
+from pymodbus.constants import ExcCodes
+from pymodbus.pdu import ExceptionResponse
 
 from custom_components.sax_power import async_update_options
 from custom_components.sax_power.application.timed_discharge import TimedDischargeState
@@ -38,9 +40,13 @@ _CLOCK = "custom_components.sax_power.coordinator.monotonic"
 
 @pytest.fixture
 async def coordinator(hass: HomeAssistant) -> AsyncIterator[SaxPowerCoordinator]:
+    client = MagicMock()
+    client.read_holding_registers = AsyncMock(
+        return_value=ExceptionResponse(3, ExcCodes.GATEWAY_NO_RESPONSE)
+    )
     instance = SaxPowerCoordinator(
         hass,
-        MagicMock(),
+        client,
         64,
         100,
         10,

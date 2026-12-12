@@ -66,7 +66,7 @@ test("device information shows the reported capacity and live availability", asy
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("device information shows the SAX cycle counter below discharged energy", async ({
+test("device information shows the SAX cycle counter or labelled estimate below discharged energy", async ({
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
@@ -82,6 +82,20 @@ test("device information shows the SAX cycle counter below discharged energy", a
   );
   await expect(cycles.locator(".entity-value__state")).toHaveText(
     english ? "1,234" : "1.234",
+  );
+  await page.locator("sax-power-vue-panel").evaluate((element) => {
+    const host = element as HTMLElement & { hass: HomeAssistant };
+    const entityId = "sensor.demo_battery_cycles";
+    host.hass = {
+      ...host.hass,
+      states: {
+        ...host.hass.states,
+        [entityId]: { ...host.hass.states[entityId], state: "unknown" },
+      },
+    };
+  });
+  await expect(cycles.locator(".entity-value__state")).toHaveText(
+    english ? "235.1 (Calculated)" : "235,1 (Errechnet)",
   );
 });
 

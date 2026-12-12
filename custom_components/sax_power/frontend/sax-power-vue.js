@@ -4065,10 +4065,11 @@ var Ro = /*#__PURE__*/ Po(Fo, [["render", Lo], ["styles", [No]]]), zo = ["aria-b
 	__name: "EntityValue",
 	props: {
 		domain: { type: null },
-		entityKey: { type: String }
+		entityKey: { type: String },
+		display: { type: Object }
 	},
 	setup(e) {
-		let t = e, n = Nn(Oo), r = Z(() => n?.entity(t.domain, t.entityKey));
+		let t = e, n = Nn(Oo), r = Z(() => t.display ?? n?.entity(t.domain, t.entityKey));
 		return (e, t) => r.value ? (G(), K("div", ps, [q("span", ms, L(r.value.name), 1), q("span", hs, L(r.value.displayValue), 1)])) : X("", !0);
 	}
 }), [["styles", [".entity-value{color:var(--primary-text-color,#212121);overflow-wrap:anywhere;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 20px;line-height:1.5;display:flex}.entity-value__name{color:var(--secondary-text-color,#666)}.entity-value__state{font-weight:500}"]]]), _s = { class: "general-view" }, vs = {
@@ -4084,10 +4085,13 @@ var Ro = /*#__PURE__*/ Po(Fo, [["render", Lo], ["styles", [No]]]), zo = ["aria-b
 	class: "general-view__gauges"
 }, xs = ["aria-labelledby"], Ss = ["id"], Cs = { class: "general-view__rows" }, ws = /*#__PURE__*/ Po(/* @__PURE__ */ Wn({
 	__name: "GeneralView",
+	props: { hass: { type: Object } },
 	setup(e) {
-		let t = Nn(Oo), n = Gn(), r = Z(() => t?.language.value === "de" ? {
+		let t = e, n = Nn(Oo), r = Gn(), i = Z(() => n?.language.value === "de" ? {
 			power: "Leistung",
 			device: "Gerät",
+			batteryCycles: "Ladezyklen",
+			calculated: "Errechnet",
 			low: "Niedrig",
 			medium: "Mittel",
 			high: "Hoch",
@@ -4097,13 +4101,46 @@ var Ro = /*#__PURE__*/ Po(Fo, [["render", Lo], ["styles", [No]]]), zo = ["aria-b
 		} : {
 			power: "Power",
 			device: "Device",
+			batteryCycles: "Battery cycles",
+			calculated: "Calculated",
 			low: "Low",
 			medium: "Medium",
 			high: "High",
 			inRange: "In range",
 			loading: "Loading entities …",
 			empty: "No entities are available for this view."
-		}), i = [{
+		}), a = /* @__PURE__ */ new Map([
+			["mWh", .001],
+			["Wh", 1],
+			["kWh", 1e3],
+			["MWh", 1e6],
+			["GWh", 1e9],
+			["TWh", 0xe8d4a51000],
+			["J", 1 / 3600],
+			["kJ", 1e3 / 3600],
+			["MJ", 1e6 / 3600],
+			["GJ", 1e9 / 3600],
+			["cal", 4.184 / 3600],
+			["kcal", 4184 / 3600],
+			["Mcal", 4184e3 / 3600],
+			["Gcal", 4184e6 / 3600]
+		]);
+		function o(e) {
+			let t = e?.available ? e.state : void 0, n = Q(t?.state), r = t?.attributes.unit_of_measurement, i = typeof r == "string" ? a.get(r) : void 0;
+			return n === null || i === void 0 ? null : Q(n * i);
+		}
+		let s = Z(() => {
+			if (!n) return;
+			let e = n.entity("sensor", "battery_cycles"), r = Q(e?.state?.state);
+			if (e?.available && r !== null && r >= 0) return;
+			let a = o(n.entity("sensor", "energy_charged")), s = o(n.entity("sensor", "battery_capacity"));
+			if (a === null || a < 0 || s === null || s <= 0) return;
+			let c = So(a / s, t.hass, 1);
+			if (c !== null) return {
+				name: e?.name ?? i.value.batteryCycles,
+				displayValue: `${c} (${i.value.calculated})`
+			};
+		}), c = [{
 			title: "power",
 			entities: [
 				["number", "max_soc"],
@@ -4127,30 +4164,30 @@ var Ro = /*#__PURE__*/ Po(Fo, [["render", Lo], ["styles", [No]]]), zo = ["aria-b
 				["sensor", "next_cell_calibration"],
 				["switch", "storage_switch"]
 			]
-		}], a = Z(() => i.map((e) => ({
+		}], l = Z(() => c.map((e) => ({
 			...e,
-			entities: e.entities.filter(([e, n]) => t?.entity(e, n))
-		})).filter((e) => e.entities.length)), o = Z(() => !!(t?.entity("sensor", "soc") || t?.entity("sensor", "storage_max_cell_temp"))), s = Z(() => o.value || a.value.length > 0);
-		return (e, i) => (G(), K("div", _s, [
-			!V(t)?.ready.value && !V(t)?.error.value ? (G(), K("p", vs, L(r.value.loading), 1)) : V(t)?.ready.value && !s.value ? (G(), K("p", ys, L(r.value.empty), 1)) : X("", !0),
-			o.value ? (G(), K("div", bs, [J(fs, {
+			entities: e.entities.filter(([e, t]) => n?.entity(e, t) || t === "battery_cycles" && s.value)
+		})).filter((e) => e.entities.length)), u = Z(() => !!(n?.entity("sensor", "soc") || n?.entity("sensor", "storage_max_cell_temp"))), d = Z(() => u.value || l.value.length > 0);
+		return (e, t) => (G(), K("div", _s, [
+			!V(n)?.ready.value && !V(n)?.error.value ? (G(), K("p", vs, L(i.value.loading), 1)) : V(n)?.ready.value && !d.value ? (G(), K("p", ys, L(i.value.empty), 1)) : X("", !0),
+			u.value ? (G(), K("div", bs, [J(fs, {
 				"entity-key": "soc",
 				maximum: 100,
 				segments: [
 					{
 						from: 0,
 						color: "red",
-						label: r.value.low
+						label: i.value.low
 					},
 					{
 						from: 20,
 						color: "yellow",
-						label: r.value.medium
+						label: i.value.medium
 					},
 					{
 						from: 50,
 						color: "green",
-						label: r.value.high
+						label: i.value.high
 					}
 				]
 			}, null, 8, ["segments"]), J(fs, {
@@ -4160,25 +4197,25 @@ var Ro = /*#__PURE__*/ Po(Fo, [["render", Lo], ["styles", [No]]]), zo = ["aria-b
 					{
 						from: 0,
 						color: "red",
-						label: r.value.low
+						label: i.value.low
 					},
 					{
 						from: 5,
 						color: "green",
-						label: r.value.inRange
+						label: i.value.inRange
 					},
 					{
 						from: 32,
 						color: "red",
-						label: r.value.high
+						label: i.value.high
 					}
 				]
 			}, null, 8, ["segments"])])) : X("", !0),
-			(G(!0), K(W, null, U(a.value, (e) => (G(), K("section", {
+			(G(!0), K(W, null, U(l.value, (e) => (G(), K("section", {
 				key: e.title,
 				class: le(["general-view__card", `general-view__card--${e.title}`]),
-				"aria-labelledby": `${V(n)}-${e.title}`
-			}, [q("h2", { id: `${V(n)}-${e.title}` }, L(r.value[e.title]), 9, Ss), q("div", Cs, [(G(!0), K(W, null, U(e.entities, ([e, t]) => (G(), K(W, { key: `${e}.${t}` }, [e === "number" || e === "switch" ? (G(), vi(is, {
+				"aria-labelledby": `${V(r)}-${e.title}`
+			}, [q("h2", { id: `${V(r)}-${e.title}` }, L(i.value[e.title]), 9, Ss), q("div", Cs, [(G(!0), K(W, null, U(e.entities, ([e, t]) => (G(), K(W, { key: `${e}.${t}` }, [e === "number" || e === "switch" ? (G(), vi(is, {
 				key: 0,
 				domain: e,
 				"entity-key": t,
@@ -4190,8 +4227,13 @@ var Ro = /*#__PURE__*/ Po(Fo, [["render", Lo], ["styles", [No]]]), zo = ["aria-b
 			])) : (G(), vi(gs, {
 				key: 1,
 				domain: e,
-				"entity-key": t
-			}, null, 8, ["domain", "entity-key"]))], 64))), 128))])], 10, xs))), 128))
+				"entity-key": t,
+				display: t === "battery_cycles" ? s.value : void 0
+			}, null, 8, [
+				"domain",
+				"entity-key",
+				"display"
+			]))], 64))), 128))])], 10, xs))), 128))
 		]));
 	}
 }), [["styles", [".general-view{gap:20px;min-width:0;margin-top:24px;display:grid}.general-view__gauges{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:20px;display:grid}.general-view__card{border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--divider-color,#e0e0e0));border-radius:var(--ha-card-border-radius,12px);background:var(--ha-card-background,var(--card-background-color,#fff));min-width:0;box-shadow:var(--ha-card-box-shadow,none);color:var(--primary-text-color,#212121);padding:24px}.general-view__card h2{margin:0 0 20px;font-size:18px;font-weight:500;line-height:1.5}.general-view__rows{gap:16px;display:grid}.general-view__rows .entity-control{border:0;border-bottom:1px solid var(--divider-color,#e0e0e0);box-shadow:none;border-radius:0;padding:0 0 16px}.general-view__rows .entity-control:last-child{border-bottom:0;padding-bottom:0}.general-view__status{color:var(--secondary-text-color,#666);margin:0;line-height:1.6}@container sax-content (width>=860px){.general-view{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px;margin-top:16px}.general-view__gauges{grid-column:1;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.general-view__gauges:has(>:only-child){grid-template-columns:minmax(0,1fr)}.general-view__card{padding:18px}.general-view__card--power{grid-column:1}.general-view__card--device{grid-area:1/2/span 2}:is(.general-view:not(:has(.general-view__gauges)) .general-view__card--device,.general-view:not(:has(.general-view__card--power)) .general-view__card--device){grid-row:1}:is(.general-view:has(>:only-child),.general-view:not(:has(.general-view__card--device))){grid-template-columns:minmax(0,1fr)}.general-view__card:only-child{grid-area:auto}.general-view__card h2{margin-bottom:12px;font-size:16px}.general-view__rows{gap:10px}.general-view__rows .entity-control{padding:0 0 10px}.general-view__rows .entity-control:last-child{padding-bottom:0}.general-view__status{grid-column:1/-1}}@media (max-width:600px){.general-view,.general-view__gauges{gap:16px}.general-view__card{padding:20px}}"]]]), Ts = ["aria-busy"], Es = { class: "month-selection__header" }, Ds = {
@@ -9931,7 +9973,10 @@ var oh = { class: "toolbar" }, sh = { class: "actions" }, ch = ["disabled", "ari
 						"hass",
 						"storage-scope"
 					])) : X("", !0)], 1024)),
-					f.value ? X("", !0) : (G(), K(W, { key: 0 }, [e.hass ? e.panel?.config?.entry_id ? d.value === "allgemein" ? (G(), vi(ws, { key: 2 })) : d.value === "netzdienliches-laden" ? (G(), vi(Fc, {
+					f.value ? X("", !0) : (G(), K(W, { key: 0 }, [e.hass ? e.panel?.config?.entry_id ? d.value === "allgemein" ? (G(), vi(ws, {
+						key: 2,
+						hass: e.hass
+					}, null, 8, ["hass"])) : d.value === "netzdienliches-laden" ? (G(), vi(Fc, {
 						key: 3,
 						hass: e.hass
 					}, null, 8, ["hass"])) : d.value === "stromtarif" ? (G(), vi(Np, {

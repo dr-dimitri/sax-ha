@@ -251,7 +251,7 @@ onBeforeUnmount(() => timers.forEach((timer) => window.clearTimeout(timer)));
       <p v-if="dashboard.error.value" role="alert">
         {{ dashboard.error.value }}
       </p>
-      <GeneralView />
+      <GeneralView :hass="hass" />
     </main>
   </div>
 </template>

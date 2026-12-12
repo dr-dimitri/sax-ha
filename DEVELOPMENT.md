@@ -248,8 +248,9 @@ ein zugeordnetes Label stellt eine mindestens 44 × 44 px große Klickfläche
 bereit, ohne die Tastaturbedienung oder die HA-Serviceaufrufe zu verändern.
 DOM- und Tastaturreihenfolge bleiben Januar bis Dezember.
 Die Gerätekarte beginnt mit der Speicherkapazität und den Energiezählern.
-Der vom Gerät gelesene Zykluszähler (`battery_cycles`) steht unter
-`energy_discharged`, sofern seine Entität registriert ist. Die letzte Zeile ist
+Unter `energy_discharged` zeigt das Dashboard den Gerätezähler
+`battery_cycles` oder die gekennzeichnete Schätzung aus geladener
+Gesamtenergie und Kapazität (REQ-BATTERY-CYCLES). Die letzte Zeile ist
 `storage_switch`. Der Speicherschalter verlangt vor beiden Zielzuständen eine
 Dialogbestätigung.
 Abbrechen/Escape sowie Änderungen an Ausgangszustand, aufgelöster Entity-ID,

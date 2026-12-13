@@ -35,6 +35,8 @@ test("all low tariffs confirms the mode and grid target together after retry", a
   const choose = settings.getByRole("button", { name: method });
   const prices = panel.locator(".tariff-plan__periods .tariff-plan__badge");
   await expect(prices).toHaveCount(1);
+  await panel.locator("nav a[href$='/laden']").click();
+
   await charging.locator("header .editor-actions > button:first-child").click();
   await expect(choose).toBeEnabled();
   await choose.click();
@@ -59,16 +61,26 @@ test("all low tariffs confirms the mode and grid target together after retry", a
   await expect(apply).toBeDisabled();
   await expect(choose).toBeDisabled();
   await expect(target).toBeDisabled();
+  await expect(settings.locator(".month-selection input:disabled")).toHaveCount(
+    12,
+  );
+  await expect(page.locator("#actions")).toHaveText("Keine Aktion");
   await expect(settings.getByRole("status").first()).toContainText(
     english ? "Applying charging method" : "Ladeart wird übernommen",
   );
   await expect(panel).toHaveAttribute("data-tariff-configure-requests", "1");
   await expect(summary).toContainText(fixedTarget);
   await expect(summary).toContainText("80 %");
+  await panel.locator("nav a[href$='/stromtarif']").click();
   await expect(prices).toHaveCount(1);
+  await panel.locator("nav a[href$='/laden']").click();
 
   await page.locator("#release-action").click();
   await expect(target).toBeEnabled();
+  await expect(settings.locator(".month-selection input:enabled")).toHaveCount(
+    12,
+  );
+  await expect(page.locator("#actions")).toHaveText("Keine Aktion");
   await expect(target).toHaveValue("40");
   await expect(choose).toHaveAttribute("aria-pressed", "true");
   await expect(summary).toContainText(fixedTarget);
@@ -88,10 +100,12 @@ test("all low tariffs confirms the mode and grid target together after retry", a
   await expect(page.locator("#actions")).toContainText(
     '"charging_settings":{"timed_charge_max_soc":40}',
   );
+  await panel.locator("nav a[href$='/stromtarif']").click();
   await expect(prices).toHaveCount(2);
   await expect(prices).toHaveText(
     Array(2).fill(english ? "below standard price" : "unter Standardpreis"),
   );
+  await panel.locator("nav a[href$='/laden']").click();
   const automatic = charging.locator(".electricity-master input");
   await expect(automatic).not.toBeChecked();
   await automatic.click();
@@ -112,7 +126,7 @@ for (const type of ["dynamic", "fixed"] as const) {
       .locator(type === "dynamic" ? "#tariff-dynamic" : "#legacy-tariff")
       .click();
     const panel = page.locator("sax-power-vue-panel");
-    await panel.locator("nav a[href$='/stromtarif']").click();
+    await panel.locator("nav a[href$='/laden']").click();
     if (type === "dynamic")
       await panel
         .locator(
@@ -136,9 +150,9 @@ test("storage efficiency and profitability apply together after acknowledgement"
   if (en) await page.locator("#language").click();
   await page.locator("#tariff-timed").click();
   const panel = page.locator("sax-power-vue-panel");
-  await panel.locator("nav a[href$='/stromtarif']").click();
+  await panel.locator("nav a[href$='/laden']").click();
   const charging = panel.locator(".electricity-charging");
-  const price = panel.locator(".tariff-plan__price-highlights");
+  const price = panel.locator(".tariff-plan__periods");
   const edit = charging.locator("header .editor-actions > button:first-child");
   await edit.click();
   const efficiency = charging.getByRole("checkbox", {
@@ -169,12 +183,13 @@ test("storage efficiency and profitability apply together after acknowledgement"
   await edit.click({ clickCount: 2 });
   await expect(only).toBeDisabled();
   await expect(panel).toHaveAttribute("data-tariff-configure-requests", "1");
-  await expect(price).not.toContainText(/32[.,]75/);
+  await expect(charging.locator(".charge-plan")).not.toContainText(/32[.,]75/);
   await page.locator("#release-action").click();
   await expect(charging.getByRole("alert")).toBeVisible();
   await expect(field).toHaveValue("75");
   await expect(only).toBeChecked();
   await edit.click();
+  await panel.locator("nav a[href$='/stromtarif']").click();
   await expect(price).toContainText(/32[.,]75 ct\/kWh/);
   await expect(panel.locator(".tariff-plan__periods li").nth(1)).toContainText(
     en ? "unprofitable" : "nicht rentabel",
@@ -182,10 +197,11 @@ test("storage efficiency and profitability apply together after acknowledgement"
   const priceCondition = en
     ? "Price condition not met."
     : "Preisbedingung nicht erfüllt.";
-  await expect(charging.locator(".charge-plan")).toContainText(priceCondition);
   await expect(panel.locator(".tariff-plan__period-status")).toContainText(
     priceCondition,
   );
+  await panel.locator("nav a[href$='/laden']").click();
+  await expect(charging.locator(".charge-plan")).toContainText(priceCondition);
   await edit.click();
   await efficiency.uncheck();
   await expect(only).not.toBeChecked();
@@ -209,9 +225,11 @@ test("storage efficiency and profitability apply together after acknowledgement"
   await expect(page.locator("#actions")).toContainText(
     '"only_profitable":false',
   );
+  await panel.locator("nav a[href$='/stromtarif']").click();
   await expect(
     panel.locator(".tariff-plan__periods li").nth(1),
   ).not.toContainText(en ? "unprofitable" : "nicht rentabel");
+  await panel.locator("nav a[href$='/laden']").click();
   await edit.click();
   await expect(efficiency).not.toBeChecked();
   await expect(only).not.toBeChecked();

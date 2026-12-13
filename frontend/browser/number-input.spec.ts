@@ -11,7 +11,7 @@ async function typeNumber(input: Locator, value: string) {
 async function priceControls(page: Page, english: boolean) {
   await page.locator("#tariff-dynamic").click();
   const panel = page.locator("sax-power-vue-panel");
-  await panel.locator("nav a[href$='/stromtarif']").click();
+  await panel.locator("nav a[href$='/laden']").click();
   await panel
     .locator(
       ".electricity-charging header .editor-actions > button:first-child",
@@ -44,7 +44,7 @@ async function priceControls(page: Page, english: boolean) {
       input,
       form,
       apply: panel
-        .locator(".electricity-charging > header")
+        .locator(".electricity-rules > header")
         .locator(".editor-actions > button:first-child"),
     };
   });
@@ -62,6 +62,25 @@ test.beforeEach(async ({ page }, testInfo) => {
     await page.locator("#language").click();
   if (testInfo.project.name.includes("dark"))
     await page.locator("#theme").click();
+});
+
+test("dynamic number fields have full touch targets when entering Charging directly", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/sax-power-vue/laden?dynamic-plan");
+  if (testInfo.project.name.endsWith("en"))
+    await page.locator("#language").click();
+  const panel = page.locator("sax-power-vue-panel");
+  await panel.locator(".electricity-rules header button").first().click();
+  const inputs = panel
+    .locator(".dynamic-charging-editor")
+    .getByRole("spinbutton");
+  await expect(inputs).toHaveCount(3);
+  for (const input of await inputs.all()) {
+    const box = await input.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(100);
+  }
 });
 
 // REQ-VUE-ENTITY-BINDING / #259: native number inputs have intermediate
@@ -375,6 +394,7 @@ test("max SOC and solar forecast threshold remain usable with keyboard entry", a
       await panel
         .locator(".overview-links a[href$='/netzdienliches-laden']")
         .click();
+    if (index) await panel.locator(".pause-edit").click();
     const input = panel.getByRole("spinbutton");
     const form = panel.locator(".entity-control").filter({
       has: page.getByRole("spinbutton"),
@@ -397,7 +417,7 @@ test("global SOC remains directly editable and displays the restored confirmed t
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
   const panel = page.locator("sax-power-vue-panel");
-  await panel.locator("nav a[href$='/stromtarif']").click();
+  await panel.locator("nav a[href$='/laden']").click();
   await panel
     .locator(
       ".electricity-charging header .editor-actions > button:first-child",
@@ -457,7 +477,7 @@ test("charge target and start reject crossed drafts and save valid SOC values to
   const english = testInfo.project.name.endsWith("en");
   const panel = page.locator("sax-power-vue-panel");
   const charging = panel.locator(".electricity-charging");
-  await panel.locator("nav a[href$='/stromtarif']").click();
+  await panel.locator("nav a[href$='/laden']").click();
   await charging.locator("header .editor-actions > button:first-child").click();
   const actions = page.locator("#actions");
   const start = charging.getByRole("spinbutton", {
@@ -516,7 +536,7 @@ test("bridge minimum and SOC buffer validate and save together after retry", asy
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
-  await page.goto("/sax-power-vue/stromtarif?bridge-plan");
+  await page.goto("/sax-power-vue/laden?bridge-plan");
   if (english) await page.locator("#language").click();
   const charging = page.locator("sax-power-vue-panel .electricity-charging");
   const apply = charging.locator("header .editor-actions > button:first-child");
@@ -575,11 +595,11 @@ test("bridge minimum and SOC buffer validate and save together after retry", asy
 
   await apply.click();
   await expect(actions).toHaveText(`2: ${batch}`);
-  await reopenCharging(page);
   await expect(
     summary.getByText(english ? "None" : "Keine", { exact: true }),
   ).toBeVisible();
   await expect(summary).toContainText("10 %");
+  await reopenCharging(page);
   await expect(buffer).toHaveValue("10");
   await typeNumber(minimum, "1.7");
   await apply.click();

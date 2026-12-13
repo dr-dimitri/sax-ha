@@ -1,0 +1,160 @@
+/* REQ-VUE-CHARGING: shared with ChargingNumberFields even on a direct
+   visit to dynamic charging, where no EntityControl may be mounted. */
+.entity-control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 20px;
+  color: var(--primary-text-color, #212121);
+}
+
+.entity-control__description {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.entity-control__name {
+  display: block;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.entity-control__value {
+  margin: 4px 0 0;
+  color: var(--secondary-text-color, #666);
+  font-size: 0.9em;
+  line-height: 1.5;
+}
+
+.entity-control__input {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.entity-control__switch-target {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.entity-control__switch-target:has(:disabled) {
+  cursor: not-allowed;
+}
+
+.entity-control input,
+.entity-control select,
+.entity-control button {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--divider-color, #767676);
+  border-radius: 6px;
+  color: inherit;
+  background: var(--card-background-color, #fff);
+  font: inherit;
+}
+
+.entity-control input[type="number"] {
+  width: 120px;
+}
+
+.entity-control input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--primary-color, #03a9f4);
+  cursor: pointer;
+}
+
+.entity-control button {
+  border-color: var(--primary-color, #03a9f4);
+  color: var(--primary-text-color, #212121);
+  cursor: pointer;
+}
+
+.entity-control :disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.entity-control input:focus-visible,
+.entity-control select:focus-visible,
+.entity-control button:focus-visible {
+  outline: 2px solid var(--primary-color, #03a9f4);
+  outline-offset: 2px;
+}
+
+.entity-control__feedback {
+  flex-basis: 100%;
+  color: var(--secondary-text-color, #666);
+  line-height: 1.5;
+}
+
+.entity-control__feedback:empty {
+  display: none;
+}
+
+.entity-control__feedback p {
+  margin: 0;
+}
+
+.entity-control__error {
+  color: var(--error-color, #b71c1c);
+}
+
+.entity-control__confirmation {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 24px;
+  border: 1px solid var(--divider-color, #767676);
+  border-radius: 12px;
+  background: var(--card-background-color, #fff);
+  color: var(--primary-text-color, #212121);
+  overflow: auto;
+}
+
+.entity-control__confirmation::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.entity-control__confirmation h3 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.entity-control__confirmation p {
+  margin: 16px 0 24px;
+  line-height: 1.6;
+}
+
+.entity-control__confirmation-actions {
+  justify-content: flex-end;
+}
+@container sax-content (min-width: 860px) {
+  .entity-control {
+    gap: 8px 12px;
+    padding: 14px;
+  }
+  .entity-control__description {
+    flex-basis: 140px;
+  }
+  .entity-control__value {
+    margin-top: 2px;
+    font-size: 14px;
+  }
+  .entity-control input[type="number"] {
+    width: 104px;
+  }
+}

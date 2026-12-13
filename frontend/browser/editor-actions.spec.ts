@@ -86,6 +86,7 @@ test("all editors pair Apply on the left with Cancel on the right without wrappi
     .getByRole("button", { name: edit, exact: true })
     .click();
   await expectPairs(panel);
+  await panel.locator(".pause-edit").click();
   const times = panel.locator(".time-window-control input");
   const confirmed = await times.evaluateAll((inputs) =>
     inputs.map((input) => (input as HTMLInputElement).value),
@@ -122,6 +123,8 @@ test("all editors pair Apply on the left with Cancel on the right without wrappi
       ".electricity-price-card",
       ".electricity-charging",
     ]) {
+      if (selector === ".electricity-charging")
+        await panel.locator("nav a[href$='/laden']").click();
       const section = panel.locator(selector);
       await section.getByRole("button", { name: edit, exact: true }).click();
       await expectPairs(panel);
@@ -136,12 +139,6 @@ test("all editors pair Apply on the left with Cancel on the right without wrappi
   }
   await page.locator("#tariff-timed").click();
   await panel.locator("nav a[href$='/ersparnis']").click();
-  const tariff = panel.locator(".tariff-plan");
-  await tariff.getByRole("button", { name: edit, exact: true }).click();
-  await expectPairs(panel);
-  await tariff
-    .locator("header")
-    .getByRole("button", { name: cancel, exact: true })
-    .click();
+  await expect(panel.locator(".tariff-plan")).toHaveCount(0);
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });

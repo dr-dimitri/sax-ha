@@ -52,7 +52,7 @@ test.beforeEach(async ({ page }, testInfo) => {
     await page.locator("#language").click();
   if (testInfo.project.name.includes("dark"))
     await page.locator("#theme").click();
-  await page.locator("sax-power-vue-panel nav a[href$='/stromtarif']").click();
+  await page.locator("sax-power-vue-panel nav a[href$='/laden']").click();
 });
 
 test.afterEach(({ page }) => {
@@ -72,13 +72,10 @@ test("time-of-use groups prices and grid charging into compact responsive cards"
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
   const panel = page.locator("sax-power-vue-panel");
-  const steps = panel.locator(
-    ".tariff-plan > header h2, .electricity-charging > header h2, .electricity-activation h2",
-  );
-  await expect(steps).toHaveText(
-    english
-      ? ["Prices & times", "Grid charging"]
-      : ["Preise & Zeiten", "Netzladung"],
+  await panel.locator("nav a[href$='/stromtarif']").click();
+  await expect(panel.locator(".electricity-master")).toHaveCount(0);
+  await expect(panel.locator(".tariff-plan > header h2")).toHaveText(
+    english ? "Prices & times" : "Preise & Zeiten",
   );
   const cheapestPeriod = panel
     .locator(".tariff-plan__periods li")
@@ -90,17 +87,16 @@ test("time-of-use groups prices and grid charging into compact responsive cards"
   await expect(cheapestPeriod).toContainText(
     english ? "18.00 ct/kWh" : "18,00 ct/kWh",
   );
-  const master = panel.locator(".electricity-activation").getByRole("switch");
-  await expect(master).not.toBeChecked();
-  await expect(panel.locator(".electricity-master input")).toHaveCount(1);
   const details = panel.locator(".electricity-price-details");
   await expect(details).not.toHaveAttribute("open", "");
-  await expect(
-    panel.locator(".electricity-price-card .tariff-price-chart svg"),
-  ).toBeHidden();
+  await expect(panel.locator(".tariff-price-chart svg")).toBeHidden();
   await expect(
     panel.locator(".electricity-price-card .tariff-plan"),
   ).toHaveCount(1);
+  await panel.locator("nav a[href$='/laden']").click();
+  const master = panel.locator(".electricity-activation").getByRole("switch");
+  await expect(master).not.toBeChecked();
+  await expect(panel.locator(".electricity-master input")).toHaveCount(1);
   await expect(
     panel.locator(".electricity-charging .electricity-activation"),
   ).toHaveCount(1);
@@ -120,10 +116,10 @@ test("time-of-use groups prices and grid charging into compact responsive cards"
     : [1440, 1100]) {
     await page.setViewportSize({ width, height: 1000 });
     const pricesBox = (await panel
-      .locator(".electricity-price-card")
+      .locator(".electricity-activation")
       .boundingBox())!;
     const chargingBox = (await panel
-      .locator(".electricity-charging")
+      .locator(".electricity-rules")
       .boundingBox())!;
     if (width >= 1100) {
       expect(Math.abs(pricesBox.y - chargingBox.y)).toBeLessThan(2);
@@ -138,43 +134,26 @@ test("time-of-use groups prices and grid charging into compact responsive cards"
     }
     const socBounds = await socValues.evaluateAll((values) =>
       values.map((value) => {
-        const box = value.getBoundingClientRect();
         const label = value.querySelector("span")!.getBoundingClientRect();
         const number = value.querySelector("strong")!.getBoundingClientRect();
-        return {
-          x: box.x,
-          y: box.y,
-          width: box.width,
-          labelBottom: label.bottom,
-          numberTop: number.top,
-        };
+        return label.right <= number.left || label.bottom <= number.top;
       }),
     );
-    for (const value of socBounds)
-      expect(value.labelBottom).toBeLessThanOrEqual(value.numberTop);
-    for (let index = 1; index < socBounds.length; index++) {
-      expect(Math.abs(socBounds[index]!.y - socBounds[0]!.y)).toBeLessThan(2);
-      expect(
-        Math.abs(socBounds[index]!.numberTop - socBounds[0]!.numberTop),
-      ).toBeLessThan(2);
-      expect(socBounds[index]!.x).toBeGreaterThanOrEqual(
-        socBounds[index - 1]!.x + socBounds[index - 1]!.width,
-      );
-    }
+    expect(socBounds).toEqual([true, true, true]);
     await expectControlsToFit(panel);
     await capture(page, testInfo, `overview-${width}`);
   }
+  await panel.locator("nav a[href$='/stromtarif']").click();
   const showPrices = details.locator(":scope > summary");
   await expect(showPrices).toHaveText(english ? "Price chart" : "Preisverlauf");
   await showPrices.focus();
   await page.keyboard.press("Enter");
   await expect(details).toHaveAttribute("open", "");
-  await expect(
-    panel.locator(".electricity-price-card .tariff-price-chart svg"),
-  ).toBeVisible();
+  await expect(panel.locator(".tariff-price-chart svg")).toBeVisible();
   await expectControlsToFit(panel);
   await page.keyboard.press("Space");
   await expect(details).not.toHaveAttribute("open", "");
+  await panel.locator("nav a[href$='/laden']").click();
   await expect(master).not.toBeChecked();
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
@@ -429,7 +408,7 @@ test("fixed-target charging shows the confirmed low-tariff start rule beside the
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
-  await page.goto("/sax-power-vue/stromtarif?discharge-forecast");
+  await page.goto("/sax-power-vue/laden?discharge-forecast");
   if (english) await page.locator("#language").click();
   if (testInfo.project.name.includes("dark"))
     await page.locator("#theme").click();
@@ -465,10 +444,12 @@ test("fixed-target charging shows the confirmed low-tariff start rule beside the
     );
 
   await publishThreshold("10");
+  const rule = panel.locator(".tou-charging-threshold");
+  await expect(rule).toContainText("10 %");
   await expect(heading).toHaveText(
     english
-      ? "Charging plan: Low-tariff charging below 10% battery charge"
-      : "Ladeplanung: Start im Niedertarif bei unter 10 % Akkustand",
+      ? "Charging plan: Starts during low-tariff hours"
+      : "Ladeplanung: Start im Niedertarif",
   );
   await expect(suffix).toHaveCSS(
     "color",
@@ -489,10 +470,9 @@ test("fixed-target charging shows the confirmed low-tariff start rule beside the
 
   await publishThreshold("0");
   await expect(suffix).toHaveText(
-    english
-      ? "Starts during low-tariff hours at 0% battery charge"
-      : "Start im Niedertarif bei 0 % Akkustand",
+    english ? "Starts during low-tariff hours" : "Start im Niedertarif",
   );
+  await expect(rule).toHaveText(english ? "Start at0 %" : "Start bei0 %");
   await publishThreshold("unavailable");
   await expect(suffix).toHaveCount(0);
   await expect(forecast).toContainText("03:15");
@@ -502,7 +482,7 @@ test("current discharge forecast remains visible independently of automatic char
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
-  await page.goto("/sax-power-vue/stromtarif?bridge-plan");
+  await page.goto("/sax-power-vue/laden?bridge-plan");
   if (english) await page.locator("#language").click();
   if (testInfo.project.name.includes("dark"))
     await page.locator("#theme").click();
@@ -514,11 +494,9 @@ test("current discharge forecast remains visible independently of automatic char
   await expect(forecast).toBeVisible();
   await expect(forecast).toContainText("800 W");
   await expect(forecast).toContainText("03:15");
-  await expect(panel.locator(".charge-plan h2, .charge-plan h3")).toHaveText([
-    english
-      ? "Charging plan: Charging likely needed"
-      : "Ladeplanung: Ladung voraussichtlich nötig",
-  ]);
+  await expect(panel.locator(".charge-plan .status-metric")).toContainText(
+    "01:00 – 02:00",
+  );
   await expect(panel.locator(".charge-plan")).not.toContainText(
     english ? "An estimate based on measured" : "Schätzung aus dem gemessenen",
   );

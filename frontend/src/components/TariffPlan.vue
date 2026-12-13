@@ -25,7 +25,12 @@ import {
 } from "../savings";
 import type { HomeAssistant, TariffProfile } from "../types";
 
-const props = defineProps<{ hass?: HomeAssistant; compact?: boolean }>();
+const props = defineProps<{
+  hass?: HomeAssistant;
+  compact?: boolean;
+  currentCents?: number | null;
+  standardPrice?: boolean;
+}>();
 const emit = defineEmits<{ saved: []; editing: [value: boolean] }>();
 const dashboard = inject(SAX_DASHBOARD_KEY);
 const id = useId();
@@ -441,6 +446,16 @@ const isActive = (window: TariffWindow) =>
   finiteValue(window.price_eur_kwh) !== null &&
   active.value?.start === window.start &&
   active.value?.end === window.end;
+// Only replace a price by “now” when the live price and tariff agree.
+const inSpotlight = (value: unknown) => {
+  const price = finiteValue(value);
+  return (
+    price !== null &&
+    props.currentCents != null &&
+    tariffMetadataMatches.value &&
+    Math.abs(price * 100 - props.currentCents) < 1e-7
+  );
+};
 const allLowTariffsStatus = computed(() => {
   const eligibleWindows = windows.value.filter(isLow);
   if (!hasPrice.value) return text.value.awaitingTariff;
@@ -481,8 +496,12 @@ function duration(window: TariffWindow): string | null {
 }
 
 const editing = ref(false);
-watch(editing, (value) => emit("editing", value));
 const pending = ref(false);
+// Keep the editor mounted during the initial read, even across a tab change.
+watch(
+  () => editing.value || pending.value,
+  (value) => emit("editing", value),
+);
 const pendingAction = ref<"loading" | "saving">("loading");
 const editor = ref<HTMLElement>();
 const editButton = ref<HTMLButtonElement>();
@@ -785,23 +804,6 @@ watch(tariffVisible, (visible) => {
     <p v-if="!editing && !compact" class="tariff-plan__introduction">
       {{ text.introduction }}
     </p>
-    <div v-if="compact" class="tariff-plan__price-highlights">
-      <slot name="current-price" />
-      <p class="tariff-plan__stored-price">
-        <span>{{ text.stored }}</span
-        ><strong>{{
-          storagePrice(storage.current.value?.stored_ct_kwh)
-        }}</strong>
-      </p>
-      <p
-        v-if="!fixedTimeEnabled && lowTariffAvailable"
-        class="tariff-plan__low-status"
-      >
-        <span>{{ text.lowTariffPrice }}</span
-        ><strong>{{ tariffPrice(attributes.low_tariff_price_eur_kwh) }}</strong>
-      </p>
-    </div>
-
     <div v-if="compact && !editing" class="tariff-plan__compact-summary">
       <ul v-if="windows.length" class="tariff-plan__periods">
         <li v-for="(window, index) in windows" :key="index">
@@ -817,8 +819,17 @@ watch(tariffVisible, (visible) => {
             ><span v-if="isLow(window)" class="tariff-plan__badge">{{
               lowBadge
             }}</span
-            ><strong>{{ tariffPrice(window.price_eur_kwh) }}</strong>
-            <small v-if="showStoragePrices"
+            ><strong
+              v-if="isActive(window) && inSpotlight(window.price_eur_kwh)"
+              class="tariff-plan__current"
+              >{{ text.now }}</strong
+            >
+            <strong v-else>{{ tariffPrice(window.price_eur_kwh) }}</strong>
+            <small
+              v-if="
+                showStoragePrices &&
+                !(isActive(window) && inSpotlight(window.price_eur_kwh))
+              "
               >{{ text.stored }}:
               {{
                 storagePrice(
@@ -837,7 +848,7 @@ watch(tariffVisible, (visible) => {
         </li>
       </ul>
       <p v-else>{{ text.noWindows }}</p>
-      <div class="tariff-plan__base-row">
+      <div v-if="!standardPrice" class="tariff-plan__base-row">
         <span
           >{{ text.base }}<small>{{ text.remaining }}</small></span
         >
@@ -854,11 +865,21 @@ watch(tariffVisible, (visible) => {
           ></span
         >
       </div>
-      <div class="tariff-plan__feed-row">
-        <span>{{ text.feed }}</span
-        ><strong>{{ tariffPrice(attributes.feed_in_price_eur_kwh) }}</strong>
-      </div>
-      <p v-if="storage.status.value" class="tariff-plan__period-status">
+      <p
+        v-if="
+          hasPrice && tariffMetadataMatches && attributes.next_price_change_at
+        "
+        class="tariff-plan__next"
+      >
+        {{ text.next }} · {{ timestamp(attributes.next_price_change_at) }}
+      </p>
+      <p v-if="!hasPrice && typeof reason === 'string' && reason">
+        {{ text.technicalReason }}: {{ reason }}
+      </p>
+      <p v-if="fixedTimeEnabled" class="tariff-plan__impact">
+        {{ text.fixedTimeImpact }}
+      </p>
+      <p v-else-if="storage.status.value" class="tariff-plan__period-status">
         {{ storage.status.value }}
       </p>
       <p
@@ -885,9 +906,6 @@ watch(tariffVisible, (visible) => {
       </p>
       <p v-else-if="!fixedTimeEnabled" class="tariff-plan__low-unavailable">
         {{ text.noLowTariff }}
-      </p>
-      <p v-if="!storage.restricted.value" class="tariff-plan__impact">
-        {{ specialChargingRule ?? text.compactImpact }}
       </p>
     </div>
     <p v-if="saved" role="status">{{ text.saved }}</p>
@@ -1289,7 +1307,7 @@ watch(tariffVisible, (visible) => {
   font-size: 26px;
   font-variant-numeric: tabular-nums;
 }
-:is(.tariff-plan__low-status, .tariff-plan__stored-price) {
+.tariff-plan__low-status {
   font-size: 14px;
   padding: 12px 0;
 }
@@ -1491,25 +1509,16 @@ watch(tariffVisible, (visible) => {
 .tariff-plan--compact .tariff-plan__header button {
   flex-shrink: 0;
 }
-.tariff-plan__price-highlights {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  margin-bottom: 12px;
-}
-.tariff-plan--compact
-  :is(.tariff-plan__low-status, .tariff-plan__stored-price) {
+.tariff-plan--compact .tariff-plan__low-status {
   margin: 0;
   padding: 0;
   text-align: right;
 }
-:is(.tariff-plan__low-status, .tariff-plan__stored-price) > span {
+.tariff-plan__low-status > span {
   display: block;
   color: var(--secondary-text-color, #666);
 }
-:is(.tariff-plan__low-status, .tariff-plan__stored-price) > strong {
+.tariff-plan__low-status > strong {
   display: block;
   font-size: 20px;
   font-weight: 500;

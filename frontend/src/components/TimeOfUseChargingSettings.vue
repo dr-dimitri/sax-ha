@@ -403,7 +403,7 @@ function chooseAllLowTariffs(): void {
         />{{ german ? "Nur wenn rentabel" : "Only when profitable" }}</label
       >
     </fieldset>
-    <div class="tou-charging-summary">
+    <div v-show="!editing" class="tou-charging-summary">
       <dl class="electricity-summary-rows">
         <div>
           <dt>{{ text.saved }}</dt>
@@ -561,7 +561,11 @@ function chooseAllLowTariffs(): void {
         />
       </div>
       <h3>{{ text.months }}</h3>
-      <MonthSelection :entity-keys="monthKeys" always-expanded />
+      <MonthSelection
+        :entity-keys="monthKeys"
+        :disabled="saving"
+        always-expanded
+      />
     </div>
   </div>
 </template>
@@ -589,20 +593,6 @@ function chooseAllLowTariffs(): void {
 
 .tou-charging-settings {
   min-width: 0;
-}
-.tou-charging-settings .tou-charging-soc-row {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.tou-charging-settings .tou-charging-soc-row--bridge {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.tou-charging-soc-row > .electricity-target {
-  padding: 8px;
-}
-.tou-charging-soc-row > .electricity-target > strong {
-  margin-top: auto;
-  font-size: clamp(18px, 4cqi, 24px);
 }
 .tou-charging-limits .entity-control {
   border: 0;

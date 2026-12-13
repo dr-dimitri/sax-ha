@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusCard from "./StatusCard.vue";
 import DashboardIcon from "./DashboardIcon.vue";
 import { computed, inject, useId } from "vue";
 import { useStoragePrices } from "../storage-prices";
@@ -14,6 +15,9 @@ import { timeSeconds } from "../time";
 const props = defineProps<{
   hass?: HomeAssistant;
   automatic: boolean | null;
+  title?: string;
+  details?: string;
+  dynamic?: boolean;
 }>();
 const dashboard = inject(SAX_DASHBOARD_KEY);
 const id = useId();
@@ -81,8 +85,8 @@ const configurationHint = computed(() => {
   switch (control.value?.state?.attributes.configuration_error) {
     case "bridge_pv_start_required":
       return german.value
-        ? "Unter „Preise & Zeiten“ eine PV-Prognosequelle auswählen."
-        : "Select a solar forecast source under “Prices & times”.";
+        ? "Unter „Tarif → Preise & Zeiten“ eine PV-Prognosequelle auswählen."
+        : "Select a solar forecast source under “Tariff → Prices & times”.";
     case "bridge_tariff_required":
       return german.value
         ? "Unter „Preise & Zeiten“ einen zeitvariablen Tarif einrichten."
@@ -183,13 +187,10 @@ const fixedTargetLabel = computed(() => {
     return german.value
       ? "Akku bei 0 % – Netzladung im Niedertarif freigegeben"
       : "Battery at 0% – grid charging permitted during this low-tariff period";
-  if (threshold === 0)
-    return german.value
-      ? "Start im Niedertarif bei 0 % Akkustand"
-      : "Starts during low-tariff hours at 0% battery charge";
+  // REQ-VUE-CHARGING: the exact threshold already appears in the rules.
   return german.value
-    ? `Start im Niedertarif bei unter ${threshold} % Akkustand`
-    : `Low-tariff charging below ${threshold}% battery charge`;
+    ? "Start im Niedertarif"
+    : "Starts during low-tariff hours";
 });
 const reasons = computed<Record<string, string>>(() =>
   german.value
@@ -299,7 +300,7 @@ function forecastDescription(
   const description = german.value
     ? `Ohne Netzladung reicht der Speicher ${retained ? "laut Plan" : "voraussichtlich"} bis ${at} Uhr (${basis}).`
     : `${retained ? "The plan estimates the battery will last" : "The battery should last"} until ${at} without grid charging (${basis}).`;
-  return { at: atValue, description };
+  return { at: atValue, description, basis };
 }
 const postChargeStatus = computed(() => {
   if (
@@ -684,96 +685,184 @@ const orderDetails = computed(() => {
     .filter(Boolean)
     .join(" · ");
 });
+// REQ-VUE-CHARGING: keep the full explanation for uncertain plans,
+// overnight windows and clock changes where short times are ambiguous.
+const schedule = computed(() => {
+  const basis = currentForecast.value;
+  const { charge_start, charge_end, pv_start } = attributes.value;
+  if (
+    !props.automatic ||
+    props.dynamic ||
+    allLowTariffs.value ||
+    status.value !== "planned" ||
+    demand.value !== "needed" ||
+    !basis ||
+    configurationHint.value ||
+    emptyBatteryStart.value
+  )
+    return null;
+  const start = instant(charge_start);
+  const end = instant(charge_end);
+  const solar = instant(pv_start);
+  if (
+    start === null ||
+    end === null ||
+    start >= end ||
+    solar === null ||
+    instant(basis.at)! >= solar ||
+    windowTimeStyle(start, end) !== "short"
+  )
+    return null;
+  const day = (t: unknown) =>
+    formatSavingsDate(t, props.hass, { dateStyle: "medium" });
+  if (day(charge_start) !== day(charge_end)) return null;
+  const clock = (t: unknown) =>
+    timestamp(t, charge_start) + (german.value ? " Uhr" : "");
+  return {
+    date: day(charge_start),
+    window: timestamp(charge_start, charge_start) + " – " + clock(charge_end),
+    until: clock(basis.at),
+    solar: clock(pv_start),
+    basis: basis.basis,
+  };
+});
 </script>
 
 <template>
-  <section
-    v-if="automatic !== true"
-    class="charge-plan"
-    :aria-labelledby="`${id}-charge-plan`"
+  <StatusCard
+    class="electricity-activation"
+    icon="battery"
+    :title="title ?? (german ? 'Netzladung' : 'Grid charging')"
   >
-    <h3 :id="`${id}-charge-plan`">
-      <DashboardIcon name="clock" class="heading-icon" />{{ text.title }}
-    </h3>
-    <p role="status">
-      {{ automatic === false ? text.automaticOff : text.automaticUnknown }}
-    </p>
-    <p
-      v-if="
-        dashboard?.tariff.value?.tariff_type === 'time_of_use' &&
-        measuredForecast
-      "
-      class="charge-plan__description charge-plan__forecast"
-    >
-      {{ measuredForecast.description }}
-    </p>
-  </section>
-  <section
-    v-else-if="allLowTariffs"
-    class="charge-plan"
-    :aria-labelledby="`${id}-charge-plan`"
-  >
-    <h2 :id="`${id}-charge-plan`">
-      <DashboardIcon name="clock" class="heading-icon" />{{
-        chargingActive ? `${text.title}: ` : text.title
-      }}<span
-        v-if="chargingActive"
-        class="charge-plan__demand charge-plan__demand--charging"
+    <template #control><slot name="control" /></template>
+    <slot name="feedback" />
+    <section class="electricity-plan" :aria-label="details">
+      <slot v-if="dynamic" name="dynamic" />
+      <section
+        v-else-if="automatic !== true"
+        class="charge-plan"
+        :aria-labelledby="`${id}-charge-plan`"
+      >
+        <h3 :id="`${id}-charge-plan`">
+          <DashboardIcon name="clock" class="heading-icon" />{{ text.title }}
+        </h3>
+        <p role="status" class="status-message">
+          {{ automatic === false ? text.automaticOff : text.automaticUnknown }}
+        </p>
+        <p
+          v-if="
+            dashboard?.tariff.value?.tariff_type === 'time_of_use' &&
+            measuredForecast
+          "
+          class="charge-plan__description charge-plan__forecast"
+        >
+          {{ measuredForecast.description }}
+        </p>
+      </section>
+      <section
+        v-else-if="allLowTariffs"
+        class="charge-plan"
+        :aria-labelledby="`${id}-charge-plan`"
+      >
+        <h2 :id="`${id}-charge-plan`">
+          <DashboardIcon name="clock" class="heading-icon" />{{
+            chargingActive ? `${text.title}: ` : text.title
+          }}<span
+            v-if="chargingActive"
+            class="charge-plan__demand charge-plan__demand--charging"
+            aria-live="polite"
+            >{{ text.charging }}</span
+          >
+        </h2>
+        <p class="charge-plan__description">
+          {{
+            chargingActive
+              ? chargingDescription
+              : (storageStatus ?? text.allLowTariffs)
+          }}
+        </p>
+        <p v-if="chargingActive && storageStatus">{{ storageStatus }}</p>
+      </section>
+      <section
+        v-else-if="schedule"
+        class="charge-plan charge-plan--scheduled"
         aria-live="polite"
-        >{{ text.charging }}</span
       >
-    </h2>
-    <p class="charge-plan__description">
-      {{
-        chargingActive
-          ? chargingDescription
-          : (storageStatus ?? text.allLowTariffs)
-      }}
-    </p>
-    <p v-if="chargingActive && storageStatus">{{ storageStatus }}</p>
-  </section>
-  <section
-    v-else-if="
-      (plan || control || currentForecast || fixedTimeEnabled) &&
-      (demandLabel || description || configurationHint || storageStatus)
-    "
-    class="charge-plan"
-    :aria-labelledby="`${id}-charge-plan`"
-  >
-    <h2 :id="`${id}-charge-plan`">
-      <DashboardIcon name="clock" class="heading-icon" />{{
-        demandLabel ? `${text.title}: ` : text.title
-      }}<span
-        v-if="demandLabel"
-        class="charge-plan__demand"
-        :class="`charge-plan__demand--${demand}`"
-        aria-live="polite"
-        >{{ demandLabel }}</span
+        <strong class="status-metric">{{ schedule.window }}</strong>
+        <div class="status-caption">
+          <DashboardIcon name="clock" />
+          {{ schedule.date }} ·
+          {{ german ? "Im Niedertarif geplant" : "Planned at low tariff" }}
+        </div>
+        <p v-if="orderDetails" class="charge-plan__target">
+          {{ orderDetails }}
+        </p>
+        <p v-if="storageStatus">{{ storageStatus }}</p>
+      </section>
+      <section
+        v-else-if="
+          (plan || control || currentForecast || fixedTimeEnabled) &&
+          (demandLabel || description || configurationHint || storageStatus)
+        "
+        class="charge-plan"
+        :aria-labelledby="`${id}-charge-plan`"
       >
-    </h2>
-    <p v-if="storageStatus">{{ storageStatus }}</p>
-    <template v-if="fixedTimeEnabled">
-      <p v-if="chargingActive && fixedTimeLabel">{{ fixedTimeLabel }}</p>
-      <p v-if="chargingActive" class="charge-plan__description">
-        {{ chargingDescription }}
-      </p>
+        <h2 :id="`${id}-charge-plan`">
+          <DashboardIcon name="clock" class="heading-icon" />{{
+            demandLabel ? `${text.title}: ` : text.title
+          }}<span
+            v-if="demandLabel"
+            class="charge-plan__demand"
+            :class="`charge-plan__demand--${demand}`"
+            aria-live="polite"
+            >{{ demandLabel }}</span
+          >
+        </h2>
+        <p v-if="storageStatus">{{ storageStatus }}</p>
+        <template v-if="fixedTimeEnabled">
+          <p v-if="chargingActive && fixedTimeLabel">{{ fixedTimeLabel }}</p>
+          <p v-if="chargingActive" class="charge-plan__description">
+            {{ chargingDescription }}
+          </p>
+        </template>
+        <template v-else>
+          <p v-if="configurationHint">
+            {{ configurationHint }}
+          </p>
+          <p
+            v-if="description"
+            class="charge-plan__description"
+            :class="{ 'charge-plan__forecast': currentForecast }"
+          >
+            {{ description }}
+          </p>
+          <p v-if="dataGap">{{ dataGap }}</p>
+          <p v-if="assessment">{{ assessment }}</p>
+          <p v-if="orderDetails" class="charge-plan__target">
+            {{ orderDetails }}
+          </p>
+        </template>
+      </section>
+    </section>
+    <template #facts v-if="schedule">
+      <div class="status-fact charge-plan__forecast">
+        <span>{{
+          german ? "Ohne Netzladung bis" : "Without grid charging until"
+        }}</span>
+        <strong>{{ schedule.until }}</strong>
+        <small>{{ schedule.basis }}</small>
+      </div>
+      <div class="status-fact">
+        <span>{{ german ? "Solarstrom ab" : "Solar power from" }}</span>
+        <strong>{{ schedule.solar }}</strong>
+        <small>{{
+          german
+            ? "Voraussichtliche Bedarfsdeckung"
+            : "Expected to cover consumption"
+        }}</small>
+      </div>
     </template>
-    <template v-else>
-      <p v-if="configurationHint">
-        {{ configurationHint }}
-      </p>
-      <p
-        v-if="description"
-        class="charge-plan__description"
-        :class="{ 'charge-plan__forecast': currentForecast }"
-      >
-        {{ description }}
-      </p>
-      <p v-if="dataGap">{{ dataGap }}</p>
-      <p v-if="assessment">{{ assessment }}</p>
-      <p v-if="orderDetails" class="charge-plan__target">{{ orderDetails }}</p>
-    </template>
-  </section>
+  </StatusCard>
 </template>
 
 <style>

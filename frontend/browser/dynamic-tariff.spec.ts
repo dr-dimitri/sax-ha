@@ -28,6 +28,7 @@ async function prepareMasterTariff(
   await expect(panel.locator(".electricity-active strong")).toHaveText(
     tariffName,
   );
+  await panel.locator("nav a[href$='/laden']").click();
   await expect(master).toBeChecked({ checked: enabled });
   return { panel, master, mode, tariffName };
 }
@@ -75,7 +76,7 @@ test("automatic grid charging acknowledges clicks immediately while HA confirms 
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
-  await page.goto("/sax-power-vue/stromtarif?dynamic-plan");
+  await page.goto("/sax-power-vue/laden?dynamic-plan");
   if (english) await page.locator("#language").click();
   if (testInfo.project.name.includes("dark"))
     await page.locator("#theme").click();
@@ -102,7 +103,6 @@ test("automatic grid charging acknowledges clicks immediately while HA confirms 
   const plannedPv = plan.locator(".electricity-planned-pv");
   await expect(plannedPv).toContainText(english ? "8.7 kWh" : "8,7 kWh");
   const actions = page.locator("#actions");
-  await panel.locator(".electricity-price-details > summary").click();
   await expect(master).toHaveAccessibleName(
     english ? "Automatic grid charging" : "Automatische Netzladung",
   );
@@ -133,6 +133,8 @@ test("automatic grid charging acknowledges clicks immediately while HA confirms 
     );
     await expect(actions).toHaveText(previousAction);
     // Read-only navigation remains usable during the delayed write.
+    await panel.locator("nav a[href$='/stromtarif']").click();
+    await panel.locator(".electricity-price-details > summary").click();
     await panel
       .getByRole("button", {
         name: english ? "Tomorrow" : "Morgen",
@@ -142,6 +144,7 @@ test("automatic grid charging acknowledges clicks immediately while HA confirms 
     await expect(panel.locator(".electricity-day")).toContainText(
       english ? "Tomorrow" : "Morgen",
     );
+    await panel.locator("nav a[href$='/laden']").click();
     await expect(master).toBeChecked({ checked: !desired });
     if (index === 0) {
       await master.scrollIntoViewIfNeeded();
@@ -217,9 +220,12 @@ for (const tariff of ["time_of_use", "dynamic"] as const) {
         timeout: 2_000,
       });
       await expect(master).toBeEnabled();
+      await panel.locator("nav a[href$='/stromtarif']").click();
       await expect(panel.locator(".electricity-active strong")).toHaveText(
         tariffName,
       );
+      await panel.locator("nav a[href$='/laden']").click();
+
       await expect(page.locator("#actions")).toHaveText(confirmedAction);
 
       await master.click();
@@ -353,6 +359,7 @@ test("guided charging methods explain their effects and reveal relevant settings
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
   const panel = page.locator("sax-power-vue-panel");
+  await panel.locator("nav a[href$='/laden']").click();
   const charging = panel.locator(".electricity-charging");
   const settings = charging.locator(".dynamic-charging-settings");
   const methods = settings.locator("[data-strategy]");
@@ -534,7 +541,7 @@ test("dynamic prices keep advanced values and show progress while saving and cha
   const english = testInfo.project.name.endsWith("en");
   const panel = page.locator("sax-power-vue-panel");
   const prices = panel.locator(".electricity-prices");
-  const before = prices.locator(".electricity-price-summary");
+  const before = panel.locator(".status-card__facts");
   await prices.locator("header .editor-actions > button:first-child").click();
   const form = prices.locator(".electricity-price-editor");
   const advanced = prices.locator(".electricity-price-advanced");
@@ -647,24 +654,15 @@ test("dynamic setup matches the time-of-use groups and keeps price detail option
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
   const panel = page.locator("sax-power-vue-panel");
-  await expect(
-    panel.locator(
-      ".electricity-prices h2, .electricity-charging h2, .electricity-activation h2",
-    ),
-  ).toHaveText(
-    english
-      ? ["Prices & times", "Grid charging"]
-      : ["Preise & Zeiten", "Netzladung"],
+  await expect(panel.locator(".electricity-prices h2")).toHaveText(
+    english ? "Prices & times" : "Preise & Zeiten",
   );
-  await expect(panel.locator(".electricity-master input")).toHaveCount(1);
+  await expect(panel.locator(".electricity-master input")).toHaveCount(0);
   await expect(panel.locator(".electricity-tariff-bar input")).toHaveCount(0);
-  const prices = panel.locator(".electricity-price-card");
-  const details = prices.locator(".electricity-price-details");
+  const prices = panel.locator(".electricity-tariff-view");
+  const details = panel.locator(".electricity-price-details");
   await expect(details).not.toHaveAttribute("open", "");
-  await expect(prices.locator(".tariff-price-chart svg")).toBeHidden();
-  await expect(
-    panel.locator(".electricity-charging > .electricity-activation"),
-  ).toHaveCount(1);
+  await expect(details.locator(".tariff-price-chart svg")).toBeHidden();
   for (const width of testInfo.project.name.startsWith("mobile")
     ? [390, 320]
     : [1440, 1100]) {
@@ -689,19 +687,17 @@ test("dynamic setup matches the time-of-use groups and keeps price detail option
     ).toBe(true);
     if (!english) {
       expect(
-        await panel
-          .locator(".electricity-price-summary")
-          .evaluate((element) => {
-            const text = element.querySelector(
-              ":scope > div:nth-child(2) dt",
-            )!.firstChild!;
-            const word = "Einspeisevergütung";
-            const start = text.textContent!.indexOf(word);
-            const range = document.createRange();
-            range.setStart(text, start);
-            range.setEnd(text, start + word.length);
-            return range.getClientRects().length;
-          }),
+        await panel.locator(".status-card__facts").evaluate((element) => {
+          const text = element.querySelector(
+            ".status-fact > span",
+          )!.firstChild!;
+          const word = "Einspeisevergütung";
+          const start = text.textContent!.indexOf(word);
+          const range = document.createRange();
+          range.setStart(text, start);
+          range.setEnd(text, start + word.length);
+          return range.getClientRects().length;
+        }),
       ).toBe(1);
     }
     await screenshot(page, testInfo, `dynamic-overview-steps-${width}`);

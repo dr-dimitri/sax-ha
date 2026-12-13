@@ -62,7 +62,7 @@
 # REQ-VUE-GENERAL                 done       Allgemeine Vue-Geräteübersicht mit Live-Werten und Bedienung (#199)
 # REQ-VUE-CHARGING                done       Zeitvariabler Vue-Tarif und netzdienliche Ladepause mit Status und Monaten (#200)
 # REQ-VUE-DYNAMIC-CHARGING        superseded Dynamische Bedienung jetzt im gemeinsamen Stromtarif
-# REQ-VUE-SAVINGS                 done       Vue-Amortisation, Tarifplan und native Recorder-Zeitraumauswertung (#202)
+# REQ-VUE-SAVINGS                 done       Vue-Bilanz mit Zeitraumwahl, Amortisation und nativer Recorder-Auswertung (#202)
 # REQ-VUE-TARIFF-EDITOR           done       Ausklappbarer Tarifeditor im Dashboard und Preise in Cent
 # REQ-VUE-ELECTRICITY-TARIFF      done       Gemeinsamer Stromtarif mit eindeutiger Auswahl, Tagespreisen und kompakter Bearbeitung
 # REQ-VUE-TARIFF-COMPARISON       done       Jahreskosten manuell eingegebener Fixpreis- und Zeitfenstertarife vergleichen
@@ -133,14 +133,15 @@ requirement_bridge_charge:
     Tarif den fehlenden Speicherbedarf bis zum erwarteten PV-Start aus der
     Entladeprognose nach REQ-DISCHARGE-FORECAST. Der vorhandene Hauptschalter
     timed_charge_enabled und die aktiven Monate bleiben erforderlich.
-    Im Dashboard ist bridge_charge_enabled direkt in der Karte Ladeplanung
-    ein- und ausschaltbar. Switch-Entity und Optionsdialog verwenden dieselbe
+    Im Dashboard steuert die Wahl zwischen festem Netzladeziel und Bedarf
+    bis Solarstrom unter Laden → Laderegeln die Option bridge_charge_enabled.
+    Switch-Entity und Optionsdialog verwenden dieselbe
     persistierte Config-Entry-Option ohne separaten Restore-Zustand. Einschalten
     erfordert TIME_OF_USE und eine ausgewählte PV-Prognosequelle; andernfalls
     meldet die Oberfläche die fehlende Konfiguration ohne Änderung. Ausschalten
     bleibt auch bei fehlenden Quellen oder Geräteausfall möglich und wechselt
     zur festen SOC-Steuerung. Der Hauptschalter wird dadurch nicht verändert.
-    Änderungen aus dem Optionsdialog aktualisieren auch den Dashboard-Schalter.
+    Änderungen aus dem Optionsdialog aktualisieren auch die angezeigte Ladeweise.
     Auch Tarifänderungen im Dashboard erhalten diese Voraussetzung (Issue #244):
     Eine eingeschaltete verbrauchsbasierte Ladeplanung darf ihre PV-Start-Quelle
     nicht verlieren. Das gilt unabhängig vom Netzladehauptschalter sowie beim
@@ -3163,7 +3164,7 @@ requirement_vue_dashboard:
     Die Hauptnavigation zeigt Übersicht (allgemein, Overview), Laden
     (laden, Charging), Tarif (stromtarif, Tariff) und Bilanz (ersparnis,
     Savings). Laden öffnet auch die Unterseite Ladepause (netzdienliches-laden,
-    Charging pause). Stromtarif und Bilanz verlinken zum Tarifvergleich
+    Charging pause). Tarif verlinkt zum Tarifvergleich
     (tarifvergleich, Tariff comparison). Auf Unterseiten bleibt der
     zugehörige Hauptbereich markiert. Alle sechs Pfade sind direkt erreichbar.
     Der Tarifzugang bleibt unabhängig vom Zustand der Ladeautomatik sichtbar.
@@ -3181,10 +3182,14 @@ requirement_vue_dashboard:
     REQ-VUE-PARITY sichert die HA-Anbindung und Auslieferung ab.
 
     Die äußeren Karten auf allen sechs Seiten übernehmen Rahmen, Ecken,
-    Hintergrund und Schatten der Übersicht aus dem HA-Theme. Die Speicherkarte
-    behält ihren farbigen Verlauf. Für Strompreis, Ladepause und Bilanz
-    werden dieselben Symbole und Akzentfarben wie in der Übersicht verwendet.
-    Jede Folgeseite zeigt neben ihrem Titel eine eigene Illustration.
+    Hintergrund und Schatten der Übersicht aus dem HA-Theme. Die Ansichten
+    Laden, Ladepause, Tarif und Bilanz beginnen mit einer einheitlichen
+    Statuskarte. Auf den ersten Blick stehen Ladezustand bzw. Ladefenster,
+    Pausenstatus, Bezugspreis oder Netto-Ersparnis für den gewählten Zeitraum
+    im Vordergrund. Ergänzende Werte und die zugehörigen Regeln oder Details
+    folgen. Die Bereichsüberschrift bleibt als zugängliches Fokusziel erhalten.
+    Die Statuskarten verwenden wie die Speicherkarte einen farbigen Verlauf.
+    Der Tarifvergleich behält seine Illustration am Seitentitel.
     Symbole und Illustrationen sind dekorativ, lokal im Bundle enthalten
     und verändern weder zugängliche Namen noch Bedienung.
 
@@ -3202,8 +3207,9 @@ requirement_vue_dashboard:
     bereit. Der Speicherschalter verwendet dasselbe 22-Pixel-Kästchen in
     einer mindestens 44 mal 44 Pixel großen Klickfläche; die Sicherheitsabfrage
     bleibt beim Ein- und Ausschalten erhalten;
-    die DOM-/Tastaturreihenfolge bleibt Januar bis Dezember. In der Bilanz stehen Übersicht und Tarif nebeneinander;
-    Datumsauswahl und Diagramm nutzen die volle Breite.
+    die DOM-/Tastaturreihenfolge bleibt Januar bis Dezember.
+    Ab 860 Pixel Inhaltsbreite stehen Status und Details nebeneinander,
+    darunter untereinander. Datumsauswahl und Diagramm nutzen die volle Breite.
     Inhalte bleiben vollständig sichtbar; es gibt keine festen Kartenhöhen,
     abgeschnittenen Werte oder verkleinerten normalen Beschriftungen.
     Die Bedienflächen von Eingaben und Schaltflächen bleiben mindestens
@@ -3521,24 +3527,23 @@ requirement_vue_charging:
   title: "Zeitvariabler Vue-Tarif und netzdienliche Ladepause mit Status und Monaten (Issue #200)"
   status: done
   description: >
-    Die Ladebedienung für zeitvariable und dynamische Tarife ist unter
-    laden und stromtarif gemäß REQ-VUE-ELECTRICITY-TARIFF erreichbar. Die frühere Ansicht
-    ladeautomatik und ihr separater Aktivierungsschalter sind entfernt.
-    Native Entities und ihre Services bleiben erhalten. ChargePlan zeigt die
-    Backend-Ladeplanung im dauerhaft sichtbaren Planungsbereich ohne zweiten
-    Hauptschalter; Aktivierung und Ladeweise werden gemeinsam in der Karte Netzladung bedient.
-    Tarifpreisfenster sind in Stromtarif und Bilanz dieselbe TarifPlan-Karte
-    nach REQ-VUE-TARIFF-EDITOR. Gemeinsame Bedienkomponenten verwenden den Kontext
-    aus REQ-VUE-ENTITY-BINDING und übersetzte HA-Metadaten.
+    Die Ladebedienung für zeitvariable und dynamische Tarife erfolgt
+    unter laden gemäß REQ-VUE-ELECTRICITY-TARIFF. ChargePlan enthält den
+    einzigen Hauptschalter für Netzladung. Die Karte Laderegeln enthält
+    die Bearbeitung. Tarifpreisfenster stehen ausschließlich unter Tarif
+    gemäß REQ-VUE-TARIFF-EDITOR. Native Entitäten und Services bleiben erhalten.
 
-    Die Unterseite Ladepause beginnt mit switch.grid_serving_enabled. Die Karte
-    Ladepause enthält in dieser Reihenfolge time.grid_serving_start,
-    time.grid_serving_end, sensor.grid_serving_forecast,
-    number.grid_serving_forecast_threshold und sensor.grid_serving_pause_status.
-    Danach folgen die zwölf Schalter grid_serving_month_1 bis
-    grid_serving_month_12 unter Aktive Monate. Die PV-Prognose verwendet
-    den dynamischen friendly_name und ihre kWh-Einheit; eine zusätzliche
-    Einstellungen-Karte wird nicht erzeugt.
+    Die Statuskarte der Ladepause zeigt switch.grid_serving_enabled als
+    Automatikschalter, die bestätigten Grenzen time.grid_serving_start und
+    time.grid_serving_end und einen Kurzstatus aus sensor.grid_serving_pause_status
+    ohne Wiederholung von Zeitspanne und Energiemengen. Nur ein bestätigtes
+    binary_sensor.grid_serving_active meldet eine laufende Pause.
+    sensor.grid_serving_forecast mit Tagesbezug und
+    number.grid_serving_forecast_threshold stehen als Wertepaar in kWh darunter.
+    Pausenregel → Bearbeiten ersetzt Zeitspanne und Schwelle durch die
+    Eingaben. Abweichende Entwürfe lassen die bestätigten Werte erkennbar.
+    Quelle und aktive Monate grid_serving_month_1 bis grid_serving_month_12
+    bleiben unabhängig davon zugänglich.
 
     Innerhalb der Ladepause kann ein Administrator die getrennte PV-Quelle
     grid_serving_pv_forecast_sensor explizit auswählen oder entfernen. Zulässig
@@ -3561,7 +3566,8 @@ requirement_vue_charging:
     zusammengefasst; verspätete Antworten dürfen den neueren Stand nicht ersetzen.
 
     Beide Monatsauswahlen sind zunächst eingeklappt und zeigen eine kompakte
-    Zusammenfassung der bestätigten aktiven Monate samt Anzahl. Nur
+    Zusammenfassung der bestätigten aktiven Monate. Nur bei einer Teilauswahl
+    oder unbekannten Monaten ergänzt die Anzahl die Zusammenfassung. Nur
     unmittelbar aufeinanderfolgende ausgewählte Monate werden zu Spannen
     zusammengefasst; Lücken bleiben sichtbar, etwa Januar, März–Mai, Oktober.
     Alle zwölf bestätigten on-Zustände erscheinen als Ganzjährig (EN: All year).
@@ -3653,9 +3659,8 @@ requirement_vue_charging:
     - "frontend/tests/charging.test.ts prüft vollständige Reihenfolge,
        alle zwölf übersetzten Monate und die Trennung von Ladepause und Zeitfenster."
     - "Die Ladeplanung erklärt geplante und laufende Aufträge, keinen Bedarf, Teilaufladung und fehlende Daten in DE/EN. Alle Zeiten und Zahlen stammen aus Sensorattributen; die Anzeige erzeugt keine eigenen Ladeaufträge."
-    - "frontend/tests/tariff-plan.test.ts prüft die gemeinsame Tarifpreisfenster-Karte:
-       Sie erscheint bei time_of_use in
-       Stromtarif und Bilanz; fixed, dynamic, disabled und eine
+    - "frontend/tests/tariff-plan.test.ts prüft die Tarifpreisfenster-Karte.
+       Sie erscheint bei time_of_use unter Tarif. Fixed, dynamic, disabled und eine
        fehlende Entity erzeugen keine Karte. DE/EN, alle acht Fenster,
        Mitternacht, Live-Fenster-/Tarifwechsel, Grundpreis, leere Fensterliste
        und Nichtverfügbarkeit sind ohne Serviceaufruf abgesichert."
@@ -3729,15 +3734,15 @@ requirement_vue_tariff_editor:
   title: "Tarifpreisfenster direkt im Dashboard bearbeiten und Preise in Cent anzeigen"
   status: done
   description: >
-    Die gemeinsame Tarifpreisfenster-Karte in Stromtarif und Bilanz
-    zeigt zunächst eine kompakte Übersicht. Im Stromtarif heißt sie
-    „Preise & Zeiten“, ansonsten „Dein Stromtarif“.
+    Die Karte „Preise & Zeiten“ unter Tarif beginnt mit einer kompakten
+    Übersicht. Der aktuelle Preis steht in der Statuskarte. Bei eindeutiger
+    Zuordnung entfällt die gleichlautende Standardpreiszeile oder die aktive
+    Zeitfensterzeile verweist mit „jetzt“ auf den angezeigten Preis.
     Gespeicherte tägliche Preiszeiten und Standardpreis sind direkt lesbar;
     günstigste Zeiten werden nur bei exakt zum Profil passenden Sensorattributen
     anhand der Backend-Markierung hervorgehoben. Nach einer Tarifänderung bis
     zur passenden Telemetrie erscheint ein Aktualisierungshinweis statt alter
-    Ladezeiten. Außerhalb der kompakten Variante bleibt der aktuelle Preis
-    sichtbar, vollständige Preistabelle und Auswahlregeln sind einklappbar.
+    Ladezeiten. Die Auswahlregeln sind einklappbar.
     Bearbeiten öffnet in dieser Reihenfolge normalen Strompreis, Zeiten mit
     anderem Preis und Vergütung für Solarstrom. Kurze Beispiele erklären ct/kWh,
     den Standardpreis außerhalb der Fenster und 0 bei fehlender Vergütung.
@@ -3848,31 +3853,28 @@ requirement_vue_electricity_tariff:
   title: "Gemeinsamer Stromtarif mit Tagespreisen und kompakter Bearbeitung"
   status: done
   description: >
-    Der Pfad laden bündelt Netzladung, Ladeplanung und eine Zusammenfassung
-    der Ladepause mit Link zu den Einstellungen. Die Ladepause bleibt auch
-    ohne Ladetarif sichtbar. Laden und Stromtarif
-    verwenden dieselbe Komponente. Beim Wechsel bleiben offene Bearbeitungen
-    und laufende Bestätigungen erhalten. Ohne geöffneten Tarifeditor zeigt
-    Laden keine Preiskarte und fordert keinen Tagespreisverlauf an.
+    Der Pfad laden zeigt den Status der Netzladung, den Automatikschalter
+    und den Ladeplan in der ersten Karte. Laderegeln bündelt Ladeweise,
+    bestätigte Zielwerte, zutreffende Grenzwerte, Monate und PV-Ertragsprognose.
+    Die Bedienelemente ersetzen beim Bearbeiten die Übersicht der Einstellungen.
+    Die Verknüpfung zur Ladepause bleibt auch ohne Ladetarif sichtbar.
+    Laden fordert keinen Tagespreisverlauf an.
 
-    Der Tab Tarif unter stromtarif zeigt ausschließlich den gespeicherten
-    aktiven Tariftyp. Tarif wechseln bietet Zeitvariabel und Dynamisch; erst
-    Übernehmen speichert die Auswahl. Der Hauptschalter Automatische Netzladung
-    ist von der Tarifauswahl unabhängig. Bei ausgeschalteter Automatik bleiben
-    Tarif, aktuelle Preise und Amortisationsbewertung aktiv. Der zeitvariable
-    Tarif und der dynamische Tarif verwenden zwei zusammengehörige Karten:
-    „Preise & Zeiten“ enthält Tarifkonfiguration, aktuellen Preis und
-    aufklappbaren Tagespreisverlauf; „Netzladung“ enthält Automatikschalter,
-    Ladeweise, bestätigte Zielwerte, dynamischen Ladestatus und
-    dauerhaft sichtbaren Ladeplan samt PV-Prognosewert. Die Tarifwahl steht separat
-    darüber.
+    Der Tab Tarif unter stromtarif zeigt den aktuellen Strompreis und die
+    Einspeisevergütung. Der bestätigte Tariftyp bestimmt die Bearbeitung
+    unter Preise & Zeiten. Tarif wechseln bietet Zeitvariabel und Dynamisch.
+    Erst Tarif übernehmen speichert die Auswahl. Preisverlauf öffnet die
+    Tageskurve. Der Hauptschalter bleibt unter Laden. Bei ausgeschalteter
+    Automatik bleiben Tarif, aktuelle Preise und Amortisationsbewertung aktiv.
+    Beide Tabs verwenden dieselbe Komponente. Beim direkten Wechsel bleiben
+    offene Bearbeitungen und laufende Bestätigungen erhalten.
     Beide Tarifarten bieten zusätzlich die Ladeweise ab fester Uhrzeit nach
     REQ-FIXED-TIME-GRID-CHARGE. Sie zeigt das eigene Netzladeziel und die
     globale SOC-Grenze sowie die wirksamen Netzlademonate; die irrelevante
     SOC-Startschwelle und Preisstrategie werden nicht als Startbedingungen
     dargestellt.
-    Im zeitvariablen Tarif heißt die Auswahl „Ladeart“. Unter „Automatische
-    Netzladung“ bietet der Editor „Speicherwirkungsgrad berücksichtigen“ mit
+    Im zeitvariablen Tarif heißt die Auswahl „Ladeart“. Unter „Laderegeln“
+    bietet der Editor „Speicherwirkungsgrad berücksichtigen“ mit
     anfangs 88 % und „Nur wenn rentabel“. Beide Optionen sind anfangs aus.
     „Nur wenn rentabel“ ist nur bei eingeschalteter Berücksichtigung der
     Speicherverluste auswählbar. Ausschalten des Wirkungsgrads entfernt das
@@ -3882,8 +3884,9 @@ requirement_vue_electricity_tariff:
     Profile mit ausgeschaltetem Wirkungsgrad bleibt die Rentabilitätsprüfung
     aus. Neue widersprüchliche Kombinationen lehnt der Tarif-WebSocket ab.
     Der Preis nach Speicherladung je entnommener kWh ist der Netzpreis geteilt
-    durch den aktivierten Wirkungsgrad (sonst 100 %). „Preise & Zeiten“ zeigt
-    ihn zum aktuellen Preis, je Preisfenster und zum Standardpreis.
+    durch den aktivierten Wirkungsgrad (sonst 100 %). Bei aktiviertem Wirkungsgrad zeigt die
+    Statuskarte den aktuellen Speicherpreis und „Preise & Zeiten“ ergänzt
+    ihn je weiterem Preisfenster und zum Standardpreis.
     „Nur wenn rentabel“ gibt bei allen vier automatischen Ladearten zusätzlich
     nur Zeiten frei, deren ungerundeter Speicherpreis strikt unter dem
     Standardpreis liegt. Gleichstand, ein höherer oder fehlender Vergleichspreis
@@ -3896,7 +3899,7 @@ requirement_vue_electricity_tariff:
     Der zeitvariable Tarif ergänzt „In allen Niedrigtarifen“ nach
     REQ-ALL-LOW-TARIFFS-CHARGE. Die Auswahl im dynamischen Tarif ist gesperrt.
     Ab 860 px nutzbarer Inhaltsbreite stehen die Karten nebeneinander, darunter
-    untereinander; DOM- und Tastaturreihenfolge bleiben Preise vor Netzladung.
+    untereinander. In der DOM- und Tastaturreihenfolge kommt der Status zuerst.
     Die Übersichten verwenden kurze Beschriftungen, Wertpaare und kompakte
     Zeilen statt nummerierter Einrichtungsschritte und mehrfacher Hinweise.
     Bedienflächen bleiben mindestens 44 px hoch, Checkbox-Labels mindestens
@@ -3969,11 +3972,12 @@ requirement_vue_electricity_tariff:
     veröffentlichte Messattribute behalten die genaue Beobachtungsdauer.
     Die Anzeige
     ergänzt ungültige aktuelle Messwerte nicht aus früheren Ladeplanwerten.
-    Aktuelle Prognose und Ladeentscheidung stehen in einem zusammenhängenden
-    Absatz unter einer einzigen Überschrift Ladeplanung. Die doppelte
-    Verbrauchsbeschreibung und die Zwischenüberschriften Aktuelle Entladeprognose
-    und Berechneter Ladeplan entfallen ebenso wie der allgemeine Hinweis zur
-    Schätzung und zu möglichen Verbrauchsänderungen (in DE und EN).
+    Bei einer eindeutigen geplanten Bedarfsladung mit aktueller Reichweite
+    vor dem PV-Start hebt die Karte den zusammenhängenden Zeitraum an einem
+    lokalen Kalendertag mit Datum und Ziel hervor. Darunter erscheinen
+    Reichweite mit Messbasis und erwarteter PV-Start. Bei kurzen Fenstern,
+    Tages- oder Zeitumstellung, unvollständigen oder widersprüchlichen Daten
+    erhält die ausführliche Beschreibung die nötigen Angaben.
     Eine gültige aktuelle Prognose ersetzt die wiederholte Verbrauchsbasis im
     Text des Plans. Liegt keine aktuelle Prognose vor, bleiben die bisherigen
     Verbrauchsangaben für geplante/laufende Aufträge erhalten; sie werden nicht
@@ -3991,16 +3995,15 @@ requirement_vue_electricity_tariff:
     Tarifpreise sind unabhängig von der Automatik. Bei eingeschaltetem
     Hauptschalter zählt die bestätigte Ladeweise. Das Ausschalten nur
     der verbrauchsabhängigen Planung erzeugt keinen Hauptschalter-Aus-Hinweis.
-    Im zeitvariablen Tarif ergänzt die Überschrift den bestätigten Bedarf:
+    Bei ausführlicher Anzeige ergänzt die Überschrift den bestätigten Bedarf:
     "Ladeplanung: Keine Ladung nötig" oder "Ladeplanung: Ladung voraussichtlich
     nötig". Nur der Zusatz nach dem Doppelpunkt ist grün bei fehlendem Bedarf
     beziehungsweise blau bei voraussichtlichem Ladebedarf. Beide Zustände
     bleiben durch den Text unabhängig von der Farbe unterscheidbar.
     Bei aktiver automatischer Netzladung mit festem Netzladeziel und
-    ausgeschaltetem Verbrauchsplan erklärt ein neutraler Zusatz den Start:
-    "Start im Niedertarif bei unter X % Akkustand" in DE und
-    entsprechend in EN. Bei 0 % lautet die Bedingung "bei 0 % Akkustand".
-    Die angezeigte Startschwelle stammt aus der bestätigten, verfügbaren Einstellung.
+    ausgeschaltetem Verbrauchsplan nennt der Status den Start im Niedertarif.
+    Die bestätigte Startschwelle steht einmal in den Laderegeln als
+    „Start nur unter“ oder bei 0 % als „Start bei“.
     Nach dem Wechsel zum festen Netzladeziel entfallen Bedarf, Abschluss und
     Startzeiten der zuvor gewählten verbrauchsbasierten Planung.
     Bei gemessenen 0 % und geplantem Start hat der vom Backend gemeldete
@@ -4103,11 +4106,9 @@ requirement_vue_electricity_tariff:
     Fehlermeldungen verwenden dieselbe Bezeichnung. Die globale Ladegrenze
     für alle Lademethoden heißt im Eingabefeld „Max SOC (%)“ (DE/EN)
     und bleibt davon ausdrücklich unterscheidbar.
-    Die Karte Netzladung zeigt bei fester Ladeweise „Start nur unter“, „Netzladeziel“
-    und „Max SOC“ in dieser Reihenfolge in einer Zeile. Die Beschriftungen
-    bleiben über den bestätigten Zahlwerten. Diese Anordnung gilt auch auf
-    schmalen Ansichten; bei Verbrauchsplanung entfällt die unwirksame
-    Startschwelle und Netzladeziel/Max SOC stehen nebeneinander. Fehlende
+    Die Laderegeln zeigen bei fester Ladeweise „Start nur unter“, „Netzladeziel“
+    und „Max SOC“ in dieser Reihenfolge als beschriftete Zeilen. Bei
+    Verbrauchsplanung entfällt die unwirksame Startschwelle. Fehlende
     globale Werte werden als nicht verfügbar angezeigt und spätere HA-
     Rückmeldungen aktualisieren alle SOC-Werte ohne Öffnen der Bearbeitung.
     Das Startfeld heißt in der Bearbeitung „Ladestart unter (%)“.
@@ -4115,6 +4116,9 @@ requirement_vue_electricity_tariff:
     Netzladeziel, globale Ladegrenze und Monate direkt sichtbar. Es gibt dort
     kein „Weitere Einstellungen“ und keine zusätzliche Aufklappaktion;
     auch die zwölf Monatsfelder stehen ohne „Ändern“ direkt zur Auswahl.
+    Während der gemeinsamen Übernahme sind die Monatsfelder gesperrt,
+    damit ein zweiter Klick nach einer Layoutänderung keinen Monat umschaltet.
+    Nach einem Fehler bleiben Entwürfe erhalten und die Monate wieder bedienbar.
     Lange Erklärungstexte, Auswahlbeschreibungen und „Laderegeln & Ausnahmen“
     entfallen. Der Hinweis zur vorübergehenden Kalibrierungsfreigabe bis 100 %
     wird in der Karte Netzladung nicht angezeigt. Die Kalibrierungsfunktion und ihre
@@ -4420,43 +4424,27 @@ requirement_vue_tariff_comparison:
 # ==============================================================================
 requirement_vue_savings:
   id: REQ-VUE-SAVINGS
-  title: "Vue-Amortisation, Tarifplan und native Recorder-Zeitraumauswertung (Issue #202)"
+  title: "Vue-Bilanz mit Zeitraumwahl, Amortisation und nativer Recorder-Auswertung (Issue #202)"
   status: done
   description: >
-    Die Bilanz unter ersparnis verwendet dieselbe Wirtschaftlichkeitsbilanz
-    und deren Recorder-Netto-Ersparnis. Er ersetzt die abgelöste
-    Lovelace-spezifische REQ-ECONOMICS-SAVINGS-DASHBOARD.
-    Die Blöcke erscheinen in der Reihenfolge Amortisation, Kalenderwerte,
-    Dein Stromtarif, freie Datumsauswahl mit Zeitraumwert und Balkendiagramm,
-    eingeklappte Berechnungshinweise und höchstens ein Wirtschaftsstatushinweis.
+    Die Bilanz unter ersparnis zeigt zuerst genau eine Netto-Ersparnis
+    aus der Recorder-Statistik mit Vorzeichen und Datumsangabe. Heute ist
+    vorausgewählt. Heute, Woche, Monat, Jahr und Zeitraum bilden eine
+    zugängliche Auswahl mit genau einem aktiven Eintrag. Nur Zeitraum
+    zeigt Datumsauswahl, Balkendiagramm und tabellarische Alternative.
+    Amortisation, eingeklappte Berechnungshinweise und höchstens ein
+    Wirtschaftsstatushinweis ergänzen das Ergebnis. Tarifdetails und
+    Tarifbearbeitung gehören ausschließlich in den Tab Tarif.
 
     binary_sensor.economics_investment_configured entscheidet über den
     Konfigurationshinweis bei off beziehungsweise die Amortisationsanzeige
     bei on. Dort erscheinen sensor.economics_amortization_progress als
-    blaue Fortschrittsanzeige, sensor.economics_remaining_to_payback,
+    Fortschrittsanzeige, sensor.economics_remaining_to_payback,
     der Vorlaufbetrag aus prior_result_eur von sensor.economics_roi,
     sensor.economics_net_savings und economics_started_at von
     sensor.economics_status. Fehlende optionale Entitäten erzeugen keine
-    leeren Zeilen. Geldbeträge erhalten zwei Nachkommastellen in EUR;
-    Tarifpreise und Einspeisevergütung zwei Nachkommastellen in ct/kWh.
+    leeren Zeilen. Geldbeträge erhalten zwei Nachkommastellen in EUR.
     Die interne Genauigkeit bleibt unverändert.
-
-    Die mit Stromtarif gemeinsam verwendete Karte „Dein Stromtarif“
-    (EN: Your electricity tariff) ist sichtbar, wenn die Attribute von
-    sensor.economics_current_import_price tariff_type=time_of_use melden oder
-    bei fehlenden Sensorattributen die gesicherte API diesen Tarif bestätigt.
-    windows, active_window, base_price_eur_kwh, feed_in_price_eur_kwh,
-    next_price_change_at und unavailable_reason sind die
-    Datenquelle für die laufende Tarifbewertung. Aktueller Preis und günstigste
-    Ladezeiten sind sichtbar; „Alle Preise ansehen“ öffnet alle bis zu acht
-    konfigurierten Fenster in der vom Sensor gelieferten Reihenfolge, auch über
-    Mitternacht und bei angrenzenden Grenzen. Die Preisregeln sind separat
-    einklappbar. Tarifwechsel werden live übernommen; ein fehlender
-    Preis wird weder zu Null noch zum gültigen aktiven Grundpreis umgedeutet.
-    Eine leere Fensterliste zeigt weiterhin die verfügbaren übrigen Tarifdaten.
-    Die gemeinsame Komponente führt keine Tarifberechnung aus.
-    Der ausklappbare Editor nach REQ-VUE-TARIFF-EDITOR schreibt das vollständige
-    Profil über eine gesicherte WebSocket-API in die HA-Options.
 
     sax_power/dashboard/statistics ist eine authentifizierte, nur lesende
     HA-WebSocket-Abfrage für die registrierte economics_net_savings-Entity
@@ -4500,8 +4488,8 @@ requirement_vue_savings:
     Verfügbarkeitshinweis. Der Chart besitzt Beschriftungen und eine
     tabellarische Alternative; Hinweise zur Datenbasis sind zunächst eingeklappt.
   acceptance_criteria:
-    - "frontend/tests/savings.test.ts prüft vollständige Blockreihenfolge,
-       Amortisations-/Tarif-Sichtbarkeit, Attribute, alle Statuszweige und Formatierung."
+    - "frontend/tests/savings.test.ts prüft Zeitraumwahl, einzelne Ergebnisanzeige,
+       Amortisation, fehlende Tarifduplikate, Statuszweige und Formatierung."
     - "tests/test_dashboard_statistics.py vergleicht beide Auswertungsformen
        direkt mit derselben echten Recorder-Datenbank bei gleichen Grenzen
        und gleicher Auflösung, auch für 23-/25-Stunden-Tage,

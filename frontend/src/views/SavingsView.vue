@@ -3,7 +3,7 @@ import MetricReading from "../components/MetricReading.vue";
 import DashboardIcon from "../components/DashboardIcon.vue";
 import { computed, inject, ref, useId, watch } from "vue";
 import { SAX_DASHBOARD_KEY } from "../ha";
-import TariffPlan from "../components/TariffPlan.vue";
+import StatusCard from "../components/StatusCard.vue";
 import {
   finiteValue,
   formatSavingsDate,
@@ -38,7 +38,6 @@ const text = computed(() =>
         range: "Freier Zeitraum",
         apply: "Zeitraum anzeigen",
         refresh: "Aktualisieren",
-        selected: "Netto-Ersparnis im gewählten Zeitraum",
         chart: "Verlauf im gewählten Zeitraum",
         table: "Werte als Tabelle",
         noData: "Für diesen Zeitraum sind keine Recorder-Daten vorhanden.",
@@ -88,7 +87,6 @@ const text = computed(() =>
         range: "Custom period",
         apply: "Show period",
         refresh: "Refresh",
-        selected: "Net savings in the selected period",
         chart: "Changes in the selected period",
         table: "Show values as a table",
         noData: "There are no Recorder data for this period.",
@@ -203,7 +201,51 @@ const statisticsError = computed(() =>
         ? text.value.noRecorder
         : null,
 );
-const periodKeys = ["day", "week", "month", "year"] as const;
+type Selection = "day" | "week" | "month" | "year" | "custom";
+const selection = ref<Selection>("day");
+const periods = computed(() =>
+  german.value
+    ? {
+        day: "Heute",
+        week: "Woche",
+        month: "Monat",
+        year: "Jahr",
+        custom: "Zeitraum",
+      }
+    : {
+        day: "Today",
+        week: "Week",
+        month: "Month",
+        year: "Year",
+        custom: "Custom",
+      },
+);
+const result = computed(() => {
+  const data = statistics.data.value;
+  if (!data) return null;
+  return selection.value === "custom"
+    ? data.selected.change
+    : data.periods[selection.value].change;
+});
+const periodLabel = computed(() => {
+  const data = statistics.data.value;
+  if (!data) return "";
+  if (selection.value === "custom") {
+    const { start_date: start, end_date: end } = data.selected;
+    return start === end
+      ? dateLabel(start)
+      : dateLabel(start) + " – " + dateLabel(end);
+  }
+  if (selection.value === "day") return dateLabel(data.today);
+  const start = formatSavingsDate(
+    data.periods[selection.value].start,
+    props.hass,
+    { dateStyle: "medium" },
+  );
+  if (!start) return text.value[selection.value];
+  const end = dateLabel(data.today);
+  return start === end ? end : start + " – " + end;
+});
 const buckets = computed(() => statistics.data.value?.selected.buckets ?? []);
 const chartElement = ref<SVGSVGElement | null>(null);
 const chartWidth = ref(720);
@@ -285,111 +327,144 @@ const chartDate = (value: string) =>
 
 <template>
   <div class="savings-view">
-    <div class="savings-overview">
-      <section
-        v-if="configured?.available && configured.state?.state === 'off'"
-        class="sax-card savings-card savings-payback"
-        :aria-labelledby="`${id}-investment`"
-      >
-        <h2 class="card-heading" :id="`${id}-investment`">
-          <DashboardIcon name="savings" badge />{{ text.payback }}
-        </h2>
-        <p>{{ text.investment }}</p>
-      </section>
-      <section
-        v-else-if="
-          configured?.available &&
-          configured.state?.state === 'on' &&
-          (progress || remaining || roi || net || status)
-        "
-        class="sax-card savings-card savings-payback"
-        :aria-labelledby="`${id}-payback`"
-      >
-        <h2 class="card-heading" :id="`${id}-payback`">
-          <DashboardIcon name="savings" badge />{{ text.payback }}
-        </h2>
-        <div v-if="progress" class="savings-progress">
-          <h3 :id="`${id}-progress`">{{ progress.name }}</h3>
-          <p class="savings-large">
-            {{
-              progressValue === null
-                ? text.unavailable
-                : `${formatSavingsNumber(progressValue, hass)} %`
-            }}
-          </p>
-          <div
-            class="savings-progress__track"
-            :role="progressBounded === null ? undefined : 'meter'"
-            :aria-labelledby="`${id}-progress`"
-            :aria-valuemin="progressBounded === null ? undefined : 0"
-            :aria-valuemax="progressBounded === null ? undefined : 100"
-            :aria-valuenow="progressBounded ?? undefined"
-          >
-            <span
-              v-if="progressBounded !== null"
-              :style="{ width: `${progressBounded}%` }"
-            ></span>
-          </div>
-        </div>
-        <dl v-if="remaining || roi || net || status" class="savings-rows">
-          <div v-if="remaining">
-            <dt>{{ remaining.name }}</dt>
-            <dd>
-              {{ money(remaining.available ? remaining.state?.state : null) }}
-            </dd>
-          </div>
-          <div v-if="roi">
-            <dt>{{ text.prior }}</dt>
-            <dd>
-              {{
-                money(
-                  roi.available
-                    ? (roi.state?.attributes.prior_result_eur ??
-                        roi.state?.attributes.prior_result_eur_formatted)
-                    : null,
-                )
-              }}
-            </dd>
-          </div>
-          <div v-if="net">
-            <dt>{{ text.net }}</dt>
-            <dd>{{ money(net.available ? net.state?.state : null) }}</dd>
-          </div>
-          <div v-if="status">
-            <dt>{{ text.started }}</dt>
-            <dd>
-              {{
-                timestamp(
-                  status.available
-                    ? status.state?.attributes.economics_started_at
-                    : null,
-                )
-              }}
-            </dd>
-          </div>
-        </dl>
-      </section>
-      <section v-if="net" class="savings-periods" :aria-label="text.periods">
-        <article
-          v-for="period in periodKeys"
-          :key="period"
-          class="sax-card savings-card"
-        >
-          <h2>{{ text[period] }}</h2>
+    <div class="status-layout">
+      <StatusCard v-if="net" icon="balance" :title="text.net">
+        <div aria-live="polite">
           <MetricReading
-            class="savings-large"
+            class="status-metric"
+            :class="{ 'savings-negative': result !== null && result < 0 }"
             :value="
               statistics.loading.value
                 ? '…'
-                : money(statistics.data.value?.periods[period].change)
+                : (result !== null && result > 0 ? '+' : '') + money(result)
             "
           />
-        </article>
-      </section>
+          <div v-if="periodLabel" class="status-caption savings-selected-dates">
+            <DashboardIcon name="calendar" />{{ periodLabel }}
+          </div>
+          <p v-if="statistics.loading.value" role="status">
+            {{ text.loading }}
+          </p>
+          <p v-else-if="statisticsError" role="alert">{{ statisticsError }}</p>
+          <p v-else-if="result === null">{{ text.noData }}</p>
+        </div>
+        <template #facts>
+          <div class="savings-periods" role="group" :aria-label="text.periods">
+            <button
+              v-for="(label, key) in periods"
+              :key="key"
+              type="button"
+              :aria-pressed="selection === key"
+              @click="selection = key"
+            >
+              {{ label }}
+            </button>
+          </div>
+        </template>
+      </StatusCard>
+      <div class="savings-overview status-stack">
+        <section
+          v-if="configured?.available && configured.state?.state === 'off'"
+          class="sax-card savings-card savings-payback"
+          :aria-labelledby="`${id}-investment`"
+        >
+          <h2 class="card-heading" :id="`${id}-investment`">
+            <DashboardIcon name="savings" badge />{{ text.payback }}
+          </h2>
+          <p>{{ text.investment }}</p>
+        </section>
+        <section
+          v-else-if="
+            configured?.available &&
+            configured.state?.state === 'on' &&
+            (progress || remaining || roi || net || status)
+          "
+          class="sax-card savings-card savings-payback"
+          :aria-labelledby="`${id}-payback`"
+        >
+          <h2 class="card-heading" :id="`${id}-payback`">
+            <DashboardIcon name="savings" badge />{{ text.payback }}
+          </h2>
+          <div v-if="progress" class="savings-progress">
+            <h3 class="savings-sr-only" :id="`${id}-progress`">
+              {{ progress.name }}
+            </h3>
+            <p class="savings-large">
+              {{
+                progressValue === null
+                  ? text.unavailable
+                  : `${formatSavingsNumber(progressValue, hass)} %`
+              }}
+            </p>
+            <div
+              class="savings-progress__track"
+              :role="progressBounded === null ? undefined : 'meter'"
+              :aria-labelledby="`${id}-progress`"
+              :aria-valuemin="progressBounded === null ? undefined : 0"
+              :aria-valuemax="progressBounded === null ? undefined : 100"
+              :aria-valuenow="progressBounded ?? undefined"
+            >
+              <span
+                v-if="progressBounded !== null"
+                :style="{ width: `${progressBounded}%` }"
+              ></span>
+            </div>
+          </div>
+          <dl v-if="remaining || roi || net || status" class="savings-rows">
+            <div v-if="remaining">
+              <dt>{{ remaining.name }}</dt>
+              <dd>
+                {{ money(remaining.available ? remaining.state?.state : null) }}
+              </dd>
+            </div>
+            <div v-if="roi">
+              <dt>{{ text.prior }}</dt>
+              <dd>
+                {{
+                  money(
+                    roi.available
+                      ? (roi.state?.attributes.prior_result_eur ??
+                          roi.state?.attributes.prior_result_eur_formatted)
+                      : null,
+                  )
+                }}
+              </dd>
+            </div>
+            <div v-if="net">
+              <dt>
+                {{
+                  german
+                    ? "Netto seit Bilanzbeginn"
+                    : "Net since accounting started"
+                }}
+              </dt>
+              <dd>{{ money(net.available ? net.state?.state : null) }}</dd>
+            </div>
+            <div v-if="status">
+              <dt>{{ text.started }}</dt>
+              <dd>
+                {{
+                  timestamp(
+                    status.available
+                      ? status.state?.attributes.economics_started_at
+                      : null,
+                  )
+                }}
+              </dd>
+            </div>
+          </dl>
+        </section>
+        <details class="sax-card savings-card savings-explanation">
+          <summary>{{ text.explain }}</summary>
+          <p>{{ text.netHint }}</p>
+          <p>{{ text.calendarHint }}</p>
+          <p>{{ text.rangeHint }}</p>
+        </details>
+      </div>
     </div>
-    <TariffPlan :hass="hass" class="savings-tariff" />
     <section
       v-if="net"
+      v-show="selection === 'custom'"
       class="sax-card savings-card savings-range"
       :aria-labelledby="`${id}-range`"
     >
@@ -427,17 +502,7 @@ const chartDate = (value: string) =>
           {{ text.refresh }}
         </button>
       </form>
-      <p v-if="statistics.loading.value" role="status">{{ text.loading }}</p>
-      <p v-else-if="statisticsError" role="alert">{{ statisticsError }}</p>
-      <template v-else-if="statistics.data.value">
-        <p class="savings-selected-dates">
-          {{ dateLabel(statistics.data.value.selected.start_date) }} –
-          {{ dateLabel(statistics.data.value.selected.end_date) }}
-        </p>
-        <h3>{{ text.selected }}</h3>
-        <p class="savings-large">
-          {{ money(statistics.data.value.selected.change) }}
-        </p>
+      <template v-if="statistics.data.value">
         <h3 :id="`${id}-chart`">{{ text.chart }}</h3>
         <p class="savings-chart-hint">{{ text.chartHint }}</p>
         <template v-if="hasChart">
@@ -515,23 +580,13 @@ const chartDate = (value: string) =>
           </details>
         </template>
         <p
-          v-if="!hasChart || statistics.data.value.selected.change === null"
+          v-if="!hasChart && statistics.data.value.selected.change !== null"
           class="savings-empty"
         >
-          {{
-            statistics.data.value.selected.change === null
-              ? text.noData
-              : text.noChartData
-          }}
+          {{ text.noChartData }}
         </p>
       </template>
     </section>
-    <details class="sax-card savings-card savings-explanation">
-      <summary>{{ text.explain }}</summary>
-      <p>{{ text.netHint }}</p>
-      <p>{{ text.calendarHint }}</p>
-      <p>{{ text.rangeHint }}</p>
-    </details>
     <p
       v-if="statusMessage && dashboard?.ready.value"
       class="sax-card savings-card savings-status"
@@ -545,12 +600,57 @@ const chartDate = (value: string) =>
 <style>
 .savings-view {
   display: grid;
-  gap: 20px;
-  margin-top: 12px;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
-.savings-overview {
-  display: contents;
+.savings-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.savings-negative {
+  color: var(--error-color, #b53525);
+}
+.savings-card.savings-explanation {
+  padding: 10px 18px;
+}
+.savings-periods {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: 3px;
+}
+.savings-periods button {
+  min-height: 44px;
+  min-width: 44px;
+  flex: auto;
+  padding: 6px;
+  border-radius: 10px;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 550;
+}
+.savings-periods button:hover {
+  background: var(--sax-surface);
+}
+.savings-periods button[aria-pressed="true"] {
+  background: #006e5c;
+  color: #fff;
+}
+@container status (max-width:380px) {
+  .status-card--balance .status-card__facts {
+    padding: 9px;
+  }
+  .savings-periods button {
+    font-size: 14px;
+    padding: 3px;
+  }
 }
 .savings-card {
   min-width: 0;
@@ -611,21 +711,6 @@ const chartDate = (value: string) =>
   margin: 0;
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-.savings-periods {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-  gap: 16px;
-}
-.savings-periods .savings-large {
-  display: block;
-  letter-spacing: -0.03em;
-  margin-bottom: 0;
-}
-.savings-periods h2 {
-  color: var(--sax-muted, var(--secondary-text-color, #556b70));
-  margin-bottom: 6px;
-  font-size: 16px;
 }
 .savings-table-scroll {
   overflow-x: auto;
@@ -724,27 +809,6 @@ const chartDate = (value: string) =>
   line-height: 1.6;
 }
 @container sax-content (min-width: 860px) {
-  .savings-view {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: 16px;
-    margin-top: 16px;
-  }
-  .savings-view > * {
-    grid-column: 1 / -1;
-  }
-  .savings-overview {
-    display: grid;
-    gap: 16px;
-    min-width: 0;
-  }
-  .savings-overview:empty {
-    display: none;
-  }
-  .savings-view:has(> .savings-overview > section):has(> .savings-tariff)
-    > :is(.savings-overview, .savings-tariff) {
-    grid-column: auto;
-  }
   .savings-card {
     padding: 18px;
   }
@@ -782,24 +846,6 @@ const chartDate = (value: string) =>
     flex-shrink: 0;
     max-width: 58%;
   }
-  .savings-periods {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-  }
-  .savings-view:has(> .savings-tariff) .savings-periods {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .savings-periods .savings-card {
-    padding: 14px 16px;
-  }
-  .savings-periods h2 {
-    margin-bottom: 6px;
-    font-size: 14px;
-  }
-  .savings-periods .savings-large {
-    margin-bottom: 0;
-    font-size: 22px;
-  }
   .savings-table th,
   .savings-table td {
     padding: 7px 8px;
@@ -811,9 +857,6 @@ const chartDate = (value: string) =>
     flex: 0 1 220px;
     gap: 6px;
   }
-  .savings-range .savings-selected-dates {
-    margin-bottom: 8px;
-  }
   .savings-range .savings-chart-hint {
     margin-top: 0;
     margin-bottom: 8px;
@@ -823,9 +866,6 @@ const chartDate = (value: string) =>
   }
 }
 @media (max-width: 600px) {
-  .savings-view {
-    gap: 16px;
-  }
   .savings-card {
     padding: 20px;
   }

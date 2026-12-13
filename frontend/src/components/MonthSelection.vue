@@ -6,6 +6,8 @@ import { SAX_DASHBOARD_KEY } from "../ha";
 const props = defineProps<{
   entityKeys: readonly string[];
   alwaysExpanded?: boolean;
+  // REQ-VUE-CHARGING: feedback can move month tiles under a second Apply click.
+  disabled?: boolean;
 }>();
 const dashboard = inject(SAX_DASHBOARD_KEY);
 const expanded = ref(false);
@@ -141,7 +143,14 @@ const readOnlyMonths = computed(() =>
         aria-atomic="true"
       >
         <p class="month-selection__summary">{{ summary }}</p>
-        <p class="month-selection__count">{{ count }}</p>
+        <p
+          v-if="
+            unknownMonths.length || (selectedCount > 0 && selectedCount < 12)
+          "
+          class="month-selection__count"
+        >
+          {{ count }}
+        </p>
       </div>
       <button
         v-if="!alwaysExpanded"
@@ -195,6 +204,7 @@ const readOnlyMonths = computed(() =>
         <fieldset
           v-for="quarter in quarters"
           :key="quarter.index"
+          :disabled="disabled"
           class="month-selection__quarter"
         >
           <legend>{{ quarter.name }}</legend>

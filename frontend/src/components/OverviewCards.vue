@@ -6,7 +6,7 @@ import {
   formatSavingsNumber,
   useSavingsStatistics,
 } from "../savings";
-import { timeSeconds } from "../time";
+import { displayTime } from "../time";
 import type { HomeAssistant } from "../types";
 import { useBatteryStyle } from "../batteryStyle";
 import EntityGauge from "./EntityGauge.vue";
@@ -176,11 +176,7 @@ const flow = computed(() => {
     .join(" · ");
 });
 function clock(entity: DashboardEntity | null) {
-  const value = entity?.available ? entity.state?.state : undefined;
-  if (!value || timeSeconds(value) === null) return null;
-  return value.endsWith(":00") && value.length === 8
-    ? value.slice(0, 5)
-    : value;
+  return displayTime(entity?.available ? entity.state?.state : undefined);
 }
 const pauseTime = computed(() => {
   const enabled = pause.value?.available ? pause.value.state?.state : null;

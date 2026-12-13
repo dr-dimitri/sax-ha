@@ -267,19 +267,31 @@ afterEach(() => {
 });
 
 describe("REQ-VUE-SAVINGS: economics view", () => {
-  it("shows payback, calendar periods and tariffs with signed full-precision values", async () => {
+  it("shows a single selected balance and keeps tariff editing on Tariff", async () => {
     const { root, callWS, callService } = await mount();
-    expect(
-      [...root.querySelectorAll("h2")].map((element) => element.textContent),
-    ).toEqual([
-      "Amortisation",
-      "Heute bisher",
-      "Diese Woche bisher",
-      "Dieser Monat bisher",
-      "Dieses Jahr bisher",
-      "Dein Stromtarif",
-      "Freier Zeitraum",
+    expect(root.querySelector(".tariff-plan")).toBeNull();
+    const periods = [
+      ...root.querySelectorAll<HTMLButtonElement>(".savings-periods button"),
+    ];
+    expect(periods.map((btn) => btn.textContent)).toEqual([
+      "Heute",
+      "Woche",
+      "Monat",
+      "Jahr",
+      "Zeitraum",
     ]);
+    for (const period of periods) {
+      period.click();
+      await flush();
+      expect(root.querySelectorAll("[aria-pressed=true]")).toHaveLength(1);
+      expect(period.getAttribute("aria-pressed")).toBe("true");
+      expect(root.querySelector(".status-metric")?.textContent).toContain(
+        "-2,13 €",
+      );
+      expect(
+        root.querySelector<HTMLElement>(".savings-range")!.style.display,
+      ).toBe(period === periods.at(-1) ? "" : "none");
+    }
     expect(root.textContent).toContain("750,01 €");
     expect(root.textContent).toContain("262,45 €");
     expect(root.textContent).toContain("-12,35 €");
@@ -357,34 +369,6 @@ describe("REQ-VUE-SAVINGS: economics view", () => {
     expect(root.querySelectorAll(".savings-rows > div")).toHaveLength(0);
     expect(root.querySelectorAll("article, form")).toHaveLength(0);
     expect(callWS).not.toHaveBeenCalled();
-  });
-  it("updates TOU attributes live and never marks a missing price as an active base tariff", async () => {
-    const { root, update } = await mount();
-    expect(root.textContent).toContain("25,68 ct/kWh");
-    expect(root.textContent).toContain("8,00 ct/kWh");
-    expect(root.textContent).toContain("29.03.2026, 12:00");
-    expect(root.querySelectorAll(".tariff-plan__current")).toHaveLength(1);
-    await update("economics_current_import_price", "unavailable", {
-      ...attrs.economics_current_import_price,
-      active_window: null,
-      base_price_eur_kwh: null,
-      feed_in_price_eur_kwh: null,
-      unavailable_reason: "missing_base_price",
-    });
-    expect(root.querySelectorAll(".tariff-plan__current")).toHaveLength(0);
-    expect(root.textContent).toContain("missing_base_price");
-    expect(root.textContent).not.toContain("0,00 ct/kWh");
-    await update("economics_current_import_price", ".35", {
-      ...attrs.economics_current_import_price,
-      active_window: null,
-    });
-    expect(root.querySelector(".tariff-plan__current")?.textContent).toContain(
-      "Standardpreis",
-    );
-    await update("economics_current_import_price", ".35", {
-      tariff_type: "fixed",
-    });
-    expect(root.textContent).not.toContain("Dein Stromtarif");
   });
   it("shows an honest empty Recorder result and keeps zero distinct from missing", async () => {
     const { root } = await mount({ response: result(null) });
@@ -468,25 +452,14 @@ describe("REQ-VUE-SAVINGS: economics view", () => {
     );
   });
 
-  it.each(["", "NaN", "Infinity", "not-a-price"])(
-    "does not mark the base tariff active for an invalid price %s",
-    async (price) => {
-      const { root, update } = await mount();
-      await update("economics_current_import_price", price, {
-        ...attrs.economics_current_import_price,
-        active_window: null,
-      });
-      expect(root.querySelector(".tariff-plan__current")).toBeNull();
-      expect(root.textContent).toContain(
-        "Derzeit ist kein aktueller Strompreis verfügbar",
-      );
-    },
-  );
   it("keeps date drafts from changing values and ignores late results for an old selection", async () => {
     const { root, pending, callWS } = await mount({ defer: true });
     pending[0].resolve(result());
     await flush();
     const input = root.querySelector<HTMLInputElement>('input[type="date"]')!;
+    root
+      .querySelector<HTMLButtonElement>(".savings-periods button:last-child")!
+      .click();
     input.value = "2026-03-01";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await flush();
@@ -612,15 +585,15 @@ describe("REQ-VUE-SAVINGS: economics view", () => {
   });
   it("formats English copy and respects HA timezone and decimal preferences", async () => {
     const { root, hass } = await mount({ language: "en-GB" });
-    expect(root.textContent).toContain("Today so far");
-    expect(root.textContent).toContain("25.68 ct/kWh");
-    expect(root.textContent).toContain("29 Mar 2026, 12:00");
+    expect(root.textContent).toContain("Today");
+    expect(root.textContent).toContain("-2.13 €");
+    expect(root.textContent).toContain("29 Mar 2026");
     hass.value = {
       ...hass.value,
       locale: { ...hass.value.locale, number_format: "decimal_comma" },
     };
     await flush();
-    expect(root.textContent).toContain("25,68 ct/kWh");
+    expect(root.textContent).toContain("-2,13 €");
   });
 });
 

@@ -520,7 +520,18 @@ async function submit(): Promise<void> {
     <p :id="`${id}-time-hint`" class="time-window-control__hint">
       {{ text.timeHint }}
     </p>
-    <p :id="`${id}-confirmed`" class="time-window-control__confirmed">
+    <p
+      :id="`${id}-confirmed`"
+      class="time-window-control__confirmed"
+      :class="{
+        'time-window-control__sr-only':
+          available &&
+          !dirty &&
+          !pending &&
+          !awaiting &&
+          !confirmedLabel.match(/:\d\d:\d\d/),
+      }"
+    >
       {{ text.confirmed }}: {{ confirmedLabel }}
     </p>
     <div

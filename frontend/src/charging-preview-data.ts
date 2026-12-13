@@ -20,11 +20,11 @@ export function chargingSample(language = "de"): {
   const metadata: DashboardEntityMetadata[] = [];
   const states: Record<string, HassEntity> = {};
   for (const [domain, values] of Object.entries(translations)) {
-    if (domain === "binary_sensor") continue;
     for (const [key, translation] of Object.entries(values) as [
       string,
       Translation,
     ][]) {
+      if (domain === "binary_sensor" && key !== "grid_serving_active") continue;
       if (
         key !== "max_soc" &&
         key !== "charging_pv_forecast" &&
@@ -43,10 +43,10 @@ export function chargingSample(language = "de"): {
         key,
         name: key === "grid_serving_forecast" ? null : translation.name,
         states: translation.state ?? {},
-        can_control: domain !== "sensor",
+        can_control: domain !== "sensor" && domain !== "binary_sensor",
       };
       metadata.push(item);
-      let state = "on";
+      let state = domain === "binary_sensor" ? "off" : "on";
       let attributes: Record<string, unknown> = {};
       if (domain === "time")
         state = key.endsWith("start") ? "22:00:00" : "06:00:00";

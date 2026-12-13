@@ -6,6 +6,7 @@ test("time window keeps partial hours, validates the named field and normalizes 
   page,
 }) => {
   await page.goto("/sax-power-vue/netzdienliches-laden");
+  await page.locator("sax-power-vue-panel .pause-edit").click();
   const window = page.locator("sax-power-vue-panel .time-window-control");
   const fields = window.locator("input");
   const start = fields.nth(0);
@@ -85,6 +86,7 @@ for (const notification of ["change", "blur", "submit"] as const) {
     page,
   }) => {
     await page.goto("/sax-power-vue/netzdienliches-laden");
+    await page.locator("sax-power-vue-panel .pause-edit").click();
     const window = page.locator("sax-power-vue-panel .time-window-control");
     await window.locator("input").evaluateAll((fields, event) => {
       for (const [index, field] of fields.entries()) {

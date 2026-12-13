@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import StatusCard from "../components/StatusCard.vue";
+import MetricReading from "../components/MetricReading.vue";
+import PauseLink from "../components/PauseLink.vue";
+import { useStoragePrices } from "../storage-prices";
 import DashboardIcon from "../components/DashboardIcon.vue";
 import EditorActions from "../components/EditorActions.vue";
 import {
@@ -39,6 +43,13 @@ const tariffPath = computed(
   () => `${props.basePath ?? "/sax-power-vue"}/stromtarif`,
 );
 const dashboard = inject(SAX_DASHBOARD_KEY);
+const storage = useStoragePrices(dashboard);
+const pausePath = computed(
+  () => (props.basePath ?? "/sax-power-vue") + "/netzdienliches-laden",
+);
+const comparePath = computed(
+  () => (props.basePath ?? "/sax-power-vue") + "/tarifvergleich",
+);
 const german = computed(() => dashboard?.language.value === "de");
 const text = computed(() =>
   german.value
@@ -115,8 +126,6 @@ const text = computed(() =>
         pvReadError: "Ertragswert derzeit nicht abrufbar",
         noPv: "Nicht eingerichtet",
         gross: "Alle Preise brutto in ct/kWh.",
-        activationOff: "Keine automatische Ladung aus dem Netz.",
-        activationOn: "Lädt, sobald die Ladebedingungen erfüllt sind.",
         editFirst: "Beende die Bearbeitung, um die Automatik zu schalten.",
         chart: "Preisverlauf",
         plannedPv: "Im Ladeplan angerechnete PV-Energie",
@@ -220,8 +229,6 @@ const text = computed(() =>
         pvReadError: "Yield data currently unavailable",
         noPv: "Not configured",
         gross: "All prices include tax and use ct/kWh.",
-        activationOff: "No automatic charging from the grid.",
-        activationOn: "Charges when the configured conditions are met.",
         editFirst: "Finish editing before switching automatic charging.",
         chart: "Price chart",
         plannedPv: "Solar energy accounted for in the charging plan",
@@ -280,17 +287,6 @@ const connected = computed(
 );
 const canConfigure = computed(
   () => profile.value?.can_configure === true && connected.value,
-);
-const pauseRows = computed(() =>
-  (
-    [
-      ["sensor", "grid_serving_pause_status"],
-      ["time", "grid_serving_start"],
-      ["time", "grid_serving_end"],
-      ["sensor", "grid_serving_forecast"],
-      ["number", "grid_serving_forecast_threshold"],
-    ] as const
-  ).filter(([domain, key]) => dashboard?.entity(domain, key)),
 );
 const activeName = computed(() =>
   active.value === "dynamic"
@@ -372,13 +368,15 @@ onBeforeUnmount(() => {
 const editorOpen = computed(
   () => priceEditing.value || touEditing.value || chargingOpen.value,
 );
-// REQ-VUE-ELECTRICITY-TARIFF: Keep an open tariff draft accessible across both entries.
-const showPrices = computed(
+// REQ-VUE-ELECTRICITY-TARIFF: keep drafts mounted across tab changes,
+// but request price series only while the tariff itself is visible.
+const showPrices = computed(() => !props.chargingOnly);
+const priceDraft = computed(
   () =>
-    !props.chargingOnly ||
     priceEditing.value ||
     touEditing.value ||
-    changing.value,
+    changing.value ||
+    pendingOperation.value !== null,
 );
 const currentPrice = computed(() =>
   formatSavingsNumber(
@@ -569,13 +567,32 @@ const dynamicSource = computed(() => {
     ? (props.hass?.states[source]?.attributes.friendly_name ?? source)
     : text.value.unset;
 });
-const dynamicFeed = computed(() =>
+const confirmedFeed = computed(() =>
   formatSavingsNumber(
-    profile.value?.profiles?.dynamic.feed_in_price_ct_kwh,
+    active.value === "dynamic"
+      ? profile.value?.profiles?.dynamic.feed_in_price_ct_kwh
+      : profile.value?.feed_in_price_ct_kwh,
     props.hass,
     2,
   ),
 );
+// Only label the standard price when no window carries that same rate.
+const standardPrice = computed(() => {
+  const cents = series.value?.current_price_ct_kwh;
+  return (
+    currentPrice.value !== null &&
+    active.value === "time_of_use" &&
+    cents != null &&
+    profile.value?.base_price_ct_kwh === cents &&
+    !profile.value.windows.some((w) => w.price_ct_kwh === cents)
+  );
+});
+const storedPrice = computed(() => {
+  const price = storage.current.value;
+  return price && price.import_ct_kwh === series.value?.current_price_ct_kwh
+    ? formatSavingsNumber(price.stored_ct_kwh, props.hass, 2)
+    : null;
+});
 const pvForecast = computed(() => {
   const source =
     active.value === "dynamic"
@@ -942,568 +959,534 @@ async function applyCharging(): Promise<void> {
 </script>
 <template>
   <div class="electricity-tariff-view">
-    <section class="sax-card electricity-card electricity-tariff-bar">
-      <div class="electricity-tariff-bar__row">
-        <div class="electricity-active">
-          <DashboardIcon name="tariff" class="active-tariff-icon" /><span>{{
-            text.active
-          }}</span
-          ><strong>{{ activeName }}</strong>
-          <a
-            v-if="!showPrices"
-            class="section-link"
-            :href="tariffPath"
-            @click="$emit('navigate', $event, tariffPath)"
-            >{{ german ? "Zum Stromtarif" : "View tariff"
-            }}<DashboardIcon name="next"
-          /></a>
-          <button
-            v-else
-            type="button"
-            :disabled="!canConfigure || pending || editorOpen"
-            :aria-expanded="changing"
-            @click="beginChoice"
-          >
-            {{ text.change }}
-          </button>
-        </div>
-      </div>
-      <form
-        v-if="changing"
-        class="electricity-choice"
-        :aria-busy="pendingOperation === 'applying'"
-        @submit.prevent="applyChoice"
+    <div
+      v-if="showPrices || priceDraft"
+      v-show="showPrices"
+      class="electricity-columns status-layout"
+    >
+      <StatusCard
+        v-if="known"
+        icon="tariff"
+        :title="german ? 'Strompreis jetzt' : 'Electricity price now'"
       >
-        <fieldset :disabled="pending || !connected">
-          <legend class="electricity-sr-only">{{ text.active }}</legend>
-          <label v-for="type in ['time_of_use', 'dynamic'] as const" :key="type"
-            ><input
-              v-model="selected"
-              type="radio"
-              name="electricity-tariff"
-              :value="type"
-            /><span
-              ><strong>{{
-                type === "time_of_use" ? text.tou : text.dynamic
-              }}</strong
-              ><small>{{
-                type === "time_of_use" ? text.touHint : text.dynamicHint
-              }}</small></span
-            ></label
-          >
-        </fieldset>
-        <p>{{ text.chooseHint }}</p>
-        <p v-if="incompleteSelection" role="status">{{ text.incomplete }}</p>
-        <EditorActions class="electricity-actions">
-          <button type="submit" :disabled="pending || !connected || conflict">
-            {{
-              pendingOperation === "applying" ? text.applying : text.apply
-            }}</button
-          ><button
-            type="button"
-            :disabled="pending"
-            @click="
-              changing = false;
-              error = null;
-            "
-          >
-            {{ text.cancel }}
-          </button>
-        </EditorActions>
-      </form>
-      <p
-        v-if="pendingOperation"
-        class="electricity-operation-status"
-        role="status"
-        aria-live="polite"
-      >
-        {{ text[pendingOperation] }}
-      </p>
-      <p
-        v-if="error && !priceErrorField && errorOwner !== 'activation'"
-        role="alert"
-        class="electricity-error"
-      >
-        {{ error }}
-      </p>
-      <button
-        v-if="conflict && errorOwner !== 'activation'"
-        type="button"
-        :disabled="pending || !connected"
-        @click="reload"
-      >
-        {{ text.reload }}
-      </button>
-      <p v-if="changed" role="status">{{ text.saved }}</p>
-      <p v-if="externalTariffChange" role="status">{{ text.tariffChanged }}</p>
-      <p v-if="!profile && !error" role="status">{{ text.loading }}</p>
-    </section>
-    <div v-if="known || (!showPrices && profile)" class="electricity-columns">
-      <section
-        v-if="showPrices"
-        class="sax-card electricity-card electricity-price-card"
-        :aria-label="text.prices"
-      >
-        <TariffPlan
-          v-if="active === 'time_of_use'"
-          :hass="hass"
-          compact
-          @editing="touEditing = $event"
-          @saved="loadSeries"
-        >
-          <template #current-price
-            ><div class="electricity-current">
-              <span class="electricity-muted"
-                >{{ text.price }} · {{ text.current }}</span
-              >
-              <p class="electricity-current-price">
-                {{ currentPrice ?? text.unavailable
-                }}<span v-if="currentPrice !== null"> ct/kWh</span>
-              </p>
-            </div></template
-          >
-        </TariffPlan>
-        <section
-          v-else-if="active === 'dynamic'"
-          class="electricity-card electricity-prices"
-          :aria-busy="
-            pendingOperation === 'loading' || pendingOperation === 'saving'
+        <MetricReading
+          class="status-metric electricity-current-price"
+          :value="
+            currentPrice !== null ? currentPrice + ' ct/kWh' : text.unavailable
           "
-        >
-          <header>
-            <div>
-              <h2 class="card-heading">
-                <DashboardIcon name="tariff" badge />{{ text.prices }}
-              </h2>
-            </div>
-            <EditorActions>
-              <button
-                ref="priceButton"
-                type="button"
-                :disabled="
-                  pending ||
-                  !canConfigure ||
-                  changing ||
-                  (priceEditing && (!connected || conflict))
-                "
-                :aria-expanded="priceEditing"
-                @click="priceEditing ? savePrices() : openPrices()"
-              >
-                {{
-                  pendingOperation === "loading"
-                    ? text.loading
-                    : pendingOperation === "saving"
-                      ? text.saving
-                      : priceEditing
-                        ? text.save
-                        : text.edit
-                }}
-              </button>
-              <button
-                v-if="priceEditing"
-                type="button"
-                :disabled="pending"
-                @click="closePrices"
-              >
-                {{ text.cancel }}
-              </button>
-            </EditorActions>
-          </header>
-          <div class="electricity-current">
-            <span class="electricity-muted"
-              >{{ text.price }} · {{ text.current }}</span
-            >
-            <p class="electricity-current-price">
-              {{ currentPrice ?? text.unavailable
-              }}<span v-if="currentPrice !== null"> ct/kWh</span>
-            </p>
+        />
+        <div class="status-caption" v-if="standardPrice">
+          <DashboardIcon name="clock" />{{
+            german ? "Standardpreis" : "Standard price"
+          }}
+        </div>
+        <template #facts>
+          <div class="status-fact">
+            <span>{{ text.feed }}</span
+            ><MetricReading
+              :value="
+                confirmedFeed === null
+                  ? text.unavailable
+                  : confirmedFeed + ' ct/kWh'
+              "
+            />
           </div>
-          <dl class="electricity-price-summary electricity-summary-rows">
-            <div>
-              <dt>{{ text.sourceSummary }}</dt>
-              <dd>{{ dynamicSource }}</dd>
-            </div>
-            <div>
-              <dt>{{ text.feed }}</dt>
-              <dd>
-                {{ dynamicFeed ?? text.unavailable
-                }}<template v-if="dynamicFeed !== null"> ct/kWh</template>
-              </dd>
-            </div>
-          </dl>
-          <form
-            v-if="priceEditing"
-            ref="pricesEditor"
-            class="electricity-price-editor"
-            :aria-busy="pendingOperation === 'saving'"
-            novalidate
-            @submit.prevent="savePrices"
+          <div
+            v-if="
+              active === 'time_of_use' &&
+              profile?.storage_charging?.use_efficiency
+            "
+            class="status-fact electricity-stored-price"
           >
+            <span>{{
+              german ? "Nach Speicherverlusten" : "After storage losses"
+            }}</span
+            ><MetricReading
+              :value="
+                storedPrice === null
+                  ? text.unavailable
+                  : storedPrice + ' ct/kWh'
+              "
+            />
+          </div>
+        </template>
+      </StatusCard>
+      <div class="status-stack">
+        <section class="sax-card electricity-card electricity-price-card">
+          <section class="electricity-tariff-bar">
+            <div class="electricity-tariff-bar__row">
+              <div class="electricity-active">
+                <DashboardIcon
+                  name="tariff"
+                  class="active-tariff-icon"
+                /><span>{{ text.active }}</span
+                ><strong>{{ activeName }}</strong>
+                <button
+                  type="button"
+                  :disabled="!canConfigure || pending || editorOpen"
+                  :aria-expanded="changing"
+                  @click="beginChoice"
+                >
+                  {{ text.change }}
+                </button>
+              </div>
+            </div>
+            <form
+              v-if="changing"
+              class="electricity-choice"
+              :aria-busy="pendingOperation === 'applying'"
+              @submit.prevent="applyChoice"
+            >
+              <fieldset :disabled="pending || !connected">
+                <legend class="electricity-sr-only">{{ text.active }}</legend>
+                <label
+                  v-for="type in ['time_of_use', 'dynamic'] as const"
+                  :key="type"
+                  ><input
+                    v-model="selected"
+                    type="radio"
+                    name="electricity-tariff"
+                    :value="type"
+                  /><span
+                    ><strong>{{
+                      type === "time_of_use" ? text.tou : text.dynamic
+                    }}</strong
+                    ><small>{{
+                      type === "time_of_use" ? text.touHint : text.dynamicHint
+                    }}</small></span
+                  ></label
+                >
+              </fieldset>
+              <p>{{ text.chooseHint }}</p>
+              <p v-if="incompleteSelection" role="status">
+                {{ text.incomplete }}
+              </p>
+              <EditorActions class="electricity-actions">
+                <button
+                  type="submit"
+                  :disabled="pending || !connected || conflict"
+                >
+                  {{
+                    pendingOperation === "applying" ? text.applying : text.apply
+                  }}</button
+                ><button
+                  type="button"
+                  :disabled="pending"
+                  @click="
+                    changing = false;
+                    error = null;
+                  "
+                >
+                  {{ text.cancel }}
+                </button>
+              </EditorActions>
+            </form>
             <p
-              v-if="error && priceErrorField"
-              :id="priceErrorId"
+              v-if="pendingOperation"
+              class="electricity-operation-status"
+              role="status"
+              aria-live="polite"
+            >
+              {{ text[pendingOperation] }}
+            </p>
+            <p
+              v-if="error && !priceErrorField && errorOwner !== 'activation'"
               role="alert"
               class="electricity-error"
             >
               {{ error }}
             </p>
-            <fieldset :disabled="pending || !connected">
-              <p class="electricity-muted">{{ text.priceHint }}</p>
-              <div class="electricity-fields">
-                <SensorPicker
-                  v-model="draft.price_sensor"
-                  :hass="hass"
-                  :label="text.source"
-                  name="dynamic_price_sensor"
-                  :invalid="priceErrorField === 'price_sensor'"
-                  :described-by="
-                    priceErrorField === 'price_sensor'
-                      ? priceErrorId
-                      : undefined
-                  "
-                />
-                <label
-                  >{{ text.feed }} (ct/kWh)<input
-                    v-model="feed"
-                    type="text"
-                    inputmode="decimal"
-                    name="dynamic_feed"
-                    autocomplete="off"
-                    required
-                    :aria-invalid="priceErrorField === 'feed' || undefined"
-                    :aria-describedby="
-                      priceErrorField === 'feed' ? priceErrorId : undefined
-                    "
-                /></label>
-              </div>
-              <p class="electricity-muted">{{ text.sourceHint }}</p>
-              <p class="electricity-muted">{{ text.feedHint }}</p>
-              <div class="electricity-fields">
-                <SensorPicker
-                  v-model="draft.pv_sensor"
-                  :hass="hass"
-                  :label="text.pv"
-                  name="dynamic_pv_sensor"
-                  :invalid="priceErrorField === 'pv_sensor'"
-                  :described-by="
-                    priceErrorField === 'pv_sensor' ? priceErrorId : undefined
-                  "
-                />
-              </div>
-              <p class="electricity-muted">{{ text.pvHint }}</p>
-              <p
-                v-if="additionalSettings"
-                class="electricity-muted electricity-additional-settings"
-              >
-                {{ text.customSettings }}: {{ additionalSettings }}
-              </p>
-              <details class="electricity-price-advanced">
-                <summary>{{ text.advanced }}</summary>
-                <h3>{{ text.sourceSettings }}</h3>
-                <div class="electricity-fields">
-                  <label
-                    >{{ text.attribute
-                    }}<input
-                      v-model="draft.price_attribute"
-                      name="dynamic_price_attribute"
-                      type="text"
-                      autocomplete="off"
-                      :aria-invalid="
-                        priceErrorField === 'price_attribute' || undefined
-                      "
-                      :aria-describedby="
-                        priceErrorField === 'price_attribute'
-                          ? priceErrorId
-                          : undefined
-                      "
-                  /></label>
-                  <label
-                    >{{ text.unit
-                    }}<select
-                      v-model="draft.price_unit"
-                      name="dynamic_price_unit"
-                      :aria-invalid="
-                        priceErrorField === 'price_unit' || undefined
-                      "
-                      :aria-describedby="
-                        priceErrorField === 'price_unit'
-                          ? priceErrorId
-                          : undefined
-                      "
-                    >
-                      <option
-                        v-for="(label, value) in text.units"
-                        :key="value"
-                        :value="value"
-                      >
-                        {{ label }}
-                      </option>
-                    </select></label
-                  >
-                </div>
-                <p class="electricity-muted">{{ text.attributeHint }}</p>
-                <p class="electricity-muted">{{ text.unitHint }}</p>
-                <div class="electricity-fields">
-                  <label
-                    >{{ text.pvFactor
-                    }}<input
-                      v-model="pvFactor"
-                      name="dynamic_pv_factor"
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="1"
-                      :aria-invalid="
-                        priceErrorField === 'pv_factor' || undefined
-                      "
-                      :aria-describedby="
-                        priceErrorField === 'pv_factor'
-                          ? priceErrorId
-                          : undefined
-                      "
-                  /></label>
-                </div>
-                <p class="electricity-muted">{{ text.pvFactorHint }}</p>
-              </details>
-            </fieldset>
-            <EditorActions class="electricity-actions">
-              <button
-                type="submit"
-                :disabled="pending || !connected || conflict"
-              >
-                {{
-                  pendingOperation === "saving" ? text.saving : text.save
-                }}</button
-              ><button type="button" :disabled="pending" @click="closePrices">
-                {{ text.cancel }}
-              </button>
-            </EditorActions>
-          </form>
-        </section>
-        <details class="electricity-price-details">
-          <summary>{{ text.chart }}</summary>
-          <div
-            v-if="active === 'dynamic'"
-            class="electricity-days"
-            :aria-label="text.price"
-          >
             <button
-              v-for="value in ['today', 'tomorrow'] as const"
-              :key="value"
+              v-if="conflict && errorOwner !== 'activation'"
               type="button"
-              :aria-pressed="day === value"
-              @click="day = value"
+              :disabled="pending || !connected"
+              @click="reload"
             >
-              {{ value === "today" ? text.today : text.tomorrow }}
+              {{ text.reload }}
             </button>
-          </div>
-          <p class="electricity-day">
-            {{ day === "today" ? text.today : text.tomorrow
-            }}<span v-if="date"> · {{ date }}</span>
-          </p>
-          <TariffPriceChart
-            :series="series"
-            :hass="hass"
-            :loading="seriesLoading"
-          />
-        </details>
-      </section>
-      <section
-        v-if="known"
-        class="sax-card electricity-card electricity-charging"
-      >
-        <header>
-          <div>
-            <h2 class="card-heading">
-              <DashboardIcon name="plug" badge />{{ text.charging }}
-            </h2>
-          </div>
-          <EditorActions>
-            <button
-              ref="chargingButton"
-              type="button"
-              :disabled="
-                changing || chargingSaving || chargingSettings?.pending
+            <p v-if="changed" role="status">{{ text.saved }}</p>
+            <p v-if="chargingOpen || togglePending !== null" role="status">
+              {{
+                german
+                  ? "Unter „Laden“ ist noch eine Änderung offen."
+                  : "There is a pending change under Charging."
+              }}
+            </p>
+            <p v-if="externalTariffChange" role="status">
+              {{ text.tariffChanged }}
+            </p>
+            <p v-if="!profile && !error" role="status">{{ text.loading }}</p>
+          </section>
+
+          <template v-if="known">
+            <TariffPlan
+              v-if="active === 'time_of_use'"
+              :hass="hass"
+              compact
+              :current-cents="
+                currentPrice !== null ? series?.current_price_ct_kwh : null
               "
-              :aria-busy="chargingSaving"
-              :aria-expanded="chargingOpen"
-              @click="chargingOpen ? applyCharging() : (chargingOpen = true)"
+              :standard-price="standardPrice"
+              @editing="touEditing = $event"
+              @saved="loadSeries"
+            />
+            <section
+              v-else-if="active === 'dynamic'"
+              class="electricity-card electricity-prices"
+              :aria-busy="
+                pendingOperation === 'loading' || pendingOperation === 'saving'
+              "
+            >
+              <header>
+                <div>
+                  <h2 class="card-heading">
+                    <DashboardIcon name="tariff" badge />{{ text.prices }}
+                  </h2>
+                </div>
+                <EditorActions>
+                  <button
+                    ref="priceButton"
+                    type="button"
+                    :disabled="
+                      pending ||
+                      !canConfigure ||
+                      changing ||
+                      (priceEditing && (!connected || conflict))
+                    "
+                    :aria-expanded="priceEditing"
+                    @click="priceEditing ? savePrices() : openPrices()"
+                  >
+                    {{
+                      pendingOperation === "loading"
+                        ? text.loading
+                        : pendingOperation === "saving"
+                          ? text.saving
+                          : priceEditing
+                            ? text.save
+                            : text.edit
+                    }}
+                  </button>
+                  <button
+                    v-if="priceEditing"
+                    type="button"
+                    :disabled="pending"
+                    @click="closePrices"
+                  >
+                    {{ text.cancel }}
+                  </button>
+                </EditorActions>
+              </header>
+              <dl
+                v-if="!priceEditing"
+                class="electricity-price-summary electricity-summary-rows"
+              >
+                <div>
+                  <dt>{{ text.sourceSummary }}</dt>
+                  <dd>{{ dynamicSource }}</dd>
+                </div>
+              </dl>
+              <form
+                v-if="priceEditing"
+                ref="pricesEditor"
+                class="electricity-price-editor"
+                :aria-busy="pendingOperation === 'saving'"
+                novalidate
+                @submit.prevent="savePrices"
+              >
+                <p
+                  v-if="error && priceErrorField"
+                  :id="priceErrorId"
+                  role="alert"
+                  class="electricity-error"
+                >
+                  {{ error }}
+                </p>
+                <fieldset :disabled="pending || !connected">
+                  <p class="electricity-muted">{{ text.priceHint }}</p>
+                  <div class="electricity-fields">
+                    <SensorPicker
+                      v-model="draft.price_sensor"
+                      :hass="hass"
+                      :label="text.source"
+                      name="dynamic_price_sensor"
+                      :invalid="priceErrorField === 'price_sensor'"
+                      :described-by="
+                        priceErrorField === 'price_sensor'
+                          ? priceErrorId
+                          : undefined
+                      "
+                    />
+                    <label
+                      >{{ text.feed }} (ct/kWh)<input
+                        v-model="feed"
+                        type="text"
+                        inputmode="decimal"
+                        name="dynamic_feed"
+                        autocomplete="off"
+                        required
+                        :aria-invalid="priceErrorField === 'feed' || undefined"
+                        :aria-describedby="
+                          priceErrorField === 'feed' ? priceErrorId : undefined
+                        "
+                    /></label>
+                  </div>
+                  <p class="electricity-muted">{{ text.sourceHint }}</p>
+                  <p class="electricity-muted">{{ text.feedHint }}</p>
+                  <div class="electricity-fields">
+                    <SensorPicker
+                      v-model="draft.pv_sensor"
+                      :hass="hass"
+                      :label="text.pv"
+                      name="dynamic_pv_sensor"
+                      :invalid="priceErrorField === 'pv_sensor'"
+                      :described-by="
+                        priceErrorField === 'pv_sensor'
+                          ? priceErrorId
+                          : undefined
+                      "
+                    />
+                  </div>
+                  <p class="electricity-muted">{{ text.pvHint }}</p>
+                  <p
+                    v-if="additionalSettings"
+                    class="electricity-muted electricity-additional-settings"
+                  >
+                    {{ text.customSettings }}: {{ additionalSettings }}
+                  </p>
+                  <details class="electricity-price-advanced">
+                    <summary>{{ text.advanced }}</summary>
+                    <h3>{{ text.sourceSettings }}</h3>
+                    <div class="electricity-fields">
+                      <label
+                        >{{ text.attribute
+                        }}<input
+                          v-model="draft.price_attribute"
+                          name="dynamic_price_attribute"
+                          type="text"
+                          autocomplete="off"
+                          :aria-invalid="
+                            priceErrorField === 'price_attribute' || undefined
+                          "
+                          :aria-describedby="
+                            priceErrorField === 'price_attribute'
+                              ? priceErrorId
+                              : undefined
+                          "
+                      /></label>
+                      <label
+                        >{{ text.unit
+                        }}<select
+                          v-model="draft.price_unit"
+                          name="dynamic_price_unit"
+                          :aria-invalid="
+                            priceErrorField === 'price_unit' || undefined
+                          "
+                          :aria-describedby="
+                            priceErrorField === 'price_unit'
+                              ? priceErrorId
+                              : undefined
+                          "
+                        >
+                          <option
+                            v-for="(label, value) in text.units"
+                            :key="value"
+                            :value="value"
+                          >
+                            {{ label }}
+                          </option>
+                        </select></label
+                      >
+                    </div>
+                    <p class="electricity-muted">{{ text.attributeHint }}</p>
+                    <p class="electricity-muted">{{ text.unitHint }}</p>
+                    <div class="electricity-fields">
+                      <label
+                        >{{ text.pvFactor
+                        }}<input
+                          v-model="pvFactor"
+                          name="dynamic_pv_factor"
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="1"
+                          :aria-invalid="
+                            priceErrorField === 'pv_factor' || undefined
+                          "
+                          :aria-describedby="
+                            priceErrorField === 'pv_factor'
+                              ? priceErrorId
+                              : undefined
+                          "
+                      /></label>
+                    </div>
+                    <p class="electricity-muted">{{ text.pvFactorHint }}</p>
+                  </details>
+                </fieldset>
+                <EditorActions class="electricity-actions">
+                  <button
+                    type="submit"
+                    :disabled="pending || !connected || conflict"
+                  >
+                    {{
+                      pendingOperation === "saving" ? text.saving : text.save
+                    }}</button
+                  ><button
+                    type="button"
+                    :disabled="pending"
+                    @click="closePrices"
+                  >
+                    {{ text.cancel }}
+                  </button>
+                </EditorActions>
+              </form>
+            </section>
+          </template>
+        </section>
+        <a
+          class="status-link sax-card"
+          :href="comparePath"
+          @click="$emit('navigate', $event, comparePath)"
+        >
+          <DashboardIcon name="tariff" badge /><span>{{
+            german ? "Tarifvergleich" : "Tariff comparison"
+          }}</span
+          ><DashboardIcon name="next" />
+        </a>
+      </div>
+    </div>
+    <section v-if="known && showPrices" class="sax-card electricity-card">
+      <details class="electricity-price-details">
+        <summary>{{ text.chart }}</summary>
+        <div
+          v-if="active === 'dynamic'"
+          class="electricity-days"
+          :aria-label="text.price"
+        >
+          <button
+            v-for="value in ['today', 'tomorrow'] as const"
+            :key="value"
+            type="button"
+            :aria-pressed="day === value"
+            @click="day = value"
+          >
+            {{ value === "today" ? text.today : text.tomorrow }}
+          </button>
+        </div>
+        <p class="electricity-day">
+          {{ day === "today" ? text.today : text.tomorrow
+          }}<span v-if="date"> · {{ date }}</span>
+        </p>
+        <TariffPriceChart
+          :series="series"
+          :hass="hass"
+          :loading="seriesLoading"
+        />
+      </details>
+
+      <p v-if="!priceEditing && !touEditing" class="electricity-footnote">
+        {{ text.gross }}
+      </p>
+    </section>
+    <div
+      v-if="chargingOnly || chargingOpen || togglePending !== null"
+      v-show="chargingOnly"
+      class="electricity-charging status-layout"
+    >
+      <template v-if="known">
+        <ChargePlan
+          :hass="hass"
+          :automatic="automatic"
+          :title="text.charging"
+          :details="text.details"
+          :dynamic="
+            automatic === true && active === 'dynamic' && !fixedTimeEnabled
+          "
+        >
+          <template #control>
+            <label
+              class="electricity-master status-switch"
+              :aria-busy="togglePending !== null"
+              >{{ german ? "Automatik" : "Automatic"
+              }}<input
+                :aria-label="text.automatic"
+                :indeterminate="automatic === null"
+                type="checkbox"
+                role="switch"
+                :checked="automatic === true"
+                :aria-describedby="
+                  error && errorOwner === 'activation'
+                    ? 'electricity-master-status electricity-activation-error'
+                    : 'electricity-master-status'
+                "
+                :disabled="
+                  !canConfigure ||
+                  pending ||
+                  automatic === null ||
+                  changing ||
+                  editorOpen
+                "
+                @change="toggle"
+            /></label>
+          </template>
+          <template #feedback
+            ><p
+              id="electricity-master-status"
+              class="electricity-master-status"
+              role="status"
+              aria-live="polite"
             >
               {{
-                chargingSaving
-                  ? text.saving
-                  : chargingOpen
-                    ? text.done
-                    : text.edit
+                togglePending === null
+                  ? ""
+                  : togglePending
+                    ? text.turningOn
+                    : text.turningOff
               }}
-            </button>
-            <button
-              v-if="chargingOpen"
-              type="button"
-              :disabled="chargingSaving || chargingSettings?.pending"
-              @click="cancelCharging"
-            >
-              {{ text.cancel }}
-            </button>
-          </EditorActions>
-        </header>
-        <section v-if="known" class="electricity-activation">
-          <label class="electricity-master" :aria-busy="togglePending !== null"
-            ><input
-              type="checkbox"
-              role="switch"
-              :checked="automatic === true"
-              :aria-describedby="
-                error && errorOwner === 'activation'
-                  ? 'electricity-master-status electricity-activation-error'
-                  : 'electricity-master-status'
-              "
-              :disabled="
-                !canConfigure ||
-                pending ||
-                automatic === null ||
-                changing ||
-                editorOpen
-              "
-              @change="toggle"
-            />{{ text.automatic }}</label
-          >
-          <p
-            id="electricity-master-status"
-            class="electricity-master-status"
-            role="status"
-            aria-live="polite"
-          >
-            {{
-              togglePending === null
-                ? ""
-                : togglePending
-                  ? text.turningOn
-                  : text.turningOff
-            }}
-          </p>
+            </p>
 
-          <p
-            v-if="error && errorOwner === 'activation'"
-            id="electricity-activation-error"
-            class="electricity-error"
-            role="alert"
-          >
-            {{ error }}
-          </p>
-          <button
-            v-if="conflict && errorOwner === 'activation'"
-            type="button"
-            :disabled="pending || !connected"
-            @click="reload"
-          >
-            {{ text.reload }}
-          </button>
-          <p v-if="!connected" class="electricity-muted">
-            {{ text.disconnected }}
-          </p>
-          <p v-else-if="!canConfigure" class="electricity-muted">
-            {{ text.readonly }}
-          </p>
-          <p v-else-if="editorOpen || changing" class="electricity-muted">
-            {{ text.editFirst }}
-          </p>
-          <p v-else>
-            {{
-              automatic === null
-                ? text.unavailable
-                : automatic
-                  ? text.activationOn
-                  : text.activationOff
-            }}
-          </p>
-        </section>
-        <DynamicChargingSettings
-          v-if="active === 'dynamic'"
-          ref="chargingSettings"
-          :editing="chargingOpen"
-          @apply="applyCharging"
-        />
-        <TimeOfUseChargingSettings
-          v-if="active === 'time_of_use'"
-          ref="chargingSettings"
-          :editing="chargingOpen"
-          :hass="hass"
-          @apply="applyCharging"
-        />
-        <div v-if="!chargingOpen" class="electricity-charging-feedback">
-          <template
-            v-for="entity in chargingFeedback"
-            :key="entity?.metadata.entity_id"
-          >
-            <p v-if="entity?.error" class="electricity-error" role="alert">
-              {{ entity.name }}: {{ entity.error }}
-            </p>
-            <p v-else-if="entity?.pending" role="status" aria-live="polite">
-              {{ entity.name }}: {{ text.entityPending }}
-            </p>
-          </template>
-        </div>
-        <div v-if="chargingOpen" class="electricity-charging-editor">
-          <EditorActions
-            class="electricity-actions"
-            :aria-busy="chargingSaving"
-          >
-            <button
-              type="button"
-              :disabled="
-                changing || chargingSaving || chargingSettings?.pending
-              "
-              @click="applyCharging"
+            <p
+              v-if="error && errorOwner === 'activation'"
+              id="electricity-activation-error"
+              class="electricity-error"
+              role="alert"
             >
-              {{ chargingSaving ? text.saving : text.done }}
-            </button>
+              {{ error }}
+            </p>
             <button
+              v-if="conflict && errorOwner === 'activation'"
               type="button"
-              :disabled="chargingSaving || chargingSettings?.pending"
-              @click="cancelCharging"
+              :disabled="pending || !connected"
+              @click="reload"
             >
-              {{ text.cancel }}
+              {{ text.reload }}
             </button>
-          </EditorActions>
-          <p v-if="chargingSaving" role="status" aria-live="polite">
-            {{ text.entityPending }}
-          </p>
-        </div>
-        <div
-          v-if="fixedTimeEnabled && automatic"
-          class="electricity-charge-status"
-        >
-          <EntityValue domain="sensor" entity-key="timed_charge_active_text" />
-        </div>
-        <section
-          v-if="known"
-          class="electricity-plan"
-          :aria-label="text.details"
-        >
-          <h3 v-if="automatic && active === 'dynamic' && !fixedTimeEnabled">
-            <DashboardIcon name="clock" class="heading-icon" />{{
-              text.details
-            }}
-          </h3>
-          <dl
-            v-if="!fixedTimeEnabled"
-            class="electricity-summary-rows electricity-pv-summary"
-          >
-            <div>
-              <dt>{{ text.pvSummary }}</dt>
-              <dd>{{ pvForecast }}</dd>
-            </div>
-          </dl>
-          <ChargePlan
-            v-if="
-              automatic !== true || active === 'time_of_use' || fixedTimeEnabled
-            "
-            :hass="hass"
-            :automatic="automatic"
-          />
-          <template v-else>
-            <p class="electricity-dynamic-status" role="status">
+            <p v-if="!connected" class="electricity-muted">
+              {{ text.disconnected }}
+            </p>
+            <p v-else-if="!canConfigure" class="electricity-muted">
+              {{ text.readonly }}
+            </p>
+            <p v-else-if="priceDraft" class="electricity-muted">
+              {{
+                german
+                  ? "Beende zuerst die Bearbeitung unter „Tarif“."
+                  : "Finish editing under Tariff first."
+              }}
+            </p>
+            <p v-else-if="chargingOpen" class="electricity-muted">
+              {{ text.editFirst }}
+            </p>
+            <div
+              v-if="fixedTimeEnabled && automatic"
+              class="electricity-charge-status"
+            >
+              <EntityValue
+                domain="sensor"
+                entity-key="timed_charge_active_text"
+              />
+            </div> </template
+          ><template #dynamic>
+            <p class="status-message electricity-dynamic-status" role="status">
               {{
                 dynamicStatusText ??
                 (german
@@ -1527,76 +1510,154 @@ async function applyCharging(): Promise<void> {
               {{ text.plannedPv }}: <strong>{{ plannedPv }} kWh</strong>
             </p>
           </template>
+        </ChargePlan>
+      </template>
+      <template v-else-if="profile">
+        <section class="sax-card electricity-card">
+          <h2 class="card-heading">
+            <DashboardIcon name="plug" badge />{{ text.charging }}
+          </h2>
+          <p>
+            {{
+              german
+                ? "Wähle unter „Tarif“ zuerst einen zeitvariablen oder dynamischen Stromtarif für die automatische Netzladung."
+                : "Choose a time-of-use or dynamic tariff under Tariff to set up automatic grid charging."
+            }}
+          </p>
+          <button disabled type="button">{{ text.allLowTariffs }}</button>
+          <p>{{ text.timeOfUseRequired }}</p>
         </section>
-      </section>
-      <section v-else class="sax-card electricity-card">
-        <h2 class="card-heading">
-          <DashboardIcon name="plug" badge />{{ text.charging }}
-        </h2>
-        <p>
-          {{
-            german
-              ? "Wähle unter „Tarif“ zuerst einen zeitvariablen oder dynamischen Stromtarif für die automatische Netzladung."
-              : "Choose a time-of-use or dynamic tariff under Tariff to set up automatic grid charging."
-          }}
-        </p>
-      </section>
-      <section
-        v-if="!showPrices && pauseRows.length"
-        class="sax-card electricity-card electricity-pause"
-      >
-        <h2 class="card-heading">
-          <DashboardIcon name="sun" badge />{{
-            german ? "Ladepause" : "Charging pause"
-          }}
-        </h2>
-        <EntityValue
-          v-for="[domain, key] in pauseRows"
-          :key="key"
-          :domain="domain"
-          :entity-key="key"
+      </template>
+      <p v-else role="status">{{ error || text.loading }}</p>
+      <div class="status-stack">
+        <section
+          v-if="known"
+          class="sax-card electricity-card electricity-rules"
+        >
+          <header>
+            <div>
+              <h2 class="card-heading">
+                <DashboardIcon name="plug" badge />{{
+                  german ? "Laderegeln" : "Charging rules"
+                }}
+              </h2>
+            </div>
+            <EditorActions>
+              <button
+                ref="chargingButton"
+                type="button"
+                :disabled="
+                  changing || chargingSaving || chargingSettings?.pending
+                "
+                :aria-busy="chargingSaving"
+                :aria-expanded="chargingOpen"
+                @click="chargingOpen ? applyCharging() : (chargingOpen = true)"
+              >
+                {{
+                  chargingSaving
+                    ? text.saving
+                    : chargingOpen
+                      ? text.done
+                      : text.edit
+                }}
+              </button>
+              <button
+                v-if="chargingOpen"
+                type="button"
+                :disabled="chargingSaving || chargingSettings?.pending"
+                @click="cancelCharging"
+              >
+                {{ text.cancel }}
+              </button>
+            </EditorActions>
+          </header>
+          <DynamicChargingSettings
+            v-if="active === 'dynamic'"
+            ref="chargingSettings"
+            :editing="chargingOpen"
+            @apply="applyCharging"
+          />
+          <TimeOfUseChargingSettings
+            v-if="active === 'time_of_use'"
+            ref="chargingSettings"
+            :editing="chargingOpen"
+            :hass="hass"
+            @apply="applyCharging"
+          />
+          <div v-if="!chargingOpen" class="electricity-charging-feedback">
+            <template
+              v-for="entity in chargingFeedback"
+              :key="entity?.metadata.entity_id"
+            >
+              <p v-if="entity?.error" class="electricity-error" role="alert">
+                {{ entity.name }}: {{ entity.error }}
+              </p>
+              <p v-else-if="entity?.pending" role="status" aria-live="polite">
+                {{ entity.name }}: {{ text.entityPending }}
+              </p>
+            </template>
+          </div>
+          <div v-if="chargingOpen" class="electricity-charging-editor">
+            <EditorActions
+              class="electricity-actions"
+              :aria-busy="chargingSaving"
+            >
+              <button
+                type="button"
+                :disabled="
+                  changing || chargingSaving || chargingSettings?.pending
+                "
+                @click="applyCharging"
+              >
+                {{ chargingSaving ? text.saving : text.done }}
+              </button>
+              <button
+                type="button"
+                :disabled="chargingSaving || chargingSettings?.pending"
+                @click="cancelCharging"
+              >
+                {{ text.cancel }}
+              </button>
+            </EditorActions>
+            <p v-if="chargingSaving" role="status" aria-live="polite">
+              {{ text.entityPending }}
+            </p>
+          </div>
+          <dl
+            v-if="!fixedTimeEnabled"
+            class="electricity-summary-rows electricity-pv-summary"
+          >
+            <div>
+              <dt>{{ text.pvSummary }}</dt>
+              <dd>{{ pvForecast }}</dd>
+            </div>
+          </dl>
+        </section>
+        <div v-else class="electricity-active">
+          <a
+            class="section-link"
+            :href="tariffPath"
+            @click="$emit('navigate', $event, tariffPath)"
+            >{{ german ? "Zum Stromtarif" : "View tariff"
+            }}<DashboardIcon name="next"
+          /></a>
+        </div>
+        <PauseLink
+          :href="pausePath"
+          @click="$emit('navigate', $event, pausePath)"
         />
-      </section>
+      </div>
     </div>
-    <section v-else-if="profile" class="sax-card electricity-card">
-      <header>
-        <h2 class="card-heading">
-          <DashboardIcon name="plug" badge />{{ text.charging }}
-        </h2>
-        <button type="button" disabled>{{ text.allLowTariffs }}</button>
-      </header>
-      <p>{{ text.timeOfUseRequired }}</p>
-    </section>
-    <p v-if="known && showPrices" class="electricity-footnote">
-      {{ text.gross }}
-    </p>
   </div>
 </template>
 <style>
-.electricity-pause {
-  display: grid;
-  align-content: start;
-  gap: 18px;
-}
-.electricity-pause h2 {
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--divider-color, #ddd);
-}
 .active-tariff-icon {
   color: var(--sax-muted);
 }
-.electricity-pause .entity-value {
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--divider-color, #ddd);
-}
-.electricity-pause .entity-value:last-child {
-  border: 0;
-  padding: 0;
-}
+
 .electricity-tariff-view {
   display: grid;
   gap: 16px;
-  margin-top: 12px;
   min-width: 0;
 }
 .electricity-card {
@@ -1670,21 +1731,8 @@ async function applyCharging(): Promise<void> {
   background: var(--secondary-background-color, #f5f5f5);
   font-weight: 500;
 }
-.electricity-activation .electricity-master {
-  margin-top: 0;
-  font-weight: 600;
-}
-.electricity-price-details {
-  margin-top: 16px;
-}
 .electricity-master[aria-busy="true"] {
   cursor: progress;
-}
-.electricity-master input {
-  width: 22px;
-  height: 22px;
-  accent-color: var(--primary-color, #03a9f4);
-  flex-shrink: 0;
 }
 .electricity-choice {
   border-top: 1px solid var(--divider-color, #ddd);
@@ -1724,15 +1772,6 @@ async function applyCharging(): Promise<void> {
 }
 .electricity-actions {
   margin-top: 16px;
-}
-.electricity-current-price {
-  font-size: 32px;
-  font-weight: 500;
-  line-height: 1.1 !important;
-}
-.electricity-current-price span {
-  font-size: 16px;
-  font-weight: 400;
 }
 .electricity-days {
   margin-top: 12px;
@@ -1794,9 +1833,8 @@ async function applyCharging(): Promise<void> {
   align-content: center;
   cursor: pointer;
 }
-.dynamic-charging-settings .entity-control,
-.electricity-charging-editor .entity-control {
-  margin-top: 12px;
+.dynamic-charging-editor .charging-number-fields {
+  margin-top: 4px;
 }
 .electricity-price-details > summary {
   font-size: 14px;
@@ -1805,12 +1843,6 @@ async function applyCharging(): Promise<void> {
   min-height: 44px;
   display: list-item;
   align-content: center;
-}
-.electricity-plan > .charge-plan {
-  background: var(--sax-surface, var(--card-background-color, #fff));
-  border: 0;
-  padding: 16px 0 0;
-  box-shadow: none;
 }
 .electricity-sr-only {
   position: absolute;
@@ -1834,68 +1866,27 @@ async function applyCharging(): Promise<void> {
   .electricity-card header {
     gap: 10px;
   }
-  .electricity-current-price {
-    font-size: 28px;
-  }
-}
-
-.electricity-columns {
-  display: grid;
-  gap: 16px;
-  align-items: start;
-  min-width: 0;
-}
-.electricity-card.electricity-tariff-bar {
-  padding: 10px 18px;
 }
 .electricity-active {
-  flex: 1;
   width: 100%;
 }
-.electricity-active > :is(a, button) {
+.electricity-active > button {
   margin-left: auto;
 }
-.electricity-tariff-bar__row {
-  align-items: stretch;
-}
-.electricity-active .section-link {
-  font-size: 14px;
-}
-.electricity-active > strong {
-  color: var(--primary-text-color, #212121);
+.electricity-tariff-bar {
+  margin-bottom: 14px;
 }
 .electricity-price-card {
   container: sax-tariff-prices / inline-size;
 }
 .electricity-card.electricity-prices {
-  border: 0;
-  border-radius: 0;
   padding: 0;
 }
 .electricity-prices > header,
-.electricity-charging > header {
+.electricity-rules > header {
   padding-bottom: 12px;
   margin-bottom: 14px;
   border-bottom: 1px solid var(--divider-color, #ddd);
-}
-.electricity-card .electricity-current-price {
-  margin: 3px 0 0;
-}
-.electricity-current {
-  min-width: 0;
-}
-.electricity-prices > .electricity-current {
-  margin: 14px 0;
-}
-.electricity-activation {
-  padding: 8px 12px 12px;
-  margin-bottom: 12px;
-  border-radius: 8px;
-  background: var(--secondary-background-color, #f5f5f5);
-}
-.electricity-activation > p {
-  margin-top: 2px;
-  color: var(--secondary-text-color, #666);
 }
 .electricity-summary-rows {
   margin: 0;
@@ -1918,39 +1909,71 @@ async function applyCharging(): Promise<void> {
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.electricity-targets {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin: 12px 0;
-}
 .electricity-target {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--secondary-background-color, #f5f5f5);
-  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 41px;
+  border-bottom: 1px solid var(--sax-border);
 }
-.electricity-target > span {
-  font-size: 14px;
-  color: var(--secondary-text-color, #666);
+.electricity-target span {
+  color: var(--sax-muted);
 }
-.electricity-target > strong {
-  font-size: 24px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
+.electricity-target strong {
+  font-weight: 550;
+  text-align: right;
 }
 .electricity-charge-status .entity-value {
-  padding: 12px 0;
+  padding-bottom: 10px;
 }
-.electricity-plan:not(:has(> .electricity-pv-summary:first-child)),
-.electricity-price-details,
-.tou-charging-rules {
-  margin-top: 10px;
-  border-top: 1px solid var(--divider-color, #ddd);
-  padding-top: 0;
+.electricity-charging .electricity-summary-rows dd {
+  font-weight: 550;
+}
+.electricity-rules .electricity-summary-rows:last-child > div:last-child {
+  border: 0;
+}
+.electricity-plan .entity-value {
+  margin-top: 16px;
+}
+.electricity-plan .charge-plan {
+  background: none;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.electricity-plan .charge-plan h2,
+.electricity-plan .charge-plan h3 {
+  margin: 0;
+}
+.electricity-plan .charge-plan p {
+  margin: 10px 0 0;
+}
+.electricity-plan .charge-plan__demand {
+  display: block;
+  font-size: clamp(20px, 5cqw, 35px);
+  line-height: 1.24;
+  letter-spacing: -0.025em;
+}
+.electricity-charging:has(.electricity-charging-editor),
+.electricity-columns:has(.tariff-plan__editor, .electricity-price-editor) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.status-layout:has(
+    .electricity-charging-editor,
+    .tariff-plan__editor,
+    .electricity-price-editor
+  )
+  .status-card__body {
+  padding-block: 14px;
+}
+.status-layout:has(
+    .electricity-charging-editor,
+    .tariff-plan__editor,
+    .electricity-price-editor
+  )
+  .status-card__art {
+  display: none;
 }
 .tou-charging-rules > summary {
   min-height: 44px;
@@ -1961,11 +1984,6 @@ async function applyCharging(): Promise<void> {
   margin: 0;
   color: var(--secondary-text-color, #666);
   font-size: 13px;
-}
-@container sax-content (min-width: 860px) {
-  .electricity-columns {
-    grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
-  }
 }
 @container sax-tariff-prices (max-width: 560px) {
   .electricity-fields {

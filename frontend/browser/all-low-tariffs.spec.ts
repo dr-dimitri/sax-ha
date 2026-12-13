@@ -177,6 +177,7 @@ test("storage efficiency and profitability apply together after acknowledgement"
   await edit.click();
   await expect(field).toBeFocused();
   await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(field).toHaveCSS("border-top-color", "rgb(219, 68, 55)");
   await field.fill("75");
   await page.locator("#hold-action").click();
   await page.locator("#failure").click();

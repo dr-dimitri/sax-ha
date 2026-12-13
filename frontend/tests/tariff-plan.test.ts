@@ -602,20 +602,117 @@ describe("REQ-VUE-TARIFF-EDITOR: explicit dashboard tariff editor", () => {
       plan.querySelector<HTMLInputElement>('[name="base_price"]')?.value,
     ).toBe("35,00");
   });
-  it.each(["", "NaN", "32,123", "501", "-201"])(
-    "rejects invalid base price %s without saving",
-    async (value) => {
-      const fixture = await mount();
+  it.each([
+    ["de", "base_price", "", "Bitte einen Standardpreis eingeben."],
+    ["de", "base_price", "NaN", "Standardpreis als Zahl"],
+    ["de", "base_price", "32,123", "höchstens zwei Nachkommastellen"],
+    ["de", "base_price", "501", "Standardpreis zwischen -200 und 500"],
+    ["de", "base_price", "-201", "Standardpreis zwischen -200 und 500"],
+    ["de", "feed_in_price", " ", "Ohne Vergütung 0 eintragen."],
+    ["de", "feed_in_price", "-0,01", "Einspeisevergütung zwischen 0 und 200"],
+    [
+      "de",
+      "window_0_price",
+      "",
+      "Zeitfenster 1: Bitte einen Arbeitspreis eingeben.",
+    ],
+    [
+      "de",
+      "window_1_price",
+      "501",
+      "Zeitfenster 2: Arbeitspreis zwischen -200 und 500",
+    ],
+    ["en", "window_1_price", "  ", "Time window 2: Enter an import price."],
+    [
+      "en",
+      "window_1_price",
+      "5.999",
+      "Time window 2: Import price must be a number",
+    ],
+    ["en", "feed_in_price", "201", "between 0 and 200"],
+    ["en", "base_price", "", "Enter a standard price."],
+  ])(
+    "identifies %s %s errors for '%s' and accepts a correction",
+    async (language, name, value, message) => {
+      const fixture = await mount({ language });
       const plan = fixture.plans()[0]!;
-      await click(plan, "Bearbeiten");
-      await fill(plan, '[name="base_price"]', value);
-      await click(plan, "Übernehmen");
-      expect(plan.querySelector('[role="alert"]')?.textContent).toContain(
-        "zwei Nachkommastellen",
+      const apply = language === "de" ? "Übernehmen" : "Apply";
+      await click(plan, language === "de" ? "Bearbeiten" : "Edit");
+      const selector = `[name="${name}"]`;
+      const field = plan.querySelector<HTMLInputElement>(selector)!;
+      await fill(plan, selector, value);
+      expect(plan.querySelector('[aria-invalid="true"]')).toBeNull();
+      await click(plan, apply);
+      const alert = field.parentElement!.querySelector('[role="alert"]')!;
+      expect(alert.textContent).toContain(message);
+      expect(field.getAttribute("aria-describedby")?.split(" ")).toContain(
+        alert.id,
       );
+      expect([...plan.querySelectorAll('[aria-invalid="true"]')]).toEqual([
+        field,
+      ]);
+      expect(document.activeElement).toBe(field);
+      expect(field.value).toBe(value);
       expect(saves(fixture)).toHaveLength(0);
+      await fill(plan, selector, "0");
+      expect(
+        plan.querySelector('[aria-invalid="true"], [role="alert"]'),
+      ).toBeNull();
+      await click(plan, apply);
+      expect(saves(fixture)).toHaveLength(1);
     },
   );
+  it("validates the visible price on submit even without an input event", async () => {
+    const fixture = await mount();
+    const plan = fixture.plans()[0]!;
+    await click(plan, "Bearbeiten");
+    const price = plan.querySelector<HTMLInputElement>(".tariff-plan__price")!;
+    price.value = "";
+    await click(plan, "Übernehmen");
+    expect(document.activeElement).toBe(price);
+    expect(price.getAttribute("aria-invalid")).toBe("true");
+    expect(saves(fixture)).toHaveLength(0);
+    price.value = "-0,25";
+    price.dispatchEvent(new Event("change", { bubbles: true }));
+    await flush();
+    expect(plan.querySelector('[role="alert"]')).toBeNull();
+    await click(plan, "Übernehmen");
+    expect(saves(fixture)[0]?.[0].windows).toMatchObject([
+      { price_ct_kwh: -0.25 },
+      { price_ct_kwh: -1.5 },
+    ]);
+  });
+  it("marks every invalid field, keeps unrelated errors and renumbers the remaining window", async () => {
+    const fixture = await mount();
+    const plan = fixture.plans()[0]!;
+    await click(plan, "Bearbeiten");
+    await fill(plan, '[name="base_price"]', "");
+    await fill(plan, '[name="window_0_start"]', "12");
+    await fill(plan, '[name="window_0_end"]', "");
+    await fill(plan, '[name="window_1_price"]', "");
+    await fill(plan, '[name="feed_in_price"]', "-1");
+    await click(plan, "Übernehmen");
+    expect(plan.querySelectorAll('[aria-invalid="true"]')).toHaveLength(5);
+    expect(document.activeElement).toBe(
+      plan.querySelector('[name="base_price"]'),
+    );
+    await fill(plan, '[name="base_price"]', "26,00");
+    await click(plan, "Entfernen");
+    expect(plan.querySelectorAll('[aria-invalid="true"]')).toHaveLength(2);
+    expect(plan.querySelector('[role="alert"]')?.textContent).toContain(
+      "Zeitfenster 1: Bitte einen Arbeitspreis eingeben.",
+    );
+    await click(plan, "Übernehmen");
+    expect(document.activeElement).toBe(
+      plan.querySelector(".tariff-plan__price"),
+    );
+    expect(saves(fixture)).toHaveLength(0);
+    await click(plan, "Abbrechen");
+    await click(plan, "Bearbeiten");
+    expect(
+      plan.querySelector('[aria-invalid="true"], [role="alert"]'),
+    ).toBeNull();
+  });
   it("rejects equal and overlapping times, including overnight, and supports adjacent overnight windows", async () => {
     const fixture = await mount({
       windows: [
@@ -630,12 +727,27 @@ describe("REQ-VUE-TARIFF-EDITOR: explicit dashboard tariff editor", () => {
     expect(plan.querySelector('[role="alert"]')?.textContent).toContain(
       "verschieden",
     );
+    expect(document.activeElement).toBe(
+      plan.querySelector('[name="window_0_end"]'),
+    );
     await fill(plan, ".tariff-plan__time", "07:00:00");
     await click(plan, "Übernehmen");
     expect(plan.querySelector('[role="alert"]')?.textContent).toContain(
       "überschneiden",
     );
+    const conflict = plan.querySelector('[role="alert"]')!;
+    const invalid = plan.querySelectorAll('[aria-invalid="true"]');
+    expect(invalid).toHaveLength(4);
+    for (const field of invalid) {
+      expect(field.getAttribute("aria-describedby")?.split(" ")).toContain(
+        conflict.id,
+      );
+    }
+    expect(document.activeElement).toBe(invalid[0]);
     await fill(plan, ".tariff-plan__time", "22:00:15");
+    expect(
+      plan.querySelector('[aria-invalid="true"], [role="alert"]'),
+    ).toBeNull();
     await click(plan, "Übernehmen");
     expect(saves(fixture)).toHaveLength(1);
     expect(saves(fixture)[0]?.[0].windows).toEqual([

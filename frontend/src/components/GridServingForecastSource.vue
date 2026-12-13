@@ -25,6 +25,10 @@ const revision = ref("");
 const editing = ref(false);
 const pending = ref<"loading" | "saving" | null>(null);
 const errorCode = ref<string | null>(null);
+const invalidSource = computed(
+  () =>
+    errorCode.value === "invalid_sensor" || errorCode.value === "invalid_unit",
+);
 const saved = ref(false);
 let disposed = false;
 let refreshRequested = false;
@@ -301,9 +305,8 @@ watch(
         :label="text.source"
         name="grid_serving_pv_sensor"
         :disabled="Boolean(pending) || !connected || !confirmed?.can_edit"
-        :invalid="
-          errorCode === 'invalid_sensor' || errorCode === 'invalid_unit'
-        "
+        :invalid="invalidSource"
+        @update:model-value="invalidSource && (errorCode = null)"
         :described-by="`${id}-hint${error ? ` ${id}-error` : ''}`"
       />
       <EditorActions>

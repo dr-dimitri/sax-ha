@@ -34,6 +34,7 @@ test("time window keeps partial hours, validates the named field and normalizes 
   await apply.click();
   await expect(window.getByRole("alert")).toContainText("Start");
   await expect(start).toHaveAttribute("aria-invalid", "true");
+  await expect(start).toHaveCSS("border-top-color", "rgb(219, 68, 55)");
   await expect(start).toBeFocused();
   await expect(start).toHaveValue("12");
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");

@@ -179,6 +179,7 @@ test("empty, incomplete, out-of-range and off-step prices show a field error wit
           : "Bitte einen gültigen Wert im erlaubten Bereich eingeben.",
       );
       await expect(input).toHaveAttribute("aria-invalid", "true");
+      await expect(input).toHaveCSS("border-top-color", "rgb(219, 68, 55)");
       await expect(input).toHaveValue(draft);
       await expect(form.locator(".entity-control__value")).toContainText("-5");
       await expect(page.locator("#actions")).toHaveText("Keine Aktion");

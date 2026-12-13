@@ -608,6 +608,16 @@ const pvForecast = computed(() => {
     ? text.value.pvReadError
     : text.value.pvWaiting;
 });
+function clearPriceError(event: Event) {
+  if (
+    priceErrorField.value &&
+    (event.target as HTMLElement).getAttribute("name") ===
+      `dynamic_${priceErrorField.value}`
+  ) {
+    priceErrorField.value = null;
+    error.value = null;
+  }
+}
 function showPriceError(field: PriceErrorField, message: string) {
   error.value = message;
   if (!priceEditing.value) return;
@@ -1191,6 +1201,8 @@ async function applyCharging(): Promise<void> {
                 class="electricity-price-editor"
                 :aria-busy="pendingOperation === 'saving'"
                 novalidate
+                @input="clearPriceError"
+                @change="clearPriceError"
                 @submit.prevent="savePrices"
               >
                 <p
@@ -1787,10 +1799,6 @@ async function applyCharging(): Promise<void> {
 }
 .electricity-error {
   color: var(--error-color, #db4437);
-}
-.electricity-price-editor [aria-invalid="true"] {
-  border-color: var(--error-color, #db4437);
-  outline: 1px solid var(--error-color, #db4437);
 }
 .electricity-fields {
   display: grid;

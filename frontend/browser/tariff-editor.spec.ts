@@ -33,9 +33,13 @@ for (const type of ["time_of_use", "dynamic"] as const) {
     await feed.fill("");
     await top.click();
     await expect(prices.getByRole("alert")).toBeVisible();
+    await expect(feed).toBeFocused();
+    await expect(feed).toHaveCSS("border-top-color", "rgb(219, 68, 55)");
     await expect(form).toBeVisible();
     await expect(page.locator("#actions")).toHaveText("Keine Aktion");
     await feed.fill(english ? "9.25" : "9,25");
+    await expect(feed).not.toHaveAttribute("aria-invalid", "true");
+    await expect(feed).not.toHaveCSS("border-top-color", "rgb(219, 68, 55)");
     await page.locator("#hold-action").click();
     await page.locator("#failure").click();
     await top.click();
@@ -62,6 +66,63 @@ for (const type of ["time_of_use", "dynamic"] as const) {
     );
   });
 }
+
+test("missing window price has a local error, focus and a themed border until corrected", async ({
+  page,
+}, testInfo) => {
+  const english = testInfo.project.name.endsWith("en");
+  await page.goto("/sax-power-vue/stromtarif");
+  if (english) await page.locator("#language").click();
+  if (testInfo.project.name.includes("dark"))
+    await page.locator("#theme").click();
+  const panel = page.locator("sax-power-vue-panel");
+  await panel.evaluate((host) =>
+    (host as HTMLElement).style.setProperty(
+      "--error-color",
+      "rgb(224, 56, 76)",
+    ),
+  );
+  const tariff = panel.locator(".tariff-plan");
+  await tariff.locator("header button").first().click();
+  await tariff.locator(".tariff-plan__remove").last().click();
+  const base = tariff.locator('[name="base_price"]');
+  const end = tariff.locator(".tariff-plan__time").last();
+  const price = tariff.locator(".tariff-plan__price");
+  const save = tariff.locator('button[type="submit"]');
+  await base.fill("26,00");
+  await end.fill("05:00");
+  await tariff.locator('[name="feed_in_price"]').fill("7,75");
+  await price.fill("");
+  await save.click();
+  const message = english
+    ? "Time window 1: Enter an import price."
+    : "Zeitfenster 1: Bitte einen Arbeitspreis eingeben.";
+  await expect(tariff.getByRole("alert")).toHaveText(message);
+  await expect(price).toHaveAccessibleDescription(message);
+  await expect(price).toBeFocused();
+  await expect(tariff.locator('[aria-invalid="true"]')).toHaveCount(1);
+  const red = "rgb(224, 56, 76)";
+  await expect(price).toHaveCSS("border-top-color", red);
+  await expect(base).not.toHaveCSS("border-top-color", red);
+  await expect(page.locator("#actions")).toHaveText("Keine Aktion");
+  await price.fill("17.555");
+  await base.fill("");
+  await end.fill("05");
+  await save.click();
+  await expect(base).toBeFocused();
+  for (const field of [base, end, price])
+    await expect(field).toHaveCSS("border-top-color", red);
+  await base.fill("26,00");
+  await end.fill("0500");
+  await price.fill("17,55");
+  await expect(tariff.getByRole("alert")).toHaveCount(0);
+  await expect(price).not.toHaveCSS("border-top-color", red);
+  await save.click();
+  await expect(page.locator("#actions")).toContainText(
+    '"start":"00:00:00","end":"05:00:00","price_ct_kwh":17.55',
+  );
+  await expect(panel).toHaveAttribute("data-tariff-configure-requests", "1");
+});
 
 async function enterTime(page: Page, field: Locator, time: string) {
   const [hour, minute] = time.split(":");
@@ -412,6 +473,9 @@ test("active consumption plan keeps the tariff draft after a required PV source 
   await expect(base).toHaveValue(english ? "31.25" : "31,25");
   await expect(windowPrice).toHaveValue(english ? "17.75" : "17,75");
   await expect(source).toHaveValue("");
+  await expect(source).toBeFocused();
+  await expect(source).toHaveAttribute("aria-invalid", "true");
+  await expect(source).toHaveCSS("border-top-color", "rgb(219, 68, 55)");
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
   expect(
     await panel.evaluate(
@@ -421,6 +485,7 @@ test("active consumption plan keeps the tariff draft after a required PV source 
     ),
   ).toBeNull();
   await source.selectOption("sensor.demo_pv_start");
+  await expect(source).not.toHaveAttribute("aria-invalid", "true");
   await save.click();
   await expect(tariff.locator("form")).toHaveCount(0);
   await expect(page.locator("#actions")).toContainText(

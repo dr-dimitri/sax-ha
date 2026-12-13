@@ -18,3 +18,30 @@ export function displayTime(value: string | undefined): string | null {
     ? value.slice(0, 5)
     : value;
 }
+
+// REQ-VUE-TARIFF-EDITOR / REQ-VUE-TARIFF-COMPARISON: keep both sides of
+// each conflict, including overnight windows and fully nested periods.
+export function overlappingWindows(
+  times: readonly { start: number | null; end: number | null }[],
+): Set<number> {
+  type Segment = { start: number; end: number; index: number };
+  const segments: Segment[] = [];
+  times.forEach(({ start, end }, index) => {
+    if (start === null || end === null || start === end) return;
+    if (start < end) segments.push({ start, end, index });
+    else {
+      segments.push({ start, end: 24 * 60 * 60, index });
+      if (end > 0) segments.push({ start: 0, end, index });
+    }
+  });
+  const conflicts = new Set<number>();
+  let latest: Segment | undefined;
+  for (const segment of segments.sort((a, b) => a.start - b.start)) {
+    if (latest && segment.start < latest.end) {
+      conflicts.add(latest.index);
+      conflicts.add(segment.index);
+    }
+    if (!latest || segment.end > latest.end) latest = segment;
+  }
+  return conflicts;
+}

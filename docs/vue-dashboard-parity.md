@@ -63,6 +63,7 @@ Status und Fehler bleiben sichtbar und zugänglich.
 | Zahlen | `number.set_value`; endlicher Wert innerhalb der aktuellen Attribute `min`, `max`, `step`. Eingabe bleibt bis zur Übernahme lokal. | [Controls][control-tests], [Ladeansichten][charging-tests] |
 | Uhrzeiten | Eingabe `HH:MM` mit `step=60`, explizite Übernahme als `HH:MM:00`, ohne eigene Zeitplanberechnung. Die produktive Ladepause übernimmt ihr vollständiges Paar über `sax_power.set_grid_serving_window`; die allgemeine Einzelzeit-Komponente verwendet weiterhin `time.set_value`. | [HA-Kontext][ha-tests], [Ladeansichten][charging-tests] |
 | Auswahlfelder | `select.select_option`; erlaubte Werte aus `options`, Beschriftung aus den übersetzten Enum-Metadaten. | [Controls][control-tests], [Ladeansichten][charging-tests] |
+| Eingabefehler | Ungültige Eingabe- und Auswahlfelder erhalten im gesamten Dashboard denselben roten Rahmen. Der Tastaturfokus bleibt erkennbar. | [Zahlen](../frontend/browser/number-input.spec.ts), [Zeiten](../frontend/browser/time-window.spec.ts), [Tarif und Sensorwahl](../frontend/browser/tariff-editor.spec.ts), [Datumswahl][browser-tests] |
 | Bestätigung und Fehler | Ein laufender Aufruf sperrt alle Bedienelemente derselben Entität; eine gemeinsame Zeitfensteraktion sperrt beide Grenzen. Serviceantworten ersetzen keinen HA-Zustand. Fehler werden angezeigt; es gibt keinen automatischen erneuten Schreibversuch. | [Controls][control-tests], [HA-Kontext][ha-tests], [Ladeansichten][charging-tests] |
 | Native Entity-Konfiguration | HA bestätigt angenommene Einstellungen unabhängig von Control-Lock und Modbus; Geräteaktivität erfordert weiterhin die quittierte Steuersequenz. | [Konfigurationsantworten][control-response-tests], [HA-E2E][ha-e2e-tests] |
 | Beschriftung der Tarifwerte | Stromtarif zeigt bestätigte Zahlen- und Auswahlwerte ohne „Bestätigter Wert:“/„Confirmed value:“; lokale Entwürfe ersetzen diese nicht. Gemeinsame Zeitfenster-Bestätigung und Zahlen-/Auswahlbeschriftungen anderer Ansichten bleiben erhalten. Schalter kommen ohne zusätzliche Wertzeile aus. | [Controls][control-tests], [Ladeansichten][charging-tests] |
@@ -174,7 +175,10 @@ Sensorattribute mit `*_eur_kwh` bleiben intern Euro.
 
 Der Tarifeditor verwendet zugängliche Textfelder für `12:30` oder `1230`;
 unvollständige Zeiten bleiben sichtbar unvollständig. Vorhandene Sekunden
-werden erhalten. Preisfenster und aktive Preisbewertung kommen aus dem
+werden erhalten. Bei der Übernahme stehen Hinweise zu fehlenden Preisen,
+Zahlenformat, Wertebereich und Uhrzeiten am jeweiligen Feld. Der Fokus springt
+zum ersten Fehler. Bei Überschneidungen sind die Zeiten aller beteiligten
+Fenster markiert. Preisfenster und aktive Preisbewertung kommen aus dem
 Backend. Die Tarifkarte steht ausschließlich unter Tarif.
 Die Testdateien `time-of-use-charging.test.ts`, `charge-plan.test.ts` und
 `tariff-plan.test.ts` sichern Ladebedienung, Erklärung und Preisfenster ab.

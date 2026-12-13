@@ -399,9 +399,13 @@ Safari kann bei letzteren Platzhalter-Minuten anzeigen, obwohl der tatsächliche
 Wert leer ist. Textfelder zeigen ausschließlich die eingegebenen Zeichen;
 unvollständige Eingaben werden nicht ergänzt. Vollständige vierstellige Zeiten
 werden bei `change` und beim Speichern in `HH:MM` überführt. Vorhandene Sekunden
-bleiben erhalten. Beim Speichern liest der Editor die sichtbaren Werte und prüft
-vollständige Zeiten und Überschneidungen. Ein Zeitfehler benennt Fenster und
-Start-/Endfeld, markiert es mit `aria-invalid` und setzt den Fokus dorthin.
+bleiben erhalten. Beim Speichern liest der Editor die sichtbaren Preise und
+Zeiten. `TariffEditorField.vue` ordnet jedem ungültigen Feld über
+`aria-describedby` den konkreten Fehler und vorhandene Hinweise zu.
+`TariffPlan.vue` fokussiert das erste ungültige Feld. Die Überschneidungsprüfung
+in `time.ts` liefert für Tarifeditor und Tarifvergleich alle betroffenen Fenster.
+`cards.css` zeichnet den gemeinsamen roten Rahmen für `aria-invalid="true"`
+und nativ validierte Felder mit `:user-invalid`. Der Tastaturfokus bleibt sichtbar.
 Die Browserabnahme prüft 00:00–04:59 und 12:30–15:30 per Tastatur während
 HA-Zustandsupdates, unvollständige Stunden, vierstellige Eingabe, Fehlversuch mit
 anschließender Wiederholung sowie getrennte change-/Submit-Übernahmen.

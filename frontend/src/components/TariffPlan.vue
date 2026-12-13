@@ -6,7 +6,8 @@ import {
   useStoragePrices,
 } from "../storage-prices";
 import EditorActions from "./EditorActions.vue";
-import { normalizeTime, timeSeconds } from "../time";
+import TariffEditorField from "./TariffEditorField.vue";
+import { normalizeTime, overlappingWindows, timeSeconds } from "../time";
 import {
   computed,
   inject,
@@ -118,13 +119,20 @@ const text = computed(() =>
         details: "Wie werden günstige Ladezeiten ausgewählt?",
         first:
           "Trage zuerst deinen normalen Strompreis ein. Ergänze danach abweichende Preiszeiten und die Einspeisevergütung.",
-        priceError:
-          "Bitte Preise mit höchstens zwei Nachkommastellen eingeben: Standardpreis und Zeitfenster von −200 bis 500 ct/kWh, Einspeisevergütung von 0 bis 200 ct/kWh.",
+        missingBase: "Bitte einen Standardpreis eingeben.",
+        missingPrice: "Bitte einen Arbeitspreis eingeben.",
+        missingFeed:
+          "Bitte die Einspeisevergütung eingeben. Ohne Vergütung 0 eintragen.",
+        priceFormat: (label: string) =>
+          `${label} als Zahl mit höchstens zwei Nachkommastellen eingeben.`,
+        priceRange: (label: string, min: number, max: number) =>
+          `${label} zwischen ${min} und ${max} ct/kWh eingeben.`,
         timeHint: "Uhrzeiten im 24-Stunden-Format eingeben: 12:30 oder 1230.",
         startError: "Bitte eine vollständige Startzeit eingeben (z. B. 12:30).",
         endError: "Bitte eine vollständige Endzeit eingeben (z. B. 14:30).",
         equalTimeError: "Start und Ende müssen verschieden sein.",
-        overlap: "Die Zeitfenster überschneiden sich. Bitte die Zeiten prüfen.",
+        overlap:
+          "Die markierten Zeitfenster überschneiden sich. Bitte die Zeiten prüfen.",
         disconnected:
           "Keine Verbindung zu Home Assistant. Dein Entwurf bleibt erhalten.",
         forbidden:
@@ -224,13 +232,19 @@ const text = computed(() =>
         details: "How are the cheapest charging times selected?",
         first:
           "Start with your regular electricity price. Then add any different price periods and your feed-in payment.",
-        priceError:
-          "Enter prices with up to two decimal places: standard price and windows from −200 to 500 ct/kWh, feed-in remuneration from 0 to 200 ct/kWh.",
+        missingBase: "Enter a standard price.",
+        missingPrice: "Enter an import price.",
+        missingFeed: "Enter the feed-in payment. Enter 0 if you receive none.",
+        priceFormat: (label: string) =>
+          `${label} must be a number with up to two decimal places.`,
+        priceRange: (label: string, min: number, max: number) =>
+          `${label} must be between ${min} and ${max} ct/kWh.`,
         timeHint: "Enter times in 24-hour format: 12:30 or 1230.",
         startError: "Enter a complete start time (e.g. 12:30).",
         endError: "Enter a complete end time (e.g. 14:30).",
         equalTimeError: "Start and end must differ.",
-        overlap: "The time windows overlap. Please check the times.",
+        overlap:
+          "The highlighted time windows overlap. Please check the times.",
         disconnected:
           "Disconnected from Home Assistant. Your draft is preserved.",
         forbidden:
@@ -518,40 +532,26 @@ const draftWindows = ref<
 >([]);
 let windowKey = 0;
 const error = ref<string | null>(null);
-const timeError = ref<{
-  key: number;
-  field: "start" | "end";
-  reason: "startError" | "endError" | "equalTimeError";
-} | null>(null);
+const showErrors = ref(false);
+const pvError = computed(
+  () => error.value === "bridgePvRequired" || error.value === "pvMissing",
+);
 const conflict = ref(false);
 const saved = ref(false);
 const connectionAvailable = computed(
   () => dashboard?.connected.value === true && dashboard.ready.value,
 );
-const errorMessage = computed(() => {
-  if (error.value === "timeError" && timeError.value) {
-    const index = draftWindows.value.findIndex(
-      (window) => window.key === timeError.value!.key,
-    );
-    return `${text.value.window} ${index + 1}: ${text.value[timeError.value.reason]}`;
-  }
-  return error.value ? text.value[error.value as "failed"] : null;
-});
-function timeInput(key: number, field: "start" | "end") {
-  return editor.value?.querySelector<HTMLInputElement>(
-    `[name="window_${key}_${field}"]`,
+const errorMessage = computed(() =>
+  error.value ? text.value[error.value as "failed"] : null,
+);
+async function focusFirstError() {
+  await nextTick();
+  const field = editor.value?.querySelector<HTMLElement>(
+    '[aria-invalid="true"]',
   );
-}
-function changeTime(key: number, field: "start" | "end", event: Event) {
-  const window = draftWindows.value.find((window) => window.key === key);
-  const input = event.target as HTMLInputElement;
-  if (window) input.value = window[field] = normalizeTime(input.value);
-  clearTimeError(key);
-}
-function clearTimeError(key?: number) {
-  if (key !== undefined && timeError.value?.key !== key) return;
-  timeError.value = null;
-  if (error.value === "timeError") error.value = null;
+  const details = field?.closest("details");
+  if (details) details.open = true;
+  field?.focus();
 }
 function reportError(cause: unknown) {
   if (disposed) return;
@@ -583,7 +583,7 @@ async function openEditor() {
   pendingAction.value = "loading";
   pending.value = true;
   error.value = null;
-  clearTimeError();
+  showErrors.value = false;
   saved.value = false;
   try {
     const result = await dashboard.loadTariff();
@@ -614,7 +614,7 @@ async function openEditor() {
 function cancel() {
   editing.value = false;
   error.value = null;
-  clearTimeError();
+  showErrors.value = false;
   conflict.value = false;
   draftWindows.value = [];
   void nextTick(() => editButton.value?.focus());
@@ -627,7 +627,6 @@ async function addWindow() {
     ?.focus();
 }
 async function removeWindow(index: number) {
-  clearTimeError(draftWindows.value[index]?.key);
   draftWindows.value.splice(index, 1);
   await nextTick();
   const windows = editor.value?.querySelectorAll<HTMLElement>(
@@ -641,11 +640,50 @@ async function removeWindow(index: number) {
     next ?? editor.value?.querySelector<HTMLButtonElement>(".tariff-plan__add")
   )?.focus();
 }
-function parsePrice(input: string, min: number, max: number): number | null {
-  if (!/^-?\d+(?:[.,]\d{1,2})?$/.test(input.trim())) return null;
-  const value = Number(input.trim().replace(",", "."));
-  return Number.isFinite(value) && value >= min && value <= max ? value : null;
+function parsePrice(input: string, field: "base" | "price" | "feed") {
+  const { missingBase, missingPrice, missingFeed, priceFormat, priceRange } =
+    text.value;
+  const raw = input.trim();
+  if (!raw) {
+    const missing = {
+      base: missingBase,
+      price: missingPrice,
+      feed: missingFeed,
+    };
+    return { value: null, error: missing[field] };
+  }
+  const label = text.value[field];
+  if (!/^-?\d+(?:[.,]\d{1,2})?$/.test(raw))
+    return { value: null, error: priceFormat(label) };
+  const value = Number(raw.replace(",", "."));
+  const [min, max] = field === "feed" ? [0, 200] : [-200, 500];
+  if (!Number.isFinite(value) || value < min || value > max)
+    return { value: null, error: priceRange(label, min, max) };
+  return { value, error: undefined };
 }
+const validation = computed(() => {
+  const base = parsePrice(baseInput.value, "base");
+  const feed = parsePrice(feedInput.value, "feed");
+  const windows = draftWindows.value.map((window) => {
+    const start = timeSeconds(normalizeTime(window.start));
+    const end = timeSeconds(normalizeTime(window.end));
+    return {
+      start,
+      end,
+      startError: start === null ? text.value.startError : undefined,
+      endError:
+        end === null
+          ? text.value.endError
+          : end === start
+            ? text.value.equalTimeError
+            : undefined,
+      price: parsePrice(window.price, "price"),
+    };
+  });
+  const overlaps = overlappingWindows(windows);
+  return { base, feed, windows, overlaps };
+});
+const errors = computed(() => (showErrors.value ? validation.value : null));
 function inputTime(value: string): string {
   return value.length === 8 && value.endsWith(":00")
     ? value.slice(0, 5)
@@ -654,68 +692,31 @@ function inputTime(value: string): string {
 async function save() {
   if (!dashboard || !profile.value || pending.value || conflict.value) return;
   error.value = null;
-  clearTimeError();
+  showErrors.value = false;
   // REQ-VUE-TARIFF-EDITOR: include visible edits even without an input event.
+  const read = (name: string, fallback: string) =>
+    editor.value?.querySelector<HTMLInputElement>(`[name="${name}"]`)?.value ??
+    fallback;
+  baseInput.value = read("base_price", baseInput.value);
+  feedInput.value = read("feed_in_price", feedInput.value);
   for (const window of draftWindows.value) {
-    for (const field of ["start", "end"] as const) {
-      const input = timeInput(window.key, field);
-      if (input) window[field] = normalizeTime(input.value);
+    for (const field of ["start", "end", "price"] as const) {
+      const value = read(`window_${window.key}_${field}`, window[field]);
+      window[field] = field === "price" ? value : normalizeTime(value);
     }
   }
-  const base = parsePrice(baseInput.value, -200, 500);
-  const feed = parsePrice(feedInput.value, 0, 200);
-  const windows = draftWindows.value.map((window) => ({
-    ...window,
-    value: parsePrice(window.price, -200, 500),
-  }));
+  const { base, feed, windows, overlaps } = validation.value;
   if (
-    base === null ||
-    feed === null ||
-    windows.some((window) => window.value === null)
+    base.value === null ||
+    feed.value === null ||
+    windows.some(
+      (window) =>
+        window.startError || window.endError || window.price.value === null,
+    ) ||
+    overlaps.size
   ) {
-    error.value = "priceError";
-    return;
-  }
-  const segments: { start: number; end: number }[] = [];
-  for (const window of windows) {
-    const start = timeSeconds(window.start);
-    const end = timeSeconds(window.end);
-    if (start === null || end === null || start === end) {
-      const field = start === null ? "start" : "end";
-      timeError.value = {
-        key: window.key,
-        field,
-        reason:
-          start === null
-            ? "startError"
-            : end === null
-              ? "endError"
-              : "equalTimeError",
-      };
-      error.value = "timeError";
-      await nextTick();
-      timeInput(window.key, field)?.focus();
-      return;
-    }
-    segments.push(
-      ...(start < end
-        ? [{ start, end }]
-        : [
-            { start, end: 86400 },
-            { start: 0, end },
-          ]),
-    );
-  }
-  const orderedSegments = segments
-    .filter((segment) => segment.start < segment.end)
-    .sort((a, b) => a.start - b.start);
-  if (
-    orderedSegments.some(
-      (segment, index) =>
-        index > 0 && segment.start < orderedSegments[index - 1]!.end,
-    )
-  ) {
-    error.value = "overlap";
+    showErrors.value = true;
+    await focusFirstError();
     return;
   }
   pendingAction.value = "saving";
@@ -724,12 +725,12 @@ async function save() {
   try {
     const draft = {
       revision: profile.value.revision,
-      base_price_ct_kwh: base,
-      feed_in_price_ct_kwh: feed,
-      windows: windows.map((window) => ({
+      base_price_ct_kwh: base.value,
+      feed_in_price_ct_kwh: feed.value,
+      windows: draftWindows.value.map((window, index) => ({
         start: window.start.length === 5 ? `${window.start}:00` : window.start,
         end: window.end.length === 5 ? `${window.end}:00` : window.end,
-        price_ct_kwh: window.value!,
+        price_ct_kwh: windows[index].price.value!,
       })),
     };
     const result = props.compact
@@ -755,6 +756,7 @@ async function save() {
     reportError(cause);
   } finally {
     pending.value = false;
+    if (pvError.value) await focusFirstError();
   }
 }
 watch(connectionAvailable, (connected) => {
@@ -910,7 +912,7 @@ watch(tariffVisible, (visible) => {
     </div>
     <p v-if="saved" role="status">{{ text.saved }}</p>
     <p
-      v-if="errorMessage"
+      v-if="errorMessage && !(pvError && compact && editing)"
       :id="`${id}-error`"
       role="alert"
       class="tariff-plan__error"
@@ -931,16 +933,13 @@ watch(tariffVisible, (visible) => {
         <p class="tariff-plan__hint">{{ text.gross }}</p>
         <div class="tariff-plan__step">
           <h3>{{ text.baseSection }}</h3>
-          <label
-            >{{ text.base }} (ct/kWh)<input
-              v-model="baseInput"
-              name="base_price"
-              type="text"
-              inputmode="decimal"
-              autocomplete="off"
-              :aria-describedby="`${id}-base-hint`"
-            /><small :id="`${id}-base-hint`">{{ text.baseHint }}</small></label
-          >
+          <TariffEditorField
+            v-model="baseInput"
+            name="base_price"
+            :label="`${text.base} (ct/kWh)`"
+            :hint="text.baseHint"
+            :error="errors?.base.error"
+          />
         </div>
         <div class="tariff-plan__step">
           <h3>{{ text.windowsSection }}</h3>
@@ -959,59 +958,40 @@ watch(tariffVisible, (visible) => {
             <span class="tariff-plan__window-name"
               >{{ text.window }} {{ index + 1 }}</span
             >
-            <label
-              >{{ text.from
-              }}<input
-                v-model="window.start"
-                :name="`window_${window.key}_start`"
-                type="text"
-                class="tariff-plan__time"
-                inputmode="numeric"
-                autocomplete="off"
-                placeholder="HH:MM"
-                :aria-invalid="
-                  timeError?.key === window.key && timeError.field === 'start'
-                "
-                :aria-describedby="
-                  timeError?.key === window.key && timeError.field === 'start'
-                    ? `${id}-time-hint ${id}-error`
-                    : `${id}-time-hint`
-                "
-                @input="clearTimeError(window.key)"
-                @change="changeTime(window.key, 'start', $event)"
-                :aria-label="`${text.window} ${index + 1}: ${text.from}`"
-            /></label>
-            <label
-              >{{ text.to
-              }}<input
-                v-model="window.end"
-                :name="`window_${window.key}_end`"
-                type="text"
-                class="tariff-plan__time"
-                inputmode="numeric"
-                autocomplete="off"
-                placeholder="HH:MM"
-                :aria-invalid="
-                  timeError?.key === window.key && timeError.field === 'end'
-                "
-                :aria-describedby="
-                  timeError?.key === window.key && timeError.field === 'end'
-                    ? `${id}-time-hint ${id}-error`
-                    : `${id}-time-hint`
-                "
-                @input="clearTimeError(window.key)"
-                @change="changeTime(window.key, 'end', $event)"
-                :aria-label="`${text.window} ${index + 1}: ${text.to}`"
-            /></label>
-            <label
-              >{{ text.price }} (ct/kWh)<input
-                v-model="window.price"
-                class="tariff-plan__price"
-                type="text"
-                inputmode="decimal"
-                autocomplete="off"
-                :aria-label="`${text.window} ${index + 1}: ${text.price} (ct/kWh)`"
-            /></label>
+            <span
+              v-if="
+                errors?.overlaps.size && index === Math.min(...errors.overlaps)
+              "
+              :id="`${id}-overlap`"
+              class="tariff-plan__error tariff-plan__overlap"
+              role="alert"
+            >
+              {{ text.overlap }}
+            </span>
+            <TariffEditorField
+              v-for="field in ['start', 'end'] as const"
+              :key="field"
+              v-model="window[field]"
+              :name="`window_${window.key}_${field}`"
+              :window-label="`${text.window} ${index + 1}`"
+              :label="field === 'start' ? text.from : text.to"
+              :time-hint-id="`${id}-time-hint`"
+              :error="
+                errors?.windows[index][
+                  field === 'start' ? 'startError' : 'endError'
+                ]
+              "
+              :overlap-id="
+                errors?.overlaps.has(index) ? `${id}-overlap` : undefined
+              "
+            />
+            <TariffEditorField
+              v-model="window.price"
+              :name="`window_${window.key}_price`"
+              :window-label="`${text.window} ${index + 1}`"
+              :label="`${text.price} (ct/kWh)`"
+              :error="errors?.windows[index].price.error"
+            />
             <button
               type="button"
               class="tariff-plan__remove"
@@ -1035,25 +1015,18 @@ watch(tariffVisible, (visible) => {
         </div>
         <div class="tariff-plan__step">
           <h3>{{ text.feedSection }}</h3>
-          <label
-            >{{ text.feed }} (ct/kWh)<input
-              v-model="feedInput"
-              name="feed_in_price"
-              type="text"
-              inputmode="decimal"
-              autocomplete="off"
-              :aria-describedby="`${id}-feed-hint`"
-            /><small :id="`${id}-feed-hint`">{{ text.feedHint }}</small></label
-          >
+          <TariffEditorField
+            v-model="feedInput"
+            name="feed_in_price"
+            :label="`${text.feed} (ct/kWh)`"
+            :hint="text.feedHint"
+            :error="errors?.feed.error"
+          />
         </div>
         <details
           v-if="compact"
           class="tariff-plan__details tariff-plan__pv-details"
-          :open="
-            bridgeEnabled ||
-            error === 'bridgePvRequired' ||
-            error === 'pvMissing'
-          "
+          :open="bridgeEnabled"
         >
           <summary>{{ text.pvDetails }}</summary>
           <p class="tariff-plan__hint">{{ text.pvHint }}</p>
@@ -1061,7 +1034,18 @@ watch(tariffVisible, (visible) => {
             v-model="pvSensor"
             :hass="hass"
             :label="bridgeEnabled ? text.pvRequired : text.pv"
+            :invalid="pvError"
+            :described-by="pvError ? `${id}-error` : undefined"
+            @update:model-value="pvError && (error = null)"
           />
+          <p
+            v-if="pvError"
+            :id="`${id}-error`"
+            class="tariff-plan__error"
+            role="alert"
+          >
+            {{ errorMessage }}
+          </p>
         </details>
         <div class="tariff-plan__impact">
           <strong>{{ text.impact }}</strong>
@@ -1259,10 +1243,10 @@ watch(tariffVisible, (visible) => {
   font-size: 15px;
   line-height: 1.5;
 }
-.tariff-plan__step > label {
+.tariff-plan__step > .tariff-plan__field {
   max-width: 460px;
 }
-.tariff-plan__step > label input {
+.tariff-plan__step > .tariff-plan__field input {
   max-width: 240px;
 }
 .tariff-plan__step .tariff-plan__hint {
@@ -1391,7 +1375,7 @@ watch(tariffVisible, (visible) => {
   padding: 0;
   margin: 0;
 }
-.tariff-plan__editor label {
+.tariff-plan__field {
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -1419,21 +1403,25 @@ watch(tariffVisible, (visible) => {
 .tariff-plan__window {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: end;
+  align-items: start;
   gap: 12px;
   margin-top: 20px;
   padding-top: 16px;
   border-top: 1px solid var(--divider-color, #e0e0e0);
+}
+.tariff-plan__overlap {
+  grid-column: 1 / -1;
 }
 .tariff-plan__window-name {
   grid-column: 1 / -1;
   font-weight: 600;
   font-size: 14px;
 }
-.tariff-plan__window label:nth-of-type(3) {
+.tariff-plan__window .tariff-plan__field:last-of-type {
   grid-column: 1;
 }
 .tariff-plan__remove {
+  align-self: end;
   justify-self: end;
 }
 .tariff-plan__add {
@@ -1445,10 +1433,12 @@ watch(tariffVisible, (visible) => {
   gap: 8px;
 }
 .tariff-plan__error {
-  color: var(--error-color, #db4437);
-}
-.tariff-plan input[aria-invalid="true"] {
-  border-color: var(--error-color, #db4437);
+  color: var(
+    --error-color,
+    color-mix(in srgb, #db4437 70%, var(--primary-text-color, #212121))
+  );
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .tariff-plan__details {
   margin-top: 14px;

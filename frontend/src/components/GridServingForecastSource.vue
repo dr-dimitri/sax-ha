@@ -35,7 +35,7 @@ const connected = computed(() => dashboard?.connected.value ?? false);
 const text = computed(() =>
   dashboard?.language.value === "de"
     ? {
-        title: "Solarprognose für die Ladepause",
+        title: "Prognosequelle",
         hint: "Wähle einen Energiesensor für den heute noch erwarteten Solarertrag (Wh, kWh oder MWh). Liegt der Wert unter der Mindest-PV-Prognose, greift die Ladepause nicht. Bei einer Mindest-PV-Prognose von 0 kWh wird diese Bedingung nicht geprüft.",
         source: "PV-Sensor (heute verbleibend)",
         none: "Keine Quelle ausgewählt",
@@ -63,7 +63,7 @@ const text = computed(() =>
           "Die Auswahl konnte nicht übernommen werden. Dein Entwurf bleibt erhalten. Bitte erneut versuchen.",
       }
     : {
-        title: "Solar forecast for the charging pause",
+        title: "Forecast source",
         hint: "Choose an energy sensor for the solar yield still expected today (Wh, kWh or MWh). Below the minimum PV forecast, the charging pause does not apply. A minimum of 0 kWh skips this condition.",
         source: "PV sensor (remaining today)",
         none: "No source selected",
@@ -269,7 +269,7 @@ watch(
         {{ text.edit }}
       </button>
     </div>
-    <p :id="`${id}-hint`">{{ text.hint }}</p>
+    <p v-if="editing" :id="`${id}-hint`">{{ text.hint }}</p>
     <p v-if="confirmed && !confirmed.pv_sensor && !editing">
       {{ text.missing }}
     </p>

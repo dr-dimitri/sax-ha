@@ -1,3 +1,5 @@
+@import "./entity-control.css";
+
 /* REQ-VUE-DASHBOARD: keep the light and dark HA theme values identical on every page. */
 :where(.sax-card) {
   min-width: 0;

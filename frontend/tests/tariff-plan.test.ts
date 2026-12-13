@@ -3,7 +3,6 @@ import { createApp, h, nextTick, provide, shallowRef, type App } from "vue";
 import { chargingSample } from "../src/charging-preview-data";
 import TariffPlan from "../src/components/TariffPlan.vue";
 import { SAX_DASHBOARD_KEY, useSaxDashboard } from "../src/ha";
-import SavingsView from "../src/views/SavingsView.vue";
 import type {
   DashboardEntityMetadata,
   DashboardMetadata,
@@ -158,16 +157,7 @@ async function mount(
         ),
       );
       return () =>
-        options.compact
-          ? h(TariffPlan, { hass: hass.value, compact: true })
-          : h("div", [
-              h("div", { class: "timed-fixture" }, [
-                h(TariffPlan, { hass: hass.value }),
-              ]),
-              h("div", { class: "savings-fixture" }, [
-                h(SavingsView, { hass: hass.value, entryId: "entry-1" }),
-              ]),
-            ]);
+        h(TariffPlan, { hass: hass.value, compact: options.compact });
     },
   });
   apps.push(app);
@@ -230,14 +220,13 @@ describe("REQ-VUE-CHARGING / REQ-VUE-SAVINGS: shared tariff price windows", () =
     { count: 2, windows: twoWindows },
     { count: 8, windows: eightWindows },
   ])(
-    "shows $count configured windows and the same backend-selected active price in both views",
+    "shows $count configured windows and the backend-selected active price",
     async ({ windows }) => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date("2026-03-29T21:00:00Z"));
       const fixture = await mount({ windows });
       const plans = fixture.plans();
-      expect(plans).toHaveLength(2);
-      expect(rows(plans[0])).toEqual(rows(plans[1]));
+      expect(plans).toHaveLength(1);
       for (const plan of plans) {
         expect(plan.querySelector("h2")?.textContent).toBe("Dein Stromtarif");
         const displayed = rows(plan);
@@ -266,7 +255,7 @@ describe("REQ-VUE-CHARGING / REQ-VUE-SAVINGS: shared tariff price windows", () =
     "keeps tariffs visible without configured investment costs (%s)",
     async (investment) => {
       const { plans, callService } = await mount({ investment });
-      expect(plans()).toHaveLength(2);
+      expect(plans()).toHaveLength(1);
       for (const plan of plans()) expect(rows(plan)).toHaveLength(3);
       expect(callService).not.toHaveBeenCalled();
     },
@@ -369,7 +358,7 @@ describe("REQ-VUE-CHARGING / REQ-VUE-SAVINGS: shared tariff price windows", () =
     expect(fixture.plans()).toHaveLength(0);
     expect(chargingTimes(fixture.root)).toEqual([]);
     await fixture.update("-0.015", tariffAttributes());
-    expect(fixture.plans()).toHaveLength(2);
+    expect(fixture.plans()).toHaveLength(1);
     expect(chargingTimes(fixture.root)).toEqual([]);
     await fixture.update("-0.015", tariffAttributes(eightWindows));
     for (const plan of fixture.plans()) expect(rows(plan)).toHaveLength(9);
@@ -377,7 +366,7 @@ describe("REQ-VUE-CHARGING / REQ-VUE-SAVINGS: shared tariff price windows", () =
     expect(fixture.plans()).toHaveLength(0);
     expect(chargingTimes(fixture.root)).toEqual([]);
     await fixture.metadata(true);
-    expect(fixture.plans()).toHaveLength(2);
+    expect(fixture.plans()).toHaveLength(1);
     for (const tariffType of ["dynamic", "fixed", "disabled"]) {
       await fixture.update(".35", { tariff_type: tariffType });
       expect(fixture.plans()).toHaveLength(0);
@@ -407,7 +396,7 @@ describe("REQ-VUE-CHARGING / REQ-VUE-SAVINGS: shared tariff price windows", () =
       windows: [],
       active_window: null,
     });
-    expect(fixture.plans()).toHaveLength(2);
+    expect(fixture.plans()).toHaveLength(1);
     for (const plan of fixture.plans()) {
       expect(rows(plan)).toEqual([["jetzt", "Standardpreis", "35,00 ct/kWh"]]);
       expect(plan.querySelectorAll(".tariff-plan__current")).toHaveLength(1);
@@ -423,7 +412,7 @@ describe("REQ-VUE-CHARGING / REQ-VUE-SAVINGS: shared tariff price windows", () =
     async (state) => {
       const fixture = await mount();
       await fixture.update(state, tariffAttributes());
-      expect(fixture.plans()).toHaveLength(2);
+      expect(fixture.plans()).toHaveLength(1);
       for (const plan of fixture.plans()) {
         expect(rows(plan)).toHaveLength(3);
         expect(plan.querySelector(".tariff-plan__current")).toBeNull();
@@ -468,7 +457,7 @@ describe("REQ-VUE-CHARGING / REQ-VUE-SAVINGS: shared tariff price windows", () =
 
   it("explains the binding translated low-tariff schedule and where to configure it", async () => {
     const fixture = await mount({ language: "en-GB" });
-    expect(fixture.plans()).toHaveLength(2);
+    expect(fixture.plans()).toHaveLength(1);
     for (const plan of fixture.plans()) {
       expect(plan.querySelector("h2")?.textContent).toBe(
         "Your electricity tariff",
@@ -487,9 +476,7 @@ describe("REQ-VUE-CHARGING / REQ-VUE-SAVINGS: shared tariff price windows", () =
         plan.querySelector(".tariff-plan__low-status")?.textContent,
       ).toContain("Cheapest period until 29 Mar 2026, 18:00");
     }
-    expect(
-      fixture.root.querySelector(".timed-fixture")?.textContent,
-    ).not.toContain("Grid charging window");
+    expect(fixture.root.textContent).not.toContain("Grid charging window");
     expect(chargingTimes(fixture.root)).toEqual([]);
     expect(fixture.callService).not.toHaveBeenCalled();
   });
@@ -1019,11 +1006,9 @@ describe("REQ-VUE-TARIFF-EDITOR: guided everyday tariff setup", () => {
       expect(summary.textContent).toContain(
         language === "de" ? "über Nacht" : "overnight",
       );
-      expect(summary.textContent).toContain(
-        language === "de"
-          ? "günstigsten Tarifzeiten"
-          : "cheapest tariff periods",
-      );
+      expect(
+        summary.querySelector(".tariff-plan__price-highlights"),
+      ).toBeNull();
       expect(plan.querySelector("form")).toBeNull();
       expect(saves(fixture)).toHaveLength(0);
     },
@@ -1166,7 +1151,7 @@ it("REQ-VUE-TARIFF-EDITOR waits for matching telemetry before marking cheap peri
   expect(
     plan.querySelector(".tariff-plan__badge")?.closest("li")?.textContent,
   ).toContain("12:00 – 18:00");
-  expect(plan.querySelector(".tariff-plan__low-status")).not.toBeNull();
+  expect(plan.querySelector(".tariff-plan__period-status")).not.toBeNull();
   expect(plan.querySelector(".tariff-plan__pending-status")).toBeNull();
 });
 

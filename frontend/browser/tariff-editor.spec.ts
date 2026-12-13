@@ -292,7 +292,9 @@ test("tariff editor saves cents explicitly and remains compact after editing on 
   await save.click();
   await expect(tariff.locator("form")).toHaveCount(0);
   await expect(edit).toBeFocused();
-  await expect(tariff).toContainText(english ? "31.25 ct/kWh" : "31,25 ct/kWh");
+  await expect(panel.locator(".electricity-current-price")).toContainText(
+    english ? "31.25 ct/kWh" : "31,25 ct/kWh",
+  );
   await expect(tariff).toContainText(english ? "-2.50 ct/kWh" : "-2,50 ct/kWh");
   await expect(page.locator("#actions")).toContainText(
     '"base_price_ct_kwh":31.25',
@@ -313,7 +315,11 @@ test("tariff editor saves cents explicitly and remains compact after editing on 
   await expect(edit).toBeFocused();
   await expect(tariff).not.toContainText("99,00");
   await panel.locator("nav a[href='/sax-power-vue/ersparnis']").click();
-  await expect(tariff).toContainText(english ? "31.25 ct/kWh" : "31,25 ct/kWh");
+  await expect(tariff).toHaveCount(0);
+  await panel.locator("nav a[href$='/stromtarif']").click();
+  await expect(panel.locator(".electricity-current-price")).toContainText(
+    english ? "31.25 ct/kWh" : "31,25 ct/kWh",
+  );
   await edit.click();
   await expect(base).toHaveValue(english ? "31.25" : "31,25");
   expect(errors).toEqual([]);
@@ -479,7 +485,15 @@ for (const type of ["time_of_use", "dynamic"] as const) {
       type === "dynamic" ? ".electricity-prices" : ".tariff-plan",
     );
     await prices.locator("header .editor-actions > button:first-child").click();
-    const plan = panel.locator(".electricity-plan");
+    await prices
+      .getByRole("button", {
+        name: english ? "Cancel" : "Abbrechen",
+        exact: true,
+      })
+      .last()
+      .click();
+    await panel.locator("nav a[href$='/laden']").click();
+    const plan = panel.locator(".electricity-rules");
     const value = plan.locator(".electricity-pv-summary dd");
     await expect(plan.locator(".electricity-pv-summary dt")).toHaveText(
       english ? "Solar yield forecast" : "PV-Ertragsprognose",
@@ -488,14 +502,7 @@ for (const type of ["time_of_use", "dynamic"] as const) {
     await expect(value).toBeVisible();
     await expect(value).toHaveText(english ? "12.4 kWh" : "12,4 kWh");
     await expect(value).not.toContainText("PV-Ertragsprognose");
-    await prices
-      .getByRole("button", {
-        name: english ? "Cancel" : "Abbrechen",
-        exact: true,
-      })
-      .last()
-      .click();
-    const chargingPlan = panel.locator(".charge-plan");
+    const chargingPlan = panel.locator(".electricity-activation");
     const description =
       type === "time_of_use" ? await chargingPlan.innerText() : null;
     if (description) expect(description).toContain("07:00");

@@ -328,7 +328,7 @@ it("discards the previous demand plan as soon as fixed-target charging is confir
 
   await fixture.forecast("2026-09-14T00:30:00Z");
   await fixture.control("off");
-  const threshold = "Start im Niedertarif bei unter 10 % Akkustand";
+  const threshold = "Start im Niedertarif";
   expect(fixture.root.textContent).toContain(threshold);
   for (const state of [
     "planned",
@@ -407,9 +407,9 @@ it.each(["de", "en"])(
       german ? "SOC-Puffer" : "SOC buffer",
     );
     await fixture.update("not_needed", { ...settings, charge_energy_kwh: 0 });
-    expect(fixture.root.querySelector("h2")?.textContent).toContain(
-      german ? "Keine Ladung nötig" : "No charging needed",
-    );
+    expect(
+      fixture.root.querySelector(".charge-plan h2")?.textContent,
+    ).toContain(german ? "Keine Ladung nötig" : "No charging needed");
     expect(fixture.root.textContent).not.toContain("0,00 kWh");
     await fixture.update("off", { enabled: false });
     expect(fixture.root.textContent).not.toContain(
@@ -528,7 +528,9 @@ describe("REQ-FIXED-TIME-GRID-CHARGE: confirmed start in the planning heading", 
           const suffix = fixture.root.querySelector(
             ".charge-plan__demand--fixed-time",
           )!;
-          expect(fixture.root.querySelector("h2")?.textContent).toBe(
+          expect(
+            fixture.root.querySelector(".charge-plan h2")?.textContent,
+          ).toBe(
             language === "de"
               ? `Ladeplanung: Feste Startzeit ${displayed} Uhr`
               : `Charging plan: Scheduled start ${displayed}`,
@@ -538,7 +540,7 @@ describe("REQ-FIXED-TIME-GRID-CHARGE: confirmed start in the planning heading", 
         }
       }
       await fixture.metadata(false);
-      expect(fixture.root.querySelector("h2")).not.toBeNull();
+      expect(fixture.root.querySelector(".charge-plan h2")).not.toBeNull();
       await fixture.disconnect();
       expect(
         fixture.root.querySelector(".charge-plan__demand--fixed-time"),
@@ -553,13 +555,13 @@ describe("REQ-FIXED-TIME-GRID-CHARGE: confirmed start in the planning heading", 
     await fixture.tariff({ enabled: true, start: "02:00:00" });
     await fixture.update("off", charging);
     await fixture.control("off", true, "bridge_pv_start_required");
-    expect(fixture.root.querySelector("h2")?.textContent).toBe(
+    expect(fixture.root.querySelector(".charge-plan h2")?.textContent).toBe(
       "Ladeplanung: Ladung läuft",
     );
     expect(fixture.root.textContent).toContain("1 Stunde 2 Minuten");
     expect(fixture.root.textContent).not.toContain("Zum Einschalten");
     await fixture.update("off", { charging_active: false });
-    expect(fixture.root.querySelector("h2")?.textContent).toBe(
+    expect(fixture.root.querySelector(".charge-plan h2")?.textContent).toBe(
       "Ladeplanung: Feste Startzeit 02:00 Uhr",
     );
     await fixture.tariff({ enabled: false, start: "02:00:00" });
@@ -590,7 +592,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: confirmed charging progress", () => {
       for (const state of ["charging", "off"]) {
         await fixture.update(state, charging);
         await fixture.forecast("2026-09-14T00:30:00Z");
-        expect(fixture.root.querySelector("h2")?.textContent).toBe(
+        expect(fixture.root.querySelector(".charge-plan h2")?.textContent).toBe(
           language === "de"
             ? "Ladeplanung: Ladung läuft"
             : "Charging plan: Charging in progress",
@@ -824,7 +826,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: confirmed charging need in the heading", (
             };
       for (const [state, attributes, demand] of cases) {
         await fixture.update(state, attributes);
-        const heading = fixture.root.querySelector("h2")!;
+        const heading = fixture.root.querySelector(".charge-plan h2")!;
         const suffix = heading.querySelector(".charge-plan__demand")!;
         expect(heading.textContent?.trim()).toBe(
           `${language === "de" ? "Ladeplanung" : "Charging plan"}: ${labels[demand]}`,
@@ -935,7 +937,7 @@ describe("REQ-BRIDGE-CHARGE: completion during a data gap", () => {
 describe("consumption-based charging plan", () => {
   it("explains consumption, depletion, charging and PV start in the HA timezone across midnight", async () => {
     const { root, callService, callWS } = await mount();
-    expect(root.querySelector("h2")?.textContent).toBe(
+    expect(root.querySelector(".charge-plan h2")?.textContent).toBe(
       "Ladeplanung: Ladung voraussichtlich nötig",
     );
     expect(root.textContent).toContain("über 13 min");
@@ -956,7 +958,7 @@ describe("consumption-based charging plan", () => {
 
   it("localizes the plan and formats times with the user's HA locale", async () => {
     const { root, hass } = await mount("en-GB");
-    expect(root.querySelector("h2")?.textContent).toBe(
+    expect(root.querySelector(".charge-plan h2")?.textContent).toBe(
       "Charging plan: Charging likely needed",
     );
     expect(root.textContent).toContain("over 13 min");
@@ -1053,7 +1055,7 @@ describe("consumption-based charging plan", () => {
         ...planned,
         discharge_at: "2026-09-14T06:00:00Z",
       });
-      expect(root.querySelector("h2")?.textContent).toContain(
+      expect(root.querySelector(".charge-plan h2")?.textContent).toContain(
         language === "de" ? "Keine Ladung nötig" : "No charging needed",
       );
       expect(root.querySelector("p")?.textContent).toContain("07:00");
@@ -1200,7 +1202,7 @@ describe("consumption-based charging plan", () => {
     expect(root.textContent).not.toContain("NaN");
     expect(root.textContent).not.toContain("Ladeziel");
     await update("not_needed", {});
-    expect(root.querySelector("h2")?.textContent).toContain(
+    expect(root.querySelector(".charge-plan h2")?.textContent).toContain(
       "Keine Ladung nötig",
     );
     expect(root.querySelector("p")).toBeNull();
@@ -1267,7 +1269,9 @@ describe("REQ-DISCHARGE-FORECAST: current measured forecast in the tariff plan",
         ".charge-plan__description",
       )!;
       expect(fixture.root.querySelectorAll("p")).toHaveLength(1);
-      expect(fixture.root.querySelectorAll("h2, h3")).toHaveLength(1);
+      expect(
+        fixture.root.querySelectorAll(".charge-plan :is(h2,h3)"),
+      ).toHaveLength(1);
       expect(description.textContent?.match(/342 W/g)).toHaveLength(1);
       expect(description.textContent?.match(/13:46/g)).toHaveLength(1);
       expect(description.textContent).not.toMatch(
@@ -1302,7 +1306,9 @@ describe("REQ-DISCHARGE-FORECAST: current measured forecast in the tariff plan",
       expect(forecast.textContent).toContain("durchschnittlich 800 W");
       expect(forecast.textContent).toContain("über 12 min");
       expect(forecast.textContent).toContain("14.09.2026, 02:30 Uhr");
-      expect(fixture.root.querySelectorAll("h2, h3")).toHaveLength(1);
+      expect(
+        fixture.root.querySelectorAll(".charge-plan :is(h2,h3)"),
+      ).toHaveLength(1);
       expect(fixture.root.querySelector("button, input, form")).toBeNull();
       expect(fixture.callService).not.toHaveBeenCalled();
       expect(fixture.callWS).not.toHaveBeenCalled();
@@ -1322,7 +1328,10 @@ describe("REQ-DISCHARGE-FORECAST: current measured forecast in the tariff plan",
       locale: { language: "en-US", time_format: "am_pm" },
     };
     await fixture.forecast("2026-09-14T01:30:00Z");
-    expect(forecast.textContent).toContain("Sep 13, 2026, 9:30 PM");
+    expect(forecast.textContent).toContain("9:30 PM");
+    expect(
+      fixture.root.querySelector(".status-caption")?.textContent,
+    ).toContain("Sep 13, 2026");
     expect(forecast.textContent).not.toContain("02:30");
     await fixture.disconnect();
     expect(fixture.root.querySelector(".charge-plan__forecast")).toBeNull();

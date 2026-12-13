@@ -5,7 +5,7 @@ test("the charging plan follows the confirmed master switch while the bridge sen
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
-  await page.goto("/sax-power-vue/stromtarif?bridge-plan");
+  await page.goto("/sax-power-vue/laden?bridge-plan");
   if (english) await page.locator("#language").click();
   const panel = page.locator("sax-power-vue-panel");
   const master = panel.locator(".electricity-activation").getByRole("switch");
@@ -16,7 +16,7 @@ test("the charging plan follows the confirmed master switch while the bridge sen
       : "Automatische Netzladung ist ausgeschaltet.",
     { exact: true },
   );
-  const scheduled = plan.locator(".charge-plan__demand--needed");
+  const scheduled = plan.locator(".charge-plan--scheduled");
   await expect(master).toBeChecked();
   await expect(scheduled).toBeVisible();
   for (const enabled of [false, true]) {
@@ -38,7 +38,7 @@ test("the charging plan follows the confirmed master switch while the bridge sen
       await expect(plan.locator(".charge-plan__forecast")).toContainText(
         "800 W",
       );
-      await expect(plan.locator(".electricity-pv-summary")).toBeVisible();
+      await expect(panel.locator(".electricity-pv-summary")).toBeVisible();
     }
   }
 });
@@ -47,7 +47,7 @@ test("confirmed charging decisions update only the colored heading suffix", asyn
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
-  await page.goto("/sax-power-vue/stromtarif?bridge-plan");
+  await page.goto("/sax-power-vue/laden?bridge-plan");
   if (english) await page.locator("#language").click();
   if (testInfo.project.name.includes("dark"))
     await page.locator("#theme").click();
@@ -137,6 +137,13 @@ test("confirmed charging decisions update only the colored heading suffix", asyn
       },
       { state, attributes },
     );
+    if (state === "planned") {
+      await expect(card.locator(".status-metric")).toHaveText(/01:00 – 02:00/);
+      await expect(card.locator(".status-caption")).toContainText(
+        english ? "Planned" : "geplant",
+      );
+      continue;
+    }
     if (demand === "off") {
       await expect(heading).toHaveText(
         english ? "Charging plan" : "Ladeplanung",
@@ -166,7 +173,7 @@ test("confirmed charging decisions update only the colored heading suffix", asyn
         heading: rgb(getComputedStyle(element.parentElement!).color),
         card: rgb(getComputedStyle(element.closest(".charge-plan")!).color),
         background: rgb(
-          getComputedStyle(element.closest(".charge-plan")!).backgroundColor,
+          getComputedStyle(element.closest(".status-card")!).backgroundColor,
         ),
       };
     });
@@ -205,7 +212,7 @@ test("acknowledged charging replaces the forecast with a live estimate and retur
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
-  await page.goto("/sax-power-vue/stromtarif?bridge-plan");
+  await page.goto("/sax-power-vue/laden?bridge-plan");
   if (english) await page.locator("#language").click();
   if (testInfo.project.name.includes("dark"))
     await page.locator("#theme").click();
@@ -330,7 +337,7 @@ test("matching forecast and no-charge plan form one permanently visible descript
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
-  await page.goto("/sax-power-vue/stromtarif?bridge-plan");
+  await page.goto("/sax-power-vue/laden?bridge-plan");
   if (english) await page.locator("#language").click();
   if (testInfo.project.name.includes("dark"))
     await page.locator("#theme").click();
@@ -379,6 +386,7 @@ test("matching forecast and no-charge plan form one permanently visible descript
       },
     };
   });
+  await panel.locator("nav a[href$='/stromtarif']").click();
   const prices = panel.locator(".tariff-plan");
   await prices.locator("header .editor-actions > button:first-child").click();
   await prices
@@ -388,6 +396,7 @@ test("matching forecast and no-charge plan form one permanently visible descript
     })
     .last()
     .click();
+  await panel.locator("nav a[href$='/laden']").click();
   await expect(panel.locator(".electricity-pv-summary dd")).toHaveText(
     english ? "12.4 kWh" : "12,4 kWh",
   );
@@ -426,7 +435,7 @@ test("completion and missing assessment remain distinct after a forecast gap", a
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
   const mobile = testInfo.project.name.startsWith("mobile");
-  await page.goto("/sax-power-vue/stromtarif?bridge-plan");
+  await page.goto("/sax-power-vue/laden?bridge-plan");
   if (english) await page.locator("#language").click();
   if (testInfo.project.name.includes("dark"))
     await page.locator("#theme").click();
@@ -564,7 +573,7 @@ test("consumption-based bridge plan explains the charge and no-charge decision w
   page.on("pageerror", (error) => errors.push(error.message));
   const english = testInfo.project.name.endsWith("en");
   const mobile = testInfo.project.name.startsWith("mobile");
-  await page.goto("/sax-power-vue/stromtarif?bridge-plan");
+  await page.goto("/sax-power-vue/laden?bridge-plan");
   const panel = page.locator("sax-power-vue-panel");
   const plan = panel.locator(".charge-plan");
   await expect(plan).toBeVisible();
@@ -575,40 +584,32 @@ test("consumption-based bridge plan explains the charge and no-charge decision w
   if (testInfo.project.name.includes("dark"))
     await page.locator("#theme").click();
   await expect(panel.getByRole("heading", { level: 1 })).toHaveText(
-    english ? "Electricity tariff" : "Stromtarif",
+    english ? "Charging" : "Laden",
   );
-  await expect(plan.getByRole("heading", { level: 2 })).toHaveText(
+  const facts = panel.locator(".status-card__facts");
+  await expect(plan.locator(".status-metric")).toHaveText(
+    english ? "01:00 – 02:00" : "01:00 – 02:00 Uhr",
+  );
+  await expect(plan.locator(".status-caption")).toHaveText(
     english
-      ? "Charging plan: Charging likely needed"
-      : "Ladeplanung: Ladung voraussichtlich nötig",
+      ? "14 Sept 2026 · Planned at low tariff"
+      : "14.09.2026 · Im Niedertarif geplant",
   );
-  await expect(plan).toContainText(english ? "over 12 min" : "über 12 min");
-  await expect(plan).toContainText(
+  await expect(facts).toContainText(english ? "over 12 min" : "über 12 min");
+  await expect(facts).toContainText(
     english ? "average 800 W" : "durchschnittlich 800 W",
   );
-  await expect(plan).toContainText(
-    english ? "last until 14 Sept 2026, 03:15" : "bis 14.09.2026, 03:15 Uhr",
+  await expect(facts.locator("strong")).toHaveText(
+    english ? ["03:15", "07:00"] : ["03:15 Uhr", "07:00 Uhr"],
   );
-  await expect(plan).toContainText(
-    english
-      ? "Grid charge planned at low tariff from 01:00"
-      : "Netzladung im Niedertarif von 01:00",
-  );
-  await expect(plan).toContainText(
-    english ? "to 02:00" : "bis 02:00 Uhr geplant",
-  );
-  await expect(plan).toContainText(
-    english
-      ? "Solar power should cover consumption from 07:00"
-      : "PV deckt den Verbrauch voraussichtlich ab 07:00 Uhr",
-  );
+  await expect(plan).toContainText(english ? "Target 60%" : "Ladeziel 60 %");
   await expect(panel.locator(".time-window-control")).toHaveCount(0);
   await expect(
     panel.locator(".entity-control__name").filter({
       hasText: english ? "Grid charge min. SOC" : "Netzladung Min. SOC",
     }),
   ).toHaveCount(0);
-  await expect(panel.locator(".tariff-plan")).toBeVisible();
+  await expect(panel.locator(".tariff-plan")).toHaveCount(0);
   await expect(plan.getByRole("switch")).toHaveCount(0);
 
   for (const width of mobile ? [390, 320] : [1440, 1100]) {

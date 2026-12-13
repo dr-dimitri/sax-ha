@@ -10,3 +10,11 @@ export function timeSeconds(value: string): number | null {
   const [hours, minutes, seconds = 0] = value.split(":").map(Number);
   return hours! * 3600 + minutes! * 60 + seconds;
 }
+
+// REQ-VUE-CHARGING: keep existing second precision until both times are edited.
+export function displayTime(value: string | undefined): string | null {
+  if (!value || timeSeconds(value) === null) return null;
+  return value.endsWith(":00") && value.length === 8
+    ? value.slice(0, 5)
+    : value;
+}

@@ -6,11 +6,11 @@ const pageErrors = new WeakMap<Page, string[]>();
 
 async function openPause(panel: Locator) {
   await panel.locator("nav a[href$='/laden']").click();
-  await panel.locator(".page-title a[href$='/netzdienliches-laden']").click();
+  await panel.locator("a.status-link[href$='/netzdienliches-laden']").click();
 }
 
 async function openTariffMonths(panel: Locator) {
-  await panel.locator("nav a[href$='/stromtarif']").click();
+  await panel.locator("nav a[href$='/laden']").click();
   await panel
     .locator(
       ".electricity-charging header .editor-actions > button:first-child",
@@ -81,25 +81,21 @@ test("cards share the overview frame and icons even when HA dividers differ", as
       await panel.locator(".overview-links .card-icon--" + name).evaluate(icon),
     );
   for (const [path, selector, name] of [
-    [
-      "laden",
-      ".electricity-charging, .electricity-pause, .electricity-tariff-bar",
-      "sun",
-    ],
-    [
-      "netzdienliches-laden",
-      ".charging-view > form, .charging-view__card",
-      "sun",
-    ],
-    ["stromtarif", ".electricity-charging, .electricity-price-card", "tariff"],
+    ["laden", ".electricity-rules, .electricity-pause", "sun"],
+    ["netzdienliches-laden", ".charging-view__card", "sun"],
+    ["stromtarif", ".electricity-price-card", "tariff"],
     ["tarifvergleich", ".comparison-tools", null],
-    ["ersparnis", ".savings-card, .savings-tariff", "savings"],
+    ["ersparnis", ".savings-card", "savings"],
   ] as const) {
     await panel
-      .locator(`nav a[href$='/${path}'], .page-title a[href$='/${path}']`)
+      .locator(`nav a[href$='/${path}'], a.status-link[href$='/${path}']`)
       .click();
     await expect(
-      panel.locator("h1 .section-art[aria-hidden=true]"),
+      panel.locator(
+        path === "tarifvergleich"
+          ? "h1 .section-art[aria-hidden=true]"
+          : ".status-card__art[aria-hidden=true]",
+      ),
     ).toBeVisible();
     const cards = panel.locator(selector);
     await expect(cards.first()).toBeVisible();
@@ -107,7 +103,10 @@ test("cards share the overview frame and icons even when HA dividers differ", as
       expect(await card.evaluate(appearance), path).toEqual(frame);
     if (name)
       expect(
-        await panel.locator(".card-heading .card-icon--" + name).evaluate(icon),
+        await panel
+          .locator(".card-icon--" + name)
+          .first()
+          .evaluate(icon),
         path,
       ).toEqual(reference.get(name));
     await expect(
@@ -272,13 +271,13 @@ test("charging and tariff share one pending automation change without a second w
   await toggle.click();
   await expect(toggle).toBeDisabled();
   await expect(toggle).not.toBeChecked();
-  await panel.locator(".electricity-active a").click();
+  await panel.locator("nav a[href$='/stromtarif']").click();
   await expect(panel.locator(".electricity-price-card")).toBeVisible();
   await expect(toggle).toBeDisabled();
+  await expect(toggle).toBeHidden();
+  await panel.locator("nav a[href$='/laden']").click();
   await expect(panel.locator(".electricity-master-status")).toBeVisible();
   await page.locator("#release-action").click();
-  await expect(toggle).toBeChecked();
-  await panel.locator("nav a[href$='/laden']").click();
   await expect(toggle).toBeChecked();
   await expect(page.locator("#actions")).toHaveText(
     /^1: .*automation_enabled.*true/,
@@ -385,15 +384,17 @@ test("compact device views retain readable controls and entities across availabl
     else
       await panel
         .locator(
-          `nav a[href='/sax-power-vue/${tab.path}'], .page-title a[href='/sax-power-vue/${tab.path}']`,
+          `nav a[href='/sax-power-vue/${tab.path}'], a.status-link[href='/sax-power-vue/${tab.path}']`,
         )
         .click();
-    if (tab.path === "ersparnis")
+    if (tab.path === "ersparnis") {
+      await panel.locator(".savings-periods button:last-child").click();
       await expect(panel.locator(".savings-chart")).toBeVisible();
-    else if (tab.path === "allgemein")
+    } else if (tab.path === "allgemein")
       await expect(panel.locator(".storage-level")).toBeVisible();
     else await expect(panel.locator(".entity-control").first()).toBeVisible();
     if (tab.path === "netzdienliches-laden") {
+      await panel.locator(".pause-edit").click();
       await panel.locator(".month-selection__toggle").click();
       await expect(
         panel.locator(".grid-serving-source__confirmed"),
@@ -518,7 +519,11 @@ test("compact device views retain readable controls and entities across availabl
               );
             if (checkbox) {
               const indicator = control.getBoundingClientRect();
-              if (indicator.width !== 22 || indicator.height !== 22)
+              if (
+                control.closest(".status-switch")
+                  ? indicator.width !== 44 || indicator.height !== 26
+                  : indicator.width !== 22 || indicator.height !== 22
+              )
                 violations.push(
                   `${name(control)} visible checkbox ${indicator.width}×${indicator.height}`,
                 );
@@ -539,7 +544,7 @@ test("compact device views retain readable controls and entities across availabl
             const card = month
               ? control.closest("form")!
               : (control.closest(
-                  ".general-view__card, .charging-view__card, .savings-card, .tariff-plan",
+                  ".general-view__card, .charging-view__card, .status-card, .savings-card, .tariff-plan",
                 ) ?? control.closest("form")!);
             const bounds = card.getBoundingClientRect();
             if (
@@ -597,7 +602,7 @@ test("compact device views retain readable controls and entities across availabl
             const rect = label.getBoundingClientRect();
             const card =
               label.closest(
-                ".entity-gauge, .general-view__card, .charging-view__card, .savings-card, .tariff-plan",
+                ".entity-gauge, .general-view__card, .charging-view__card, .status-card, .savings-card, .tariff-plan",
               ) ?? section;
             const bounds = card.getBoundingClientRect();
             if (rect.left < bounds.left - 1 || rect.right > bounds.right + 1)
@@ -814,7 +819,7 @@ test("one dashboard with four main tabs and two subpages, local assets and respo
     else
       await panel
         .locator(
-          `nav a[href='/sax-power-vue/${tab.path}'], .page-title a[href='/sax-power-vue/${tab.path}']`,
+          `nav a[href='/sax-power-vue/${tab.path}'], a.status-link[href='/sax-power-vue/${tab.path}']`,
         )
         .click();
     await expect(panel.getByRole("heading", { level: 1 })).toHaveText(
@@ -830,7 +835,7 @@ test("one dashboard with four main tabs and two subpages, local assets and respo
     if (tab.path === "stromtarif") {
       await panel.locator(".electricity-price-details > summary").click();
       await expect(
-        panel.locator(".electricity-price-card .tariff-price-chart svg"),
+        panel.locator(".electricity-price-details .tariff-price-chart svg"),
       ).toBeVisible();
       await testInfo.attach(`vue-${tab.path}-${testInfo.project.name}`, {
         body: await page.screenshot({ fullPage: true }),
@@ -849,7 +854,7 @@ test("one dashboard with four main tabs and two subpages, local assets and respo
       await expect(panel.locator(".electricity-pause")).toBeVisible();
       await expect(panel.locator(".electricity-price-card")).toHaveCount(0);
     } else if (tab.path === "ersparnis") {
-      await expect(panel.locator(".savings-chart")).toBeVisible();
+      await expect(panel.locator(".status-card .status-metric")).toBeVisible();
     } else if (tab.path === "tarifvergleich") {
       await expect(
         panel.getByLabel(
@@ -879,6 +884,7 @@ test("one dashboard with four main tabs and two subpages, local assets and respo
       await expect(months.locator(".entity-control__value")).toHaveCount(0);
     }
     if (tab.path === "netzdienliches-laden") {
+      await panel.locator(".pause-edit").click();
       const window = panel.locator(".time-window-control");
       await expect(window).toHaveCount(1);
       await expect(window.getByRole("slider")).toHaveCount(2);
@@ -931,7 +937,7 @@ test("one dashboard with four main tabs and two subpages, local assets and respo
 });
 
 // REQ-VUE-PARITY / REQ-ECONOMICS-TARIFFS: show price windows on the tariff tab.
-test("eight tariff windows match the compact electricity summary and detailed amortization table without service actions", async ({
+test("eight tariff windows keep one current price on Tariff and leave Savings read-only", async ({
   page,
 }, testInfo) => {
   const panel = page.locator("sax-power-vue-panel");
@@ -964,6 +970,12 @@ test("eight tariff windows match the compact electricity summary and detailed am
         request: Readonly<Record<string, unknown>>,
       ): Promise<T> => {
         const result = await original<T>(request);
+        if (request.type === "sax_power/dashboard/tariff/series")
+          return {
+            ...result,
+            revision: "eight-window-fixture",
+            current_price_ct_kwh: 24.56,
+          };
         if (request.type !== "sax_power/dashboard/tariff/get") return result;
         const profile = result as TariffProfile;
         const windows = configuredWindows.map((window) => ({
@@ -1021,14 +1033,27 @@ test("eight tariff windows match the compact electricity summary and detailed am
   for (const [index, window] of windows.entries()) {
     await expect(periods.nth(index)).toContainText(window.start);
     await expect(periods.nth(index)).toContainText(window.end);
-    await expect(periods.nth(index)).toContainText(price(window.price_eur_kwh));
+    if (index === 6) {
+      await expect(periods.nth(index)).toContainText(english ? "now" : "jetzt");
+      await expect(periods.nth(index)).not.toContainText(
+        price(window.price_eur_kwh),
+      );
+    } else
+      await expect(periods.nth(index)).toContainText(
+        price(window.price_eur_kwh),
+      );
   }
   await expect(periods.first()).toContainText(
     english ? "overnight" : "über Nacht",
   );
   await expect(tariff.locator(".tariff-plan__badge")).toHaveCount(1);
   await expect(periods.nth(1).locator(".tariff-plan__badge")).toBeVisible();
-  await expect(tariff).toContainText(price(0.32));
+  await expect(panel.locator(".electricity-current-price")).toContainText(
+    price(0.2456),
+  );
+  await expect(tariff.locator(".tariff-plan__base-row")).toContainText(
+    price(0.32),
+  );
   await expect(tariff.locator("input, select, [role=slider]")).toHaveCount(0);
   const expectedPeriods = await periods.allTextContents();
   for (const width of mobile ? [390, 320] : [1440, 1100]) {
@@ -1051,117 +1076,8 @@ test("eight tariff windows match the compact electricity summary and detailed am
     expect(geometry.overflowing).toEqual([]);
   }
   await panel.locator("nav a[href$='/ersparnis']").click();
-  await expect(panel.locator(".savings-tariff")).toBeVisible();
-  const rows = tariff.locator(".tariff-plan__table tbody tr");
-  await tariff.locator(".tariff-plan__all-prices > summary").click();
-  await expect(rows).toHaveCount(9);
-  for (const [index, window] of windows.entries()) {
-    await expect(rows.nth(index).locator("td")).toHaveText([
-      index === 6
-        ? english
-          ? "now"
-          : "jetzt"
-        : index === 1
-          ? english
-            ? "cheapest"
-            : "günstig"
-          : "",
-      window.start,
-      window.end,
-      price(window.price_eur_kwh),
-    ]);
-  }
-  await expect(rows.last().locator("td")).toHaveText([
-    "",
-    english ? "Standard price" : "Standardpreis",
-    price(0.32),
-  ]);
-  await expect(tariff.locator(".tariff-plan__current")).toHaveCount(1);
-  await expect(tariff.locator(".tariff-plan__low")).toHaveCount(1);
-  await expect(tariff.locator(".tariff-plan__low")).toContainText("03:00");
-  await expect(tariff).toContainText(
-    english
-      ? "How are the cheapest charging times selected?"
-      : "Wie werden günstige Ladezeiten ausgewählt?",
-  );
-  await expect(tariff.locator(".tariff-plan__current")).toContainText("18:00");
-  await expect(tariff).toContainText(price(0.0812));
-  await expect(tariff).toContainText(
-    english ? "Next price change" : "Nächster Preiswechsel",
-  );
-  await expect(tariff.locator("input, select, [role=slider]")).toHaveCount(0);
-  const expectedRows = await rows.allTextContents();
-  for (const width of mobile ? [390, 320] : [1366, 1440]) {
-    const sidebar = width === 1366 ? 256 : 0;
-    await page.setViewportSize({ width, height: mobile ? 844 : 1000 });
-    await page.addStyleTag({
-      content: `sax-power-vue-panel { margin-left: ${sidebar}px; width: calc(100% - ${sidebar}px); }`,
-    });
-    await expect(rows).toHaveText(expectedRows);
-    const geometry = await tariff.evaluate((element) => {
-      const bounds = element.getBoundingClientRect();
-      const scroll = element.querySelector<HTMLElement>(
-        ".tariff-plan__scroll",
-      )!;
-      const scrollBounds = scroll.getBoundingClientRect();
-      const firstCell = scroll.querySelector("tbody td")!;
-      const lastCell = scroll.querySelector(
-        "tbody tr:last-child td:last-child",
-      )!;
-      scroll.scrollLeft = 0;
-      const reachesStart =
-        firstCell.getBoundingClientRect().left >= scrollBounds.left - 1;
-      scroll.scrollLeft = scroll.scrollWidth;
-      const reachesEnd =
-        lastCell.getBoundingClientRect().right <= scrollBounds.right + 1;
-      scroll.scrollLeft = 0;
-      return {
-        left: bounds.left,
-        right: bounds.right,
-        pageWidth: document.documentElement.scrollWidth,
-        viewportWidth: window.innerWidth,
-        reachesStart,
-        reachesEnd,
-        unreadable: [...element.querySelectorAll("th, td, p")]
-          .filter((cell) => !cell.closest("details:not([open])"))
-          .filter((cell) => {
-            const style = getComputedStyle(cell);
-            const rect = cell.getBoundingClientRect();
-            const text = document.createRange();
-            text.selectNodeContents(cell);
-            const lines = new Set(
-              [...text.getClientRects()].map((line) => Math.round(line.top)),
-            );
-            return (
-              rect.width === 0 ||
-              rect.height === 0 ||
-              style.visibility === "hidden" ||
-              parseFloat(style.fontSize) < 13.99 ||
-              style.textOverflow === "ellipsis" ||
-              (cell.matches("th, td") && lines.size > 1)
-            );
-          })
-          .map((cell) => cell.textContent),
-      };
-    });
-    expect(geometry.left).toBeGreaterThanOrEqual(sidebar);
-    expect(geometry.right).toBeLessThanOrEqual(width);
-    expect(geometry.pageWidth).toBeLessThanOrEqual(geometry.viewportWidth);
-    expect(geometry.reachesStart).toBe(true);
-    expect(geometry.reachesEnd).toBe(true);
-    expect(geometry.unreadable).toEqual([]);
-    const screenshotPath = testInfo.outputPath(
-      `tariff-eight-windows-${width}.png`,
-    );
-    await page.screenshot({ path: screenshotPath, fullPage: true });
-    await testInfo.attach(
-      `tariff-eight-windows-${width}-${testInfo.project.name}`,
-      {
-        path: screenshotPath,
-        contentType: "image/png",
-      },
-    );
-  }
+  await expect(tariff).toHaveCount(0);
+  await expect(panel.locator(".savings-payback")).toBeVisible();
   await panel.locator("nav a[href$='/stromtarif']").click();
   await expect(periods).toHaveText(expectedPeriods);
   await panel.evaluate((element) => {
@@ -1211,7 +1127,7 @@ test("confirmed shared values, errors, reconnect and unavailable controls", asyn
   await expect(page.locator("#actions")).toContainText("1: number.set_value");
   await page.locator("#external").click();
   await expect(input).toHaveValue("75");
-  await panel.locator("nav a[href$='/stromtarif']").click();
+  await panel.locator("nav a[href$='/laden']").click();
   await page.locator("#tariff-dynamic").click();
   const charging = panel.locator(".electricity-charging");
   await charging.locator("header .editor-actions > button:first-child").click();
@@ -1345,8 +1261,14 @@ test("tariff months, grid-serving overnight window and guided negative price set
     13,
   );
   await expect(
-    panel.getByText("PV-Prognose 13.9.", { exact: true }),
+    panel.getByText(
+      testInfo.project.name.endsWith("en")
+        ? "PV forecast 13.9."
+        : "PV-Prognose 13.9.",
+      { exact: true },
+    ),
   ).toBeVisible();
+  await panel.locator(".pause-edit").click();
   const timeWindow = panel.locator(".time-window-control");
   const times = timeWindow.locator("input[type=text]");
   await expect(times.nth(0)).toHaveValue("22:00");
@@ -1357,7 +1279,7 @@ test("tariff months, grid-serving overnight window and guided negative price set
     '4: sax_power.set_grid_serving_window {"device_id":"demo-device","start":"23:15:00","end":"06:00:00"}',
   );
   await page.locator("#tariff-dynamic").click();
-  await panel.locator("nav a[href$='/stromtarif']").click();
+  await panel.locator("nav a[href$='/laden']").click();
   await panel.locator(".electricity-charging header button").click();
   await expect(panel.locator("[data-strategy]")).toHaveCount(6);
   await expect(
@@ -1402,7 +1324,7 @@ test("compact month summaries retain gaps, whole-tile controls and errors when c
   const actions = page.locator("#actions");
   let writes = 0;
   for (const [path, kind] of [
-    ["stromtarif", "timed_charge"],
+    ["laden", "timed_charge"],
     ["netzdienliches-laden", "grid_serving"],
   ]) {
     if (path === "netzdienliches-laden") await openPause(panel);
@@ -1521,6 +1443,7 @@ test("grid-serving time window supports dragging, keyboard and atomic submission
   await page.locator("#legacy-times").click();
   if (mobile) await page.setViewportSize({ width: 390, height: 844 });
   await openPause(panel);
+  await panel.locator(".pause-edit").click();
   const window = panel.locator(".time-window-control");
   const inputs = window.locator("input[type=text]");
   const markers = window.getByRole("slider");
@@ -1651,6 +1574,7 @@ test("failed time-window submission preserves both confirmed values and can be r
 }) => {
   const panel = page.locator("sax-power-vue-panel");
   await openPause(panel);
+  await panel.locator(".pause-edit").click();
   const window = panel.locator(".time-window-control");
   const inputs = window.locator("input[type=text]");
   const confirmed = window.locator(".time-window-control__confirmed");
@@ -1683,7 +1607,21 @@ test("one inclusive date selection drives signed chart and accessible table", as
 }, testInfo) => {
   const panel = page.locator("sax-power-vue-panel");
   await panel.locator("nav a[href$='/ersparnis']").click();
-  await expect(panel.locator(".savings-periods article")).toHaveCount(4);
+  const periods = panel.locator(".savings-periods button");
+  await expect(periods).toHaveCount(5);
+  await expect(panel.locator(".savings-chart")).toBeHidden();
+  for (const [i, amount] of [
+    "+2.45",
+    "-1.25",
+    "+18.73",
+    "+1350.25",
+  ].entries()) {
+    await periods.nth(i).click();
+    await expect(periods.nth(i)).toHaveAttribute("aria-pressed", "true");
+    const display = await panel.locator(".status-metric").innerText();
+    expect(display.replace(/[^+0-9-]/g, "")).toBe(amount.replace(".", ""));
+  }
+  await periods.last().click();
   await expect(panel.locator(".savings-chart__bar--negative")).toHaveCount(1);
   await expect(panel.locator(".savings-explanation")).not.toHaveAttribute(
     "open",
@@ -1780,9 +1718,9 @@ test("keyboard navigation, deep links, reload and browser history", async ({
   await page.goBack();
   await expect(page).toHaveURL(/allgemein$/);
   await page.goto("/sax-power-vue/ersparnis");
-  await expect(panel.locator(".savings-chart")).toBeVisible();
+  await expect(panel.locator(".status-card .status-metric")).toBeVisible();
   await page.reload();
-  await expect(panel.locator(".savings-chart")).toBeVisible();
+  await expect(panel.locator(".status-card .status-metric")).toBeVisible();
   await expect(panel.locator("nav [aria-current='page']")).toHaveAttribute(
     "href",
     "/sax-power-vue/ersparnis",
@@ -1799,10 +1737,10 @@ test("electricity tariff saves compact prices and keeps all editor fields usable
   await panel.locator("nav a[href='/sax-power-vue/stromtarif']").click();
   await panel.locator(".electricity-price-details > summary").click();
   await expect(panel.locator(".tariff-price-chart svg")).toBeVisible();
-  await expect(panel.locator(".electricity-master input")).toHaveCount(1);
+  await expect(panel.locator(".electricity-master input")).toHaveCount(0);
   await page.setViewportSize({ width: 320, height: 844 });
   const editButton = panel.locator(
-    ".electricity-charging header .editor-actions > button:first-child",
+    ".tariff-plan header .editor-actions > button:first-child",
   );
   expect((await editButton.boundingBox())?.height).toBeLessThanOrEqual(48);
   const price = panel.locator(".tariff-plan");
@@ -1824,7 +1762,9 @@ test("electricity tariff saves compact prices and keeps all editor fields usable
     .getByRole("button", { name: en ? "Apply" : "Übernehmen", exact: true })
     .click();
   await expect(price.locator("form")).toHaveCount(0);
-  await expect(price).toContainText(en ? "34.25" : "34,25");
+  await expect(panel.locator(".electricity-current-price")).toContainText(
+    en ? "34.25" : "34,25",
+  );
   await expect(page.locator("#actions")).toContainText(
     '"base_price_ct_kwh":34.25',
   );
@@ -1836,7 +1776,9 @@ test("electricity tariff saves compact prices and keeps all editor fields usable
     .getByRole("button", { name: en ? "Cancel" : "Abbrechen", exact: true })
     .last()
     .click();
-  await expect(price).toContainText(en ? "34.25" : "34,25");
+  await expect(panel.locator(".electricity-current-price")).toContainText(
+    en ? "34.25" : "34,25",
+  );
   expect(
     await panel.evaluate(
       (element) => element.scrollWidth <= element.clientWidth + 1,
@@ -1866,6 +1808,7 @@ test("electricity tariff explicitly selects dynamic and uses one central automat
   await expect(panel.locator(".electricity-active strong")).toHaveText(
     en ? "Dynamic" : "Dynamisch",
   );
+  await panel.locator("nav a[href$='/laden']").click();
   const master = panel.locator(".electricity-master input");
   const checked = await master.isChecked();
   await master.setChecked(!checked);
@@ -1875,6 +1818,7 @@ test("electricity tariff explicitly selects dynamic and uses one central automat
   await expect(page.locator("#actions")).toContainText(
     '"tariff_type":"dynamic"',
   );
+  await panel.locator("nav a[href$='/stromtarif']").click();
   const prices = panel.locator(".electricity-prices");
   await prices
     .getByRole("button", { name: en ? "Edit" : "Bearbeiten", exact: true })
@@ -1894,7 +1838,9 @@ test("electricity tariff explicitly selects dynamic and uses one central automat
     .getByRole("button", { name: en ? "Apply" : "Übernehmen", exact: true })
     .click();
   await expect(prices.locator("form")).toHaveCount(0);
-  await expect(prices).toContainText(en ? "9.25" : "9,25");
+  await expect(panel.locator(".status-card__facts")).toContainText(
+    en ? "9.25" : "9,25",
+  );
 });
 test("electricity chart preserves negative values and gaps and marks missing tomorrow honestly", async ({
   page,

@@ -340,7 +340,16 @@ defineExpose({ submit, prepare, reset, pending });
         <label :for="`${id}-${field.key}`" class="entity-control__name">{{
           field.label
         }}</label>
-        <p :id="`${id}-${field.key}-value`" class="entity-control__value">
+        <p
+          :id="`${id}-${field.key}-value`"
+          class="entity-control__value"
+          :hidden="
+            !changed(field.key) &&
+            entity(field.key)?.available &&
+            !errors[field.key] &&
+            !pending
+          "
+        >
           {{ entity(field.key)?.displayValue ?? text.unavailable }}
         </p>
         <p

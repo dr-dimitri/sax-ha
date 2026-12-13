@@ -155,18 +155,38 @@ describe("REQ-VUE-CHARGING: grid-serving charging view", () => {
     },
   );
 
+  it("requires confirmed activity for a running pause and never repeats the window or threshold in its status", async () => {
+    const { root, update } = await mount(GridServingView);
+    const status = () =>
+      root.querySelector(".status-card [role=status]")?.textContent?.trim();
+    await update("grid_serving_active", "off");
+    await update(
+      "grid_serving_pause_status",
+      "Ladepause ist zwischen 07:00 Uhr und 10:00 Uhr im Juni aktiv.",
+    );
+    expect(status()).toBe("Freigabe erteilt");
+    await update("grid_serving_active", "on");
+    expect(status()).toBe("Jetzt aktiv");
+    await update("grid_serving_active", "off");
+    await update(
+      "grid_serving_pause_status",
+      "Ladepause inaktiv, da die PV-Prognose von 3 kWh kleiner als der Mindestwert von 5 kWh ist.",
+    );
+    expect(status()).toBe("PV-Prognose zu niedrig");
+  });
   it("preserves the grid-serving pause order, forecast and all month names without an extra settings card", async () => {
     const { root, callService } = await mount(GridServingView);
     expect(
       [...root.querySelectorAll(".charging-view h2")].map(
         (item) => item.textContent,
       ),
-    ).toEqual(["Ladepause", "Aktive Monate"]);
-    expect(names(root)).toEqual([
-      "Netzdienliches Laden aktiv",
+    ).toEqual(["Ladepause", "Pausenregel"]);
+    expect(names(root.querySelector(".status-card")!)).toEqual([
+      "Automatik",
       "PV-Prognose morgen",
       "Mindest PV-Prognose",
-      "Status",
+    ]);
+    expect(names(root.querySelector(".month-selection")!)).toEqual([
       "Januar",
       "Februar",
       "März",
@@ -181,7 +201,15 @@ describe("REQ-VUE-CHARGING: grid-serving charging view", () => {
       "Dezember",
     ]);
     expect(root.textContent).toContain("24,3 kWh");
-    expect(root.textContent).not.toContain("Zeitfenster");
+    const editor = root.querySelector<HTMLElement>(".pause-editor")!;
+    expect(editor.style.display).toBe("none");
+    root.querySelector<HTMLButtonElement>(".pause-edit")!.click();
+    await flush();
+    expect(editor.style.display).toBe("");
+    expect(root.querySelector(".status-metric")).toBeNull();
+    expect(
+      names(root).filter((name) => name === "Mindest PV-Prognose"),
+    ).toHaveLength(1);
     expect(root.querySelectorAll('input[type="number"]')).toHaveLength(1);
     expect(callService).not.toHaveBeenCalled();
   });
@@ -516,7 +544,7 @@ describe("REQ-VUE-CHARGING: grid-serving charging view", () => {
       [...root.querySelectorAll(".charging-view h2")].map(
         (item) => item.textContent,
       ),
-    ).toEqual(["Charging pause", "Active months"]);
+    ).toEqual(["Charging pause", "Pause rule"]);
     expect(
       root.querySelectorAll('.time-window-control input[type="text"]'),
     ).toHaveLength(2);

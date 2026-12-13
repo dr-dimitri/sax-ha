@@ -207,7 +207,7 @@ async function choose(method: Strategy) {
 
 <template>
   <div class="dynamic-charging-settings">
-    <div class="dynamic-charging-summary">
+    <div v-show="!editing" class="dynamic-charging-summary">
       <dl class="electricity-summary-rows">
         <div>
           <dt>{{ text.saved }}</dt>
@@ -240,7 +240,7 @@ async function choose(method: Strategy) {
             selected === "fixed_time"
               ? text.globalSummary
               : selected === "absolute"
-                ? text.price
+                ? text.price.replace(" (ct/kWh)", "")
                 : text.hours
           }}</span
           ><strong>{{
@@ -265,7 +265,9 @@ async function choose(method: Strategy) {
       </dl>
     </div>
     <p
-      v-if="selected && selected !== 'off' && selected !== 'fixed_time'"
+      v-if="
+        !editing && selected && selected !== 'off' && selected !== 'fixed_time'
+      "
       class="electricity-muted dynamic-charging-neutral-summary"
     >
       {{ neutralSummary }}
@@ -342,7 +344,10 @@ async function choose(method: Strategy) {
       />
       <template v-if="editorMethod === 'fixed_time'"
         ><h3>{{ text.months }}</h3>
-        <MonthSelection :entity-keys="monthKeys" always-expanded
+        <MonthSelection
+          :entity-keys="monthKeys"
+          :disabled="saving"
+          always-expanded
       /></template>
       <template
         v-if="
@@ -381,7 +386,7 @@ async function choose(method: Strategy) {
   display: block;
   line-height: 1.5;
 }
-.dynamic-charging-editor > .entity-control {
+.dynamic-charging-editor .charging-number-fields > .entity-control {
   border: 0;
   border-radius: 0;
   background: transparent;

@@ -84,12 +84,6 @@ const activeTab = computed(() => {
   const page = activePage.value;
   return page && "parent" in page ? page.parent : page?.path;
 });
-const relatedPage = computed(() => {
-  const path = activePath.value;
-  if (path === "ersparnis")
-    return pages.find((page) => page.path === "tarifvergleich");
-  return pages.find((page) => "parent" in page && page.parent === path);
-});
 const heading = ref<HTMLElement>();
 
 watch(
@@ -208,24 +202,16 @@ function openSidebar(): void {
       <section
         :key="panel?.config?.entry_id"
         class="section"
-        :class="{ 'section--overview': activePath === 'allgemein' }"
+        :class="{ 'section--overview': activePage && !showTariffComparison }"
         aria-labelledby="section-heading"
       >
         <div class="page-title">
           <h1 id="section-heading" ref="heading" tabindex="-1">
             <SectionArt
-              v-if="activePage && activePage.path !== 'allgemein'"
+              v-if="activePage?.path === 'tarifvergleich'"
               :page="activePage.path"
             />{{ activePage?.[language] ?? text.notFound }}
           </h1>
-          <a
-            v-if="relatedPage"
-            class="section-link"
-            :href="`${basePath}/${relatedPage.path}`"
-            @click="navigate($event, `${basePath}/${relatedPage.path}`)"
-          >
-            {{ relatedPage[language] }}<DashboardIcon name="next" />
-          </a>
         </div>
         <KeepAlive>
           <TariffComparisonView
@@ -237,9 +223,17 @@ function openSidebar(): void {
         </KeepAlive>
         <template v-if="!showTariffComparison">
           <p v-if="!hass" class="status" role="status">{{ text.loading }}</p>
-          <p v-else-if="!panel?.config?.entry_id" class="status" role="status">
-            {{ text.missingEntry }}
-          </p>
+          <template v-else-if="!panel?.config?.entry_id">
+            <p class="status" role="status">{{ text.missingEntry }}</p>
+            <a
+              v-if="activePath === 'stromtarif'"
+              class="status-link sax-card"
+              :href="basePath + '/tarifvergleich'"
+              @click="navigate($event, basePath + '/tarifvergleich')"
+            >
+              {{ language === "de" ? "Tarifvergleich" : "Tariff comparison" }}
+            </a>
+          </template>
           <GeneralView
             v-else-if="activePath === 'allgemein'"
             :hass="hass"
@@ -249,6 +243,8 @@ function openSidebar(): void {
           />
           <GridServingView
             v-else-if="activePath === 'netzdienliches-laden'"
+            :base-path="basePath"
+            @navigate="navigate"
             :hass="hass"
           />
           <ElectricityTariffView

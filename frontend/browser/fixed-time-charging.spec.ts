@@ -12,7 +12,7 @@ async function prepare(
     .locator(type === "dynamic" ? "#tariff-dynamic" : "#tariff-timed")
     .click();
   const panel = page.locator("sax-power-vue-panel");
-  await panel.locator("nav a[href$='/stromtarif']").click();
+  await panel.locator("nav a[href$='/laden']").click();
   const charging = panel.locator(".electricity-charging");
   await charging.locator("header .editor-actions > button:first-child").click();
   await charging
@@ -166,12 +166,14 @@ for (const type of ["time_of_use", "dynamic"] as const) {
     );
     await expect(panel).toHaveAttribute("data-tariff-configure-requests", "1");
     if (type === "time_of_use") {
+      await panel.locator("nav a[href$='/stromtarif']").click();
       await expect(panel.locator(".tariff-plan__impact")).toContainText(
         english
           ? "regardless of the electricity price"
           : "unabhängig vom Strompreis",
       );
       await expect(panel.locator(".tariff-plan__period-status")).toHaveCount(0);
+      await panel.locator("nav a[href$='/laden']").click();
     }
     const master = charging
       .locator(".electricity-activation")

@@ -29,8 +29,9 @@ Platz in zwei Spalten, mit mindestens 14 px großen Namen und 44 × 44 px große
 Bedienflächen. Die sichtbare native Checkbox misst nur 22 × 22 px; ihr
 zugeordnetes Label macht auch den umgebenden Bereich anklickbar. Die Reihenfolge
 Januar bis Dezember bleibt im DOM und bei Tastaturbedienung unverändert. Die Gerätedetails nutzen ab
-680 px zwei Spalten, darunter stehen die Gruppen untereinander. Die Bilanz gruppiert Fortschritt
-und Kalenderwerte neben dem Tarif; die freie Auswertung nutzt die volle Breite.
+680 px zwei Spalten, darunter stehen die Gruppen untereinander. Ab 860 px stehen Statuskarte und Einstellungen bzw. Amortisation nebeneinander.
+Auf schmalen Bildschirmen kommt der Status zuerst. Preisverlauf und
+freie Auswertung nutzen die volle Breite.
 Die Darstellung passt sich der verfügbaren Breite an. Beschriftungen und Werte
 werden nicht abgeschnitten, die Bedienflächen von Eingaben und Schaltflächen
 bleiben mindestens 44 px hoch.
@@ -46,17 +47,15 @@ Gerätezustände folgen weiterhin der quittierten Steuersequenz.
 Implementierungsgrenzen und Ablauf stehen in `REQ-VUE-ENTITY-BINDING` und
 [DEVELOPMENT.md](../DEVELOPMENT.md).
 
-Im Stromtarif entfällt „Bestätigter Wert:“
-(EN: „Confirmed value:“) vor den bestätigten Zahlen- und Auswahlwerten. Die Werte bleiben auch beim Bearbeiten und
-bis zur HA-Bestätigung sichtbar und zugänglich. Die gemeinsame Zeitfenster-Zeile
-„Bestätigt:“ sowie Zahlen- und Auswahlbeschriftungen anderer Ansichten bleiben
-erhalten. Alle Schalter zeigen ausschließlich ihre 22 × 22 px großen Haken
-ohne zusätzliche Wertzeile; zugeordnete Labels bieten mindestens 44 × 44 px
-Klickfläche. Status und Fehler bleiben sichtbar und zugänglich.
+Unveränderte Zahlen und Zeiten erscheinen im Editor einmal. Weicht ein
+Entwurf ab, bleibt der bestätigte Wert erkennbar. Die Automatikschalter
+stehen in der jeweiligen Statuskarte. Monatsauswahl und Speicherschalter
+behalten die 22 × 22 px großen Kästchen und mindestens 44 × 44 px Klickfläche.
+Status und Fehler bleiben sichtbar und zugänglich.
 
 | Funktion | Verhalten | Automatisierte Prüfung |
 | --- | --- | --- |
-| Gestaltung der Karten | Die Folgeseiten übernehmen Kartenrand, Rundung, Hintergrund und Schatten der Übersicht. Symbole für Tarif, Ladepause und Bilanz behalten Form und Farbe. Die Illustrationen neben den Seitentiteln sind rein dekorativ. | [Browser][browser-tests] vergleicht die berechneten Stile bei unterschiedlichen Theme-Farben für Karten und Trennlinien. |
+| Gestaltung der Karten | Die Folgeseiten übernehmen Kartenrand, Rundung, Hintergrund und Schatten der Übersicht. Symbole für Tarif, Ladepause und Bilanz behalten Form und Farbe. Die lokalen Symbole in den Statuskarten und am Titel des Tarifvergleichs sind dekorativ. | [Browser][browser-tests] vergleicht die berechneten Stile bei unterschiedlichen Theme-Farben für Karten und Trennlinien. |
 | Zugehörigkeit und Berechtigung | `sax_power/dashboard/subscribe` liefert nur aktive, lesbare SAX-Entitäten des angeforderten Eintrags mit `entity_id`, `device_id`, `domain`, `key`, `name`, `states` und `can_control`. | [Metadaten-API][metadata-tests] |
 | Live-Zustände | `hass.states` ist die gemeinsame Datenquelle. HA formatiert Werte; Sprach-/Zeitzoneneinstellungen werden beim Fallback beachtet. | [HA-Kontext][ha-tests], [Allgemein][general-tests] |
 | Fehlende Werte | Fehlende Metadaten lassen normale Entity-Zeilen und leere Karten entfallen. In der Monatsauswahl bleiben fehlende Monate ausdrücklich erkennbar. Registrierte `unknown`-/`unavailable`-Zustände bleiben erkennbar; es entsteht keine Ersatz-Null. | [Controls][control-tests], alle View-Tests |
@@ -66,7 +65,7 @@ Klickfläche. Status und Fehler bleiben sichtbar und zugänglich.
 | Auswahlfelder | `select.select_option`; erlaubte Werte aus `options`, Beschriftung aus den übersetzten Enum-Metadaten. | [Controls][control-tests], [Ladeansichten][charging-tests] |
 | Bestätigung und Fehler | Ein laufender Aufruf sperrt alle Bedienelemente derselben Entität; eine gemeinsame Zeitfensteraktion sperrt beide Grenzen. Serviceantworten ersetzen keinen HA-Zustand. Fehler werden angezeigt; es gibt keinen automatischen erneuten Schreibversuch. | [Controls][control-tests], [HA-Kontext][ha-tests], [Ladeansichten][charging-tests] |
 | Native Entity-Konfiguration | HA bestätigt angenommene Einstellungen unabhängig von Control-Lock und Modbus; Geräteaktivität erfordert weiterhin die quittierte Steuersequenz. | [Konfigurationsantworten][control-response-tests], [HA-E2E][ha-e2e-tests] |
-| Beschriftung der Tarifwerte | Stromtarif zeigt bestätigte Zahlen- und Auswahlwerte ohne „Bestätigter Wert:“/„Confirmed value:“; lokale Entwürfe ersetzen diese nicht. Gemeinsame Zeitfenster-Bestätigung und Zahlen-/Auswahlbeschriftungen anderer Ansichten bleiben erhalten. Schalter verwenden in allen Ansichten Haken ohne Wertzeile. | [Controls][control-tests], [Ladeansichten][charging-tests] |
+| Beschriftung der Tarifwerte | Stromtarif zeigt bestätigte Zahlen- und Auswahlwerte ohne „Bestätigter Wert:“/„Confirmed value:“; lokale Entwürfe ersetzen diese nicht. Gemeinsame Zeitfenster-Bestätigung und Zahlen-/Auswahlbeschriftungen anderer Ansichten bleiben erhalten. Schalter kommen ohne zusätzliche Wertzeile aus. | [Controls][control-tests], [Ladeansichten][charging-tests] |
 | Verbindung und Navigation | Ein gemeinsames Metadatenabo, Aufräumen bei Unmount, erneutes Abonnieren nach Reconnect, kein Schreiben bei Mount, Tabwechsel oder Reconnect. | [Panel][panel-tests], [HA-Kontext][ha-tests], [Browser][browser-tests] |
 
 Der aktive Tarif folgt `economics_tariff_type`; die Hauptschalter steuern
@@ -105,35 +104,51 @@ für alle drei Bilder und das Verhalten bei gesperrtem Browserspeicher.
 ## Laden
 
 `ElectricityTariffView.vue`, Pfad `laden`, Anforderung
-`REQ-VUE-ELECTRICITY-TARIFF`. Die Ansicht bündelt Netzladung, Ladeplanung
-und die bestätigten Werte der Ladepause. Über den Link **Ladepause** lassen
-sich diese Einstellungen ändern. Das Öffnen von **Laden** fordert keine
-Tagespreiskurve an. Die [Browserprüfung][browser-tests] wechselt während einer
+`REQ-VUE-ELECTRICITY-TARIFF`. Die Statuskarte zeigt Automatik und Ladeplan.
+Bei einer eindeutigen Planung stehen Zeitspanne und Ziel über der aktuellen
+Reichweite und dem erwarteten PV-Start. **Laderegeln** zeigt bestätigte Werte
+oder die Bearbeitung. Die Verknüpfung **Ladepause** führt zur Pausenregel.
+Das Öffnen von **Laden** fordert keine Tagespreiskurve an. Die [Browserprüfung][browser-tests] wechselt während einer
 laufenden Aktion zum Tarif und prüft, dass nur ein Auftrag gesendet wird.
+
+| Bereich | Datenquelle und Bedienung | Prüfung |
+| --- | --- | --- |
+| Automatische Netzladung | Ein gemeinsamer Hauptschalter sendet `tariff/configure` mit `automation_enabled`. Die Bestätigung wartet auch bei Tarif- oder Quellenwechseln weder auf die Gerätesperre noch auf Modbus. Reines Umschalten der Automatik lässt Tarifoptionen und Revision unverändert. Sofortige Fortschrittsanzeige, gesperrte Doppelklicks und Bestätigung durch den Server; unbekannte Zustände sperren den Schalter. Abschalten erhält Preise und Auswertung. | [Stromtarif][electricity-tests], [Ladesteuerung][tariff-control-tests] |
+| PV-Prognose Netzladung | Unter Laderegeln sichtbare PV-Ertragsprognose über `sensor.charging_pv_forecast` als Zahlenwert mit kWh statt Name der gewählten Quelle, auch während der Netzladebearbeitung. Zentrale Aktualisierung beim Einrichten/Quellenwechsel und alle zehn Minuten, auch ohne geöffnetes Dashboard. Lesefehler erhalten den letzten gültigen Wert; 0 kWh bleibt gültig. Eine andere Quelle erhält keinen alten Wert. | [Stromtarif][electricity-tests], `tests/test_pv_forecast_reading.py`, [Browser][browser-tests] |
+| Ladeverhalten: gemeinsam | `number.max_soc` als globale Obergrenze. `ChargingNumberFields.vue` sammelt Zahlenentwürfe ohne Einzelbuttons; „Übernehmen“ (EN: „Apply“) oben und unten validiert und speichert geänderte sichtbare Zahlen atomar über `set_charging_settings`. Bestätigte Werte folgen HA-Zuständen. Fehler erhalten Entwürfe und den offenen Editor; „Abbrechen“ jeweils rechts daneben verwirft ungespeicherte Zahlen einschließlich ausgeblendeter Entwürfe und schließt ohne Schreibaufruf. | [Stromtarif][electricity-tests], [Controls][control-tests] |
+| Ladeverhalten: feste Uhrzeit | Bei beiden Tarifen „Ab fester Uhrzeit“ mit ausdrücklich übernommenem lokalem Startzeitentwurf. `tariff/configure` speichert `fixed_time_charging`; `charging_method` wechselt atomar zurück. Ziel ist `number.timed_charge_max_soc`, Freigabe über `timed_charge_month_*`, globale Grenze `number.max_soc`. Kein Min.-SOC oder Preisplan als Startbedingung. Status aus `timed_charge_active_text`; unpassende Preis-/Bedarfspläne bleiben ausgeblendet. | [Komponente](../frontend/tests/fixed-time-charging.test.ts), [Backend](../tests/test_fixed_time_charge.py), [WebSocket](../tests/test_fixed_time_dashboard.py) |
+| Ladeverhalten: alle Niedrigtarife | Auswahl „In allen Niedrigtarifen“ für den aktiven zeitvariablen Tarif. `tariff/configure` speichert `charging_method: all_low_tariffs` mit geänderten SOC-Zielen. Zeitfenster unter dem Standardpreis geben die Netzladung bis zum Netzladeziel frei. Bei anderen Tariftypen ist die Auswahl ausgegraut. | [WebSocket](../tests/test_all_low_tariffs_dashboard.py), [Browser](../frontend/browser/all-low-tariffs.spec.ts) |
+| Ladeverhalten: zeitvariabel | In den Laderegeln bietet `TimeOfUseChargingSettings.vue` die Ladeweisen Festes Netzladeziel / Nur Bedarf bis Solarstrom über `switch.bridge_charge_enabled`; hervorgehobenes `number.timed_charge_max_soc` als Netzladeziel beziehungsweise maximales Netzladeziel. `number.timed_charge_min_soc` (nur fest), globale Grenze und zwölf `timed_charge_month_*` beim Bearbeiten direkt sichtbar. Lange Erklärungen und weitere Aufklappbereiche entfallen. Bestätigte Startschwelle/Monatsauswahl bleiben in der Zusammenfassung sichtbar; unbekannte Werte erfinden keine Auswahl. Pending/Fehler und Zahlentwürfe bleiben beim Einklappen erhalten. | [Stromtarif][electricity-tests], [Ladeansichten][charging-tests] |
+| Ladeverhalten: dynamisch | Geführte Ladeweisen für `select.price_charge_strategy`: Bedarfsgerecht laden (`smart`), Günstigste Stunden nutzen (`relative`), Bis zu einem festen Preis laden (`absolute`), Keine automatische Ladung (`off`). Bestätigte Auswahl, Netzladeziel in Prozent mit kurzem Hinweis auf die globale Wirkung, Preisgrenze nur bei `absolute`, Stundenbudget nur bei `relative`/`smart`. Der Neutralpreis ist beim Bearbeiten direkt sichtbar. Lange Erklärungen und Auswahlbeschreibungen entfallen. Der 24-Stunden-Zyklus bleibt unabhängig von Heute/Morgen. | [Stromtarif][electricity-tests], [Preisplanung][tariff-price-tests] |
+| Ladeplanung | Die Statuskarte zeigt bei zeitvariablem Tarif den Bedarf, die Entladeprognose und das Ladefenster. Bei dynamischem Tarif zeigt sie Aktivität, Preisladestatus, nächsten Start und angerechneten PV-Ertrag. Zeiten und Entscheidungen liefert das Backend. | [Stromtarif][electricity-tests], [Ladeplanung][charge-plan-tests] |
+
+### Zeitvariable Ladeplanung
+
+`TimeOfUseChargingSettings.vue` verwendet `bridge_charge_enabled` zur Auswahl
+zwischen festem Netzladeziel und Bedarf bis Solarstrom. Netzladeziel, Startschwelle und
+Monate verwenden weiter die vorhandenen HA-Entitäten. Zusammenfassung,
+Fehler und ausstehende Änderungen bleiben auch eingeklappt sichtbar.
+`ChargePlan.vue` zeigt die Backend-Ergebnisse aus `bridge_charge_plan` ohne
+eigenen Aktivierungsschalter. Die aktuelle Entladeprognose wird aus
+`discharge_forecast` angezeigt, sobald ihre Voraussetzungen erfüllt sind.
+Sie setzt keine eingeschaltete Ladeautomatik voraus und bezeichnet die untere
+Ladegrenze. Fehlende Daten führen zu keiner erfundenen Uhrzeit.
 
 ## Stromtarif
 
 `ElectricityTariffView.vue`, Pfad `stromtarif`, Anforderung
-`REQ-VUE-ELECTRICITY-TARIFF`. Dieser gemeinsame Einstieg ersetzt
-die beiden früheren separaten Tarif-Tabs. Die gemeinsame Oberfläche führt bei
-beiden Tarifarten durch Preise/Quelle, Ladeverhalten und Aktivierung.
+`REQ-VUE-ELECTRICITY-TARIFF`. Beide Tarifarten verwenden die gleiche
+Statuskarte für Bezugspreis und Einspeisevergütung. Preise und Quellen
+werden unter **Tarif** geändert, die Netzladung unter **Laden**.
 
 | Bereich | Datenquelle und Bedienung | Prüfung |
 | --- | --- | --- |
 | Aktiver Tarif | `tariff/get` bestätigt `tariff_type`. „Tarif wechseln“ öffnet einen Entwurf; erst „Tarif übernehmen“ aktiviert `time_of_use` oder `dynamic` über `tariff/configure`. Gespeicherte inaktive Profile bleiben erhalten. Ein unvollständiges Zielprofil wird mit ausgeschalteter Netzladung übernommen und anschließend eingerichtet. | [Stromtarif][electricity-tests], [Tarifkonfiguration][tariff-configuration-tests] |
-| Automatische Netzladung | Ein gemeinsamer Hauptschalter sendet `tariff/configure` mit `automation_enabled`. Die Bestätigung wartet auch bei Tarif- oder Quellenwechseln weder auf die Gerätesperre noch auf Modbus. Reines Umschalten der Automatik lässt Tarifoptionen und Revision unverändert. Sofortige Fortschrittsanzeige, gesperrte Doppelklicks und Bestätigung durch den Server; unbekannte Zustände sperren den Schalter. Abschalten erhält Preise und Auswertung. | [Stromtarif][electricity-tests], [Ladesteuerung][tariff-control-tests] |
-| Gruppierte Tarifübersicht | Beide Tarifarten zeigen Preise & Zeiten links und Netzladung mit Hauptschalter, Zielwerten und Status rechts; unter 860 px Inhaltsbreite stehen sie in derselben DOM-Reihenfolge untereinander. Der aktuelle Preis bleibt sichtbar; die Kurve ist unter Preisverlauf einklappbar. Öffnen/Abbrechen aktiviert keine Automatik. | [Bedienkomponente](../frontend/tests/time-of-use-charging.test.ts), [Browser](../frontend/browser/time-of-use-usability.spec.ts) |
+| Gruppierte Tarifübersicht | Der aktuelle Preis bleibt beim Bearbeiten sichtbar. Preise & Zeiten zeigt bestätigte Zeitfenster oder die Preisquelle. Der Preisverlauf lässt sich aufklappen. Öffnen/Abbrechen aktiviert keine Automatik. | [Bedienkomponente](../frontend/tests/time-of-use-charging.test.ts), [Browser](../frontend/browser/time-of-use-usability.spec.ts) |
 | Strompreis | Gleiche Tageskurve für beide Tarifarten aus `tariff/series`; dynamisch mit Heute/Morgen-Auswahl. Alle vorhandenen Tagespreise einschließlich Vergangenheit und negativer Preise, aktuelle Preisangabe, Jetzt-Markierung und Ladezustand. Fehlende Preise bleiben Lücken; fehlende Morgenpreise erhalten einen Hinweis. | [Preisreihen][price-series-tests], [Stromtarif][electricity-tests] |
-| PV-Prognose Netzladung | Dauerhaft sichtbare PV-Ertragsprognose über `sensor.charging_pv_forecast` als Zahlenwert mit kWh statt Name der gewählten Quelle, auch während der Netzladebearbeitung. Zentrale Aktualisierung beim Einrichten/Quellenwechsel und alle zehn Minuten, auch ohne geöffnetes Dashboard. Lesefehler erhalten den letzten gültigen Wert; 0 kWh bleibt gültig. Eine andere Quelle erhält keinen alten Wert. | [Stromtarif][electricity-tests], `tests/test_pv_forecast_reading.py`, [Browser][browser-tests] |
 | Diagrammbedienung | `TariffPriceChart.vue` nutzt reale Zeitgrenzen und HA-Zeitzone, auch für 23-/25-Stunden-Tage. Antippen, Pfeiltasten und eine aufklappbare Tabelle zeigen Preisdetails. Kein Zusammenziehen auf ausgewählte Ladestunden und keine künstliche Kurve aus einem einzelnen Sensorzustand. | [Stromtarif][electricity-tests], [Browser][browser-tests] |
-| Preise & Zeiten: zeitvariabel | Kompakte `TariffPlan.vue` mit Standardpreis, Einspeisevergütung, bis zu acht täglichen Preisfenstern und PV-Start-Prognosequelle. „Übernehmen“ oben und unten übernimmt das vollständige Profil über `tariff/configure`; „Abbrechen“ verwirft den Entwurf. | [Tarifpreisfenster][tariff-plan-tests], [Tarifkonfiguration][tariff-configuration-tests] |
+| Preise & Zeiten: zeitvariabel | `TariffPlan.vue` zeigt bis zu acht tägliche Zeitfenster und kennzeichnet den laufenden Preis, ohne den Wert aus der Statuskarte zu wiederholen. Die Bearbeitung umfasst auch Standardpreis, Einspeisevergütung und PV-Start-Prognosequelle. „Übernehmen“ oben und unten übernimmt das vollständige Profil über `tariff/configure`; „Abbrechen“ verwirft den Entwurf. | [Tarifpreisfenster][tariff-plan-tests], [Tarifkonfiguration][tariff-configuration-tests] |
 | Preise & Zeiten: dynamisch | Strompreis-Sensor, Einspeisevergütung und optionale Smart-PV-Prognose zuerst. Weitere Einstellungen enthalten Preisattribut, Einheit `auto`/`eur_kwh`/`ct_kwh`/`eur_mwh`/`ct_mwh` und anrechenbaren PV-Anteil 0–100 %. Vorhandene Sonderwerte bleiben erhalten und erkennbar. Profile halten getrennte PV-Quellen. Der Sensor muss gewünschte Steuern/Zuschläge selbst enthalten. | [Stromtarif][electricity-tests], [Tarifkonfiguration][tariff-configuration-tests] |
-| Ladeverhalten: gemeinsam | `number.max_soc` als globale Obergrenze. `ChargingNumberFields.vue` sammelt Zahlenentwürfe ohne Einzelbuttons; „Übernehmen“ (EN: „Apply“) oben und unten validiert und speichert geänderte sichtbare Zahlen atomar über `set_charging_settings`. Bestätigte Werte folgen HA-Zuständen. Fehler erhalten Entwürfe und den offenen Editor; „Abbrechen“ jeweils rechts daneben verwirft ungespeicherte Zahlen einschließlich ausgeblendeter Entwürfe und schließt ohne Schreibaufruf. | [Stromtarif][electricity-tests], [Controls][control-tests] |
-| Ladeverhalten: feste Uhrzeit | Bei beiden Tarifen „Ab fester Uhrzeit“ mit ausdrücklich übernommenem lokalem Startzeitentwurf. `tariff/configure` speichert `fixed_time_charging`; `charging_method` wechselt atomar zurück. Ziel ist `number.timed_charge_max_soc`, Freigabe über `timed_charge_month_*`, globale Grenze `number.max_soc`. Kein Min.-SOC oder Preisplan als Startbedingung. Status aus `timed_charge_active_text`; unpassende Preis-/Bedarfspläne bleiben ausgeblendet. | [Komponente](../frontend/tests/fixed-time-charging.test.ts), [Backend](../tests/test_fixed_time_charge.py), [WebSocket](../tests/test_fixed_time_dashboard.py) |
-| Ladeverhalten: alle Niedrigtarife | Auswahl „In allen Niedrigtarifen“ für den aktiven zeitvariablen Tarif. `tariff/configure` speichert `charging_method: all_low_tariffs` mit geänderten SOC-Zielen. Zeitfenster unter dem Standardpreis geben die Netzladung bis zum Netzladeziel frei. Bei anderen Tariftypen ist die Auswahl ausgegraut. | [WebSocket](../tests/test_all_low_tariffs_dashboard.py), [Browser](../frontend/browser/all-low-tariffs.spec.ts) |
-| Ladeverhalten: zeitvariabel | Karte Netzladung mit `TimeOfUseChargingSettings.vue`: Ladeweisen Festes Netzladeziel / Nur Bedarf bis Solarstrom über `switch.bridge_charge_enabled`; hervorgehobenes `number.timed_charge_max_soc` als Netzladeziel beziehungsweise maximales Netzladeziel. `number.timed_charge_min_soc` (nur fest), globale Grenze und zwölf `timed_charge_month_*` beim Bearbeiten direkt sichtbar. Lange Erklärungen und weitere Aufklappbereiche entfallen. Bestätigte Startschwelle/Monatsauswahl bleiben in der Zusammenfassung sichtbar; unbekannte Werte erfinden keine Auswahl. Pending/Fehler und Zahlentwürfe bleiben beim Einklappen erhalten. | [Stromtarif][electricity-tests], [Ladeansichten][charging-tests] |
-| Ladeverhalten: dynamisch | Geführte Ladeweisen für `select.price_charge_strategy`: Bedarfsgerecht laden (`smart`), Günstigste Stunden nutzen (`relative`), Bis zu einem festen Preis laden (`absolute`), Keine automatische Ladung (`off`). Bestätigte Auswahl, Netzladeziel in Prozent mit kurzem Hinweis auf die globale Wirkung, Preisgrenze nur bei `absolute`, Stundenbudget nur bei `relative`/`smart`. Der Neutralpreis ist beim Bearbeiten direkt sichtbar. Lange Erklärungen und Auswahlbeschreibungen entfallen. Der 24-Stunden-Zyklus bleibt unabhängig von Heute/Morgen. | [Stromtarif][electricity-tests], [Preisplanung][tariff-price-tests] |
-| Ladeplan & Prognose | Dauerhaft sichtbar. Beim zeitvariablen Tarif fasst `ChargePlan.vue` Bedarf, Entladeprognose und Ladefenster zusammen. Beim dynamischen Tarif erscheinen Aktivität, Preisladestatus, nächster Start und PV-Prognose im Planungsbereich. Zeiten und Entscheidungen stammen aus dem Backend. | [Stromtarif][electricity-tests], [Ladeplanung][charge-plan-tests] |
 
 Alle Tarifbefehle liegen unter `sax_power/dashboard/tariff/`.
 `tariff/get` ergänzt die bisherige TOU-Antwort um `profiles`, `can_configure`
@@ -157,22 +172,10 @@ Modbus-Abfragen; verspätete Antworten alter Einträge oder Verbindungen werden
 verworfen. Preiseingaben und Anzeigen verwenden ct/kWh; bestehende Options und
 Sensorattribute mit `*_eur_kwh` bleiben intern Euro.
 
-### Zeitvariable Ladeplanung im Stromtarif
-
-`TimeOfUseChargingSettings.vue` verwendet `bridge_charge_enabled` zur Auswahl
-zwischen festem Netzladeziel und Bedarf bis Solarstrom. Netzladeziel, Startschwelle und
-Monate verwenden weiter die vorhandenen HA-Entitäten. Zusammenfassung,
-Fehler und ausstehende Änderungen bleiben auch eingeklappt sichtbar.
-`ChargePlan.vue` zeigt die Backend-Ergebnisse aus `bridge_charge_plan` ohne
-eigenen Aktivierungsschalter. Die aktuelle Entladeprognose wird aus
-`discharge_forecast` angezeigt, sobald ihre Voraussetzungen erfüllt sind.
-Sie setzt keine eingeschaltete Ladeautomatik voraus und bezeichnet die untere
-Ladegrenze. Fehlende Daten führen zu keiner erfundenen Uhrzeit.
-
 Der Tarifeditor verwendet zugängliche Textfelder für `12:30` oder `1230`;
 unvollständige Zeiten bleiben sichtbar unvollständig. Vorhandene Sekunden
 werden erhalten. Preisfenster und aktive Preisbewertung kommen aus dem
-Backend. Dieselbe Tarifkarte wird in der Bilanz verwendet.
+Backend. Die Tarifkarte steht ausschließlich unter Tarif.
 Die Testdateien `time-of-use-charging.test.ts`, `charge-plan.test.ts` und
 `tariff-plan.test.ts` sichern Ladebedienung, Erklärung und Preisfenster ab.
 
@@ -196,12 +199,12 @@ Die Testdateien `time-of-use-charging.test.ts`, `charge-plan.test.ts` und
 
 | Reihenfolge | Domain und Schlüssel | Darstellung und Verhalten | Prüfung |
 | --- | --- | --- | --- |
-| Hauptschalter | `switch.grid_serving_enabled` | „Netzdienliches Laden aktiv“. | [Ladeansichten][charging-tests] |
-| Ladepause, Beginn/Ende | `time.grid_serving_start`, `time.grid_serving_end` | Dieselbe Zeitfenster-Komponente mit verschiebbaren Start-/Endmarken, Minutenfeldern und gemeinsamer Übernahme innerhalb der Karte Ladepause. Die bestätigte Zeitspanne zeigt auf Deutsch ebenfalls „ Uhr“. | [Zeitfenster-Bedienung](#gemeinsame-zeitfenster-bedienung), [Ladeansichten][charging-tests] |
+| Hauptschalter | `switch.grid_serving_enabled` | „Automatik“ in der Statuskarte. | [Ladeansichten][charging-tests] |
+| Ladepause, Beginn/Ende | `time.grid_serving_start`, `time.grid_serving_end` | Dieselbe Zeitfenster-Komponente mit verschiebbaren Start-/Endmarken, Minutenfeldern und gemeinsamer Übernahme unter Pausenregel → Bearbeiten. Die bestätigte Zeitspanne zeigt auf Deutsch ebenfalls „ Uhr“. | [Zeitfenster-Bedienung](#gemeinsame-zeitfenster-bedienung), [Ladeansichten][charging-tests] |
 | Ladepause, PV-Quelle | `grid_serving_pv_forecast_sensor`, eigener `grid_serving/get`/`save`-Endpunkt | Explizite Auswahl eines Energiesensors für heute verbleibend, mit Administratorrechten, Revision, Pending und Entwurfserhalt. Andere Tarifquellen bleiben unverändert. | `tests/test_dashboard_grid_serving_source.py`, `frontend/tests/grid-serving-source.test.ts` |
 | Ladepause, Prognose | `sensor.grid_serving_forecast` | Dynamischer `friendly_name` mit Tagesbezug und Einheit kWh; keine Berechnung in Vue. | [Ladeansichten][charging-tests]: Namenswechsel und nicht verfügbare Prognose |
 | Ladepause, Schwelle | `number.grid_serving_forecast_threshold` | „Mindest PV-Prognose“ mit HA-`min`/`max`/`step` und kWh. | [Ladeansichten][charging-tests], [Controls][control-tests] |
-| Ladepause, Status | `sensor.grid_serving_pause_status` | Bestehender HA-Statustext. | [Ladeansichten][charging-tests]: Live-Status |
+| Ladepause, Status | `sensor.grid_serving_pause_status` | Kurzstatus ohne wiederholte Uhrzeiten oder Prognosewerte. „Jetzt aktiv“ erfordert `binary_sensor.grid_serving_active`. | [Ladeansichten][charging-tests]: Live-Status |
 | Aktive Monate | `switch.grid_serving_month_1` bis `switch.grid_serving_month_12` | Dieselbe kompakte Zusammenfassung und aufklappbare Quartalsauswahl mit zwölf Monaten in numerischer Reihenfolge. Nur HA-bestätigte Zustände; Fehler und fehlende Werte bleiben sichtbar. | [Ladeansichten][charging-tests]: Namen, getrennte Auswahlbereiche, Bedienung, Fehler/Verfügbarkeit, Kalenderwechsel |
 
 Es gibt weder eine zusätzliche Einstellungen-Karte noch einen globalen
@@ -263,8 +266,8 @@ Schreibversuch aus.
 | --- | --- |
 | Bisheriges Netzladefenster: `timed_charge_start` / `timed_charge_end` | Native HA-Entitäten/Services bleiben für andere Tarifarten erhalten; kein eigener Dashboard-Tab. |
 | Netzdienliche Ladepause: `grid_serving_start` / `grid_serving_end` | Dieselbe Komponente, Übernahme über `set_grid_serving_window`. |
-| Stromtarif, dynamisch: geplanter nächster Start | Nur Anzeige aus HA. |
-| Stromtarif und Bilanz: Tarifpreisfenster | Ausklappbarer Editor für Standardpreis, Einspeisevergütung und bis zu acht tägliche Zeitfenster; atomare Übernahme mit Revisionsprüfung. |
+| Laden, dynamisch: geplanter nächster Start | Nur Anzeige aus HA. |
+| Tarif: Tarifpreisfenster | Ausklappbarer Editor für Standardpreis, Einspeisevergütung und bis zu acht tägliche Zeitfenster; atomare Übernahme mit Revisionsprüfung. |
 | Bilanz: Anfangs- und Enddatum | Recorder-Datumsfilter, weiterhin Datumseingaben. |
 | TOU-Preisfelder im HA-Optionsflow | Entfallen; Eingabe ausschließlich im Dashboard. |
 | Einzelzeit in der Controls-Entwicklungsvorschau | Komponentendemonstration, kein weiteres produktives Zeitfenster. |
@@ -291,20 +294,17 @@ Amortisation und Recorder-Auswertung bauen auf dieser Bilanz auf.
 
 | Block, Reihenfolge | Domain/Schlüssel bzw. Attribute | Sichtbarkeit und Bedeutung | Prüfung |
 | --- | --- | --- | --- |
-| 1. Amortisation | `binary_sensor.economics_investment_configured` | `off`: Konfigurationshinweis; `on`: vorhandene Amortisationsdaten. Ein fehlender/unbekannter Zustand erfindet weder Kosten noch Fortschritt. | [Ersparnis][savings-tests]: fehlende Investition und fehlende optionale Entitäten |
-| Fortschritt | `sensor.economics_amortization_progress` | Blaue Anzeige mit Text und zugänglichem Meter; nur die grafische Breite wird auf 0–100 % begrenzt. | [Ersparnis][savings-tests]: Genauigkeit und fehlender Wert |
+| Amortisation | `binary_sensor.economics_investment_configured` | `off`: Konfigurationshinweis; `on`: vorhandene Amortisationsdaten. Ein fehlender/unbekannter Zustand erfindet weder Kosten noch Fortschritt. | [Ersparnis][savings-tests]: fehlende Investition und fehlende optionale Entitäten |
+| Fortschritt | `sensor.economics_amortization_progress` | Fortschrittsbalken mit Text und zugänglichem Meter; nur die grafische Breite wird auf 0–100 % begrenzt. | [Ersparnis][savings-tests]: Genauigkeit und fehlender Wert |
 | Restbetrag | `sensor.economics_remaining_to_payback` | Eigene Zeile, wenn die Entity existiert. | [Ersparnis][savings-tests]: Blockreihenfolge und Geldformat |
 | Vorlaufbetrag | `sensor.economics_roi`, Attribut `prior_result_eur`, Fallback `prior_result_eur_formatted` | „Bereits vor Bilanzbeginn berücksichtigt“; verändert keine Kalender-/Zeitraumstatistik. | [Ersparnis][savings-tests], [Recorder-Adapter][statistics-tests] |
 | Netto-Ergebnis | `sensor.economics_net_savings` | Bilanzierter, auch negativer Wert. Fehlt die Entity, entfallen ihre Detailzeile, Kalenderwerte, freie Auswertung und sämtliche Statistikabfragen. | [Ersparnis][savings-tests]: negative Werte und fehlende Ergebnis-Entity |
 | Bilanzbeginn | `sensor.economics_status`, Attribut `economics_started_at` | Lokalisierter Zeitpunkt; Recorder-Historie kann später beginnen. | [Ersparnis][savings-tests]: lokale Zeit und optionale Zeile |
-| 2. Kalenderwerte | Recorder von `economics_net_savings`: `change` für Tag, Woche, Monat, Jahr | Heute/Woche/Monat/Jahr bisher; HA-Kalendergrenzen und konfigurierter Wochenbeginn. Keine rollierende Bilanz und keine Differenz eigener Live-Werte. | [Recorder-Adapter][statistics-tests]: Vergleich mit denselben nativen Recorder-Abfragen |
-| 3. Dein Stromtarif (EN: Your electricity tariff) | `sensor.economics_current_import_price`, Attribut `tariff_type` | Gemeinsame `TariffPlan.vue`-Komponente mit Stromtarif. Nur bei `time_of_use`, reagiert auf Tarifwechsel ohne Dashboard-Neubau. | [Tarifpreisfenster][tariff-plan-tests]: Live-Tarifwechsel |
-| Einzelne Preisfenster | `windows[].start`, `windows[].end`, `windows[].price_eur_kwh`, `active_window` | Alle bis zu acht Fenster in Planreihenfolge und aktive Markierung aus HA, auch über Mitternacht und an angrenzenden Grenzen. Zeiten werden dargestellt, nicht neu bewertet. | [Tarifpreisfenster][tariff-plan-tests]: vollständige Fenster, Live-Wechsel und Preisformat |
-| Weitere Tarifdaten | `base_price_eur_kwh`, `feed_in_price_eur_kwh`, `next_price_change_at`, `unavailable_reason` | Standardpreis, Einspeisevergütung, nächster Wechsel oder Nichtverfügbarkeitsgrund. Fehlender Preis wird nicht als gültiger aktiver Standardpreis markiert. | [Ersparnis][savings-tests]: fehlender Preis/Standardpreis, ct/kWh mit zwei Nachkommastellen |
-| 4. Freier Zeitraum | Ein Paar `start_date`/`end_date`, Recorder-`change` derselben Netto-Entity | Beide Tage vollständig in HA-Zeitzone; ausdrücklich übernehmen. Ein Zeitraum steuert Kennzahl und Balkendiagramm, inklusive negativer Werte und Datenlücken. | [Ersparnis][savings-tests], [Recorder-Adapter][statistics-tests], [Browser][browser-tests] |
+| Zeitraumwahl | Recorder von `economics_net_savings`: `change` für Tag, Woche, Monat, Jahr | Genau ein Ergebnis für Heute, Woche, Monat, Jahr oder Zeitraum mit Datumsangabe, HA-Kalendergrenzen und konfigurierter Wochenbeginn. Keine rollierende Bilanz und keine Differenz eigener Live-Werte. | [Recorder-Adapter][statistics-tests]: Vergleich mit denselben nativen Recorder-Abfragen |
+| Freier Zeitraum | Ein Paar `start_date`/`end_date`, Recorder-`change` derselben Netto-Entity | Beide Tage vollständig in HA-Zeitzone; ausdrücklich übernehmen. Ein Zeitraum steuert Kennzahl und Balkendiagramm, inklusive negativer Werte und Datenlücken. | [Ersparnis][savings-tests], [Recorder-Adapter][statistics-tests], [Browser][browser-tests] |
 | Diagramm | Native `statistics_during_period`-Buckets mit `start`, `end`, `change` | Stunden/Tage/Monate entsprechend der Auswahl; reale zeitliche Positionen auch bei DST/Lücken; beschriftetes SVG plus aufklappbare Tabelle. | [Ersparnis][savings-tests], [Recorder-Adapter][statistics-tests], [Browser][browser-tests] |
-| 5. Erklärung | „Hinweise zur Berechnung und Datenbasis“ | Anfangs eingeklappt; erklärt Netto-Bilanz, Aufzeichnungsbeginn, negative Werte, fehlende Historie und Bilanzneustart. | [Ersparnis][savings-tests] |
-| 6. Wirtschaftsstatus | `sensor.economics_status` | `active`: kein Hinweis. `disabled`, `price_unavailable`, `origin_unavailable`, `partial_price_coverage`, `storage_error`: je ein passender Hinweis. Fehlend/unknown/unavailable/unbekannter Status: ein Verfügbarkeitshinweis. | [Ersparnis][savings-tests]: alle Statuszweige |
+| Erklärung | „Hinweise zur Berechnung und Datenbasis“ | Anfangs eingeklappt; erklärt Netto-Bilanz, Aufzeichnungsbeginn, negative Werte, fehlende Historie und Bilanzneustart. | [Ersparnis][savings-tests] |
+| Wirtschaftsstatus | `sensor.economics_status` | `active`: kein Hinweis. `disabled`, `price_unavailable`, `origin_unavailable`, `partial_price_coverage`, `storage_error`: je ein passender Hinweis. Fehlend/unknown/unavailable/unbekannter Status: ein Verfügbarkeitshinweis. | [Ersparnis][savings-tests]: alle Statuszweige |
 
 ### Native Recorder-Semantik
 
@@ -416,10 +416,10 @@ beschreibt die verwendete Vorschau.
 | Gerätedetails | [Screenshot](images/vue-geraetedetails-desktop-light-de.png) | [Screenshot](images/vue-geraetedetails-mobile-dark-en.png) |
 | Laden | [Screenshot](images/vue-laden-desktop-light-de.png) | [Screenshot](images/vue-laden-mobile-dark-en.png) |
 | Stromtarif: zeitvariabel | [Screenshot](images/vue-stromtarif-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-mobile-dark-en.png) |
-| Zeitvariabel – Ladearten und Monate | [Screenshot](images/vue-stromtarif-ladearten-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-ladearten-mobile-dark-en.png) |
+| Laden – zeitvariable Ladearten und Monate | [Screenshot](images/vue-stromtarif-ladearten-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-ladearten-mobile-dark-en.png) |
 | Stromtarif: dynamisch | [Screenshot](images/vue-stromtarif-dynamisch-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-dynamisch-mobile-dark-en.png) |
-| Stromtarif: Ladeeinstellungen | [Screenshot](images/vue-stromtarif-ladehilfe-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-ladehilfe-mobile-dark-en.png) |
-| Stromtarif: aktuelle Prognose und Ladeplan | [Screenshot](images/vue-stromtarif-prognose-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-prognose-mobile-dark-en.png) |
+| Laden – dynamische Ladeeinstellungen | [Screenshot](images/vue-stromtarif-ladehilfe-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-ladehilfe-mobile-dark-en.png) |
+| Laden – dynamischer Ladeplan und PV-Energie | [Screenshot](images/vue-stromtarif-prognose-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-prognose-mobile-dark-en.png) |
 | Speicher ausschalten – Bestätigung | [Screenshot](images/vue-storage-confirm-off-desktop-light-de.png) | [Screenshot](images/vue-storage-confirm-off-mobile-dark-en.png) |
 | Speicher einschalten – Bestätigung | [Screenshot](images/vue-storage-confirm-on-desktop-light-de.png) | [Screenshot](images/vue-storage-confirm-on-mobile-dark-en.png) |
 | Tarifvergleich mit Kostenverlauf | [Screenshot](images/vue-tarifvergleich-desktop-light-de.png) | [Screenshot](images/vue-tarifvergleich-mobile-dark-en.png) |

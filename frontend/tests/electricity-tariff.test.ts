@@ -187,6 +187,7 @@ async function mount(
   });
   const root = document.createElement("div");
   document.body.append(root);
+  const chargingOnly = shallowRef(options.chargingOnly ?? false);
   let dashboard!: SaxDashboard;
   const app = createApp({
     setup() {
@@ -199,7 +200,7 @@ async function mount(
       return () =>
         h(ElectricityTariffView, {
           hass: hass.value,
-          chargingOnly: options.chargingOnly,
+          chargingOnly: chargingOnly.value,
         });
     },
   });
@@ -212,6 +213,10 @@ async function mount(
     hass,
     callWS,
     callService,
+    async showCharging(value = true) {
+      chargingOnly.value = value;
+      await flush();
+    },
     get stored() {
       return stored;
     },
@@ -263,6 +268,9 @@ async function mount(
       await flush();
     },
   };
+}
+function mountCharging(options: Parameters<typeof mount>[0] = {}) {
+  return mount({ ...options, chargingOnly: true });
 }
 function button(root: Element, label: string) {
   return [...root.querySelectorAll<HTMLButtonElement>("button")].find(
@@ -332,7 +340,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   it.each(["de", "en"])(
     "does not show the retired discharge status in %s",
     async (language) => {
-      const fixture = await mount({ language });
+      const fixture = await mountCharging({ language });
       expect(
         fixture.root.querySelector(".electricity-charge-status"),
       ).toBeNull();
@@ -348,9 +356,10 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
         type,
         chargingOnly: true,
       });
-      expect(
-        root.querySelector(".electricity-active a")?.getAttribute("href"),
-      ).toBe("/sax-power-vue/stromtarif");
+      if (type === "disabled" || type === "fixed")
+        expect(
+          root.querySelector(".electricity-active a")?.getAttribute("href"),
+        ).toBe("/sax-power-vue/stromtarif");
       expect(root.querySelector(".electricity-price-card")).toBeNull();
       expect(root.querySelector(".electricity-pause")?.textContent).toContain(
         "Ladepause",
@@ -368,19 +377,20 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
     "keeps the current price visible while editing %s and groups feedback with charging",
     async (type) => {
       const fixture = await mount({ type, enabled: true });
-      const columns = fixture.root.querySelector(".electricity-columns")!;
-      expect([...columns.children].map((element) => element.className)).toEqual(
-        [
-          "sax-card electricity-card electricity-price-card",
-          "sax-card electricity-card electricity-charging",
-        ],
-      );
-      const prices = columns.children[0]!;
-      const charging = columns.children[1]!;
-      expect(prices.querySelector(".electricity-price-details")).not.toBeNull();
+      const prices = fixture.root.querySelector(".electricity-columns")!;
       expect(
-        charging.querySelector(".electricity-master input"),
+        fixture.root.querySelector(".electricity-price-details"),
       ).not.toBeNull();
+      expect(
+        fixture.root.querySelector(".electricity-master input"),
+      ).toBeNull();
+      await click(prices, "Bearbeiten");
+      expect(
+        prices.querySelector(".electricity-current-price")?.textContent,
+      ).toContain("-2,50");
+      await fixture.showCharging();
+      expect((prices as HTMLElement).style.display).toBe("none");
+      const charging = fixture.root.querySelector(".electricity-charging")!;
       if (type === "dynamic") {
         await fixture.update(
           "price_charge_status_text",
@@ -394,18 +404,18 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
         ).toContain("Die Automatik wartet auf ein günstiges Ladefenster.");
       }
       expect(charging.querySelector(".electricity-plan")).not.toBeNull();
-      await click(prices, "Bearbeiten");
       expect(
-        prices.querySelector(".electricity-current-price")?.textContent,
-      ).toContain("-2,50");
-      expect(
-        charging.querySelector<HTMLInputElement>(".electricity-master input")
-          ?.disabled,
+        fixture.root.querySelector<HTMLInputElement>(
+          ".electricity-master input",
+        )?.disabled,
       ).toBe(true);
+      await fixture.showCharging(false);
       await click(prices, "Abbrechen");
+      await fixture.showCharging();
       expect(
-        charging.querySelector<HTMLInputElement>(".electricity-master input")
-          ?.disabled,
+        fixture.root.querySelector<HTMLInputElement>(
+          ".electricity-master input",
+        )?.disabled,
       ).toBe(false);
       expect(writes(fixture)).toHaveLength(0);
       expect(fixture.callService).not.toHaveBeenCalled();
@@ -414,7 +424,11 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   it.each(["de", "en"])(
     "explains the native price charging states and preserves the distinction between planned and confirmed charging (%s)",
     async (language) => {
-      const fixture = await mount({ type: "dynamic", enabled: true, language });
+      const fixture = await mountCharging({
+        type: "dynamic",
+        enabled: true,
+        language,
+      });
       const status = () =>
         fixture.root.querySelector(".electricity-dynamic-status")?.textContent;
       const planDetails = () =>
@@ -545,14 +559,15 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   );
   it("keeps tariff selection independent of disabled charging and exposes one main switch", async () => {
     const fixture = await mount();
+    expect(fixture.root.textContent).toContain("Zeitvariabel");
+    expect(fixture.root.textContent).toContain("-2,50");
+    await fixture.showCharging();
     expect(
       fixture.root.querySelectorAll(".electricity-master input"),
     ).toHaveLength(1);
-    expect(fixture.root.textContent).toContain("Zeitvariabel");
     expect(fixture.root.textContent).toContain(
-      "Keine automatische Ladung aus dem Netz.",
+      "Automatische Netzladung ist ausgeschaltet.",
     );
-    expect(fixture.root.textContent).toContain("-2,50");
     expect(
       fixture.root.querySelectorAll(".electricity-charging-editor"),
     ).toHaveLength(0);
@@ -576,6 +591,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
       tariff_type: "dynamic",
     });
     expect(fixture.stored.automation_enabled).toBe(false);
+    await fixture.showCharging();
     const master = fixture.root.querySelector<HTMLInputElement>(
       ".electricity-master input",
     )!;
@@ -629,6 +645,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
         ([request]) => request.type === "sax_power/dashboard/tariff/series",
       ),
     ).toBe(true);
+    await fixture.showCharging();
     expect(
       fixture.root.querySelector<HTMLInputElement>(".electricity-master input")
         ?.checked,
@@ -647,7 +664,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   )(
     "follows native master changes for $type, initial=$initial, editor=$editor",
     async ({ type, initial, editor }) => {
-      const fixture = await mount({ type, enabled: initial });
+      const fixture = await mountCharging({ type, enabled: initial });
       const key =
         type === "time_of_use"
           ? "timed_charge_enabled"
@@ -667,8 +684,10 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
       expect(fixture.stored.revision).toBe(revision);
       if (editor) await cancelCharging(section);
       expect(
-        fixture.root.querySelector(".electricity-activation")?.textContent,
-      ).toContain(initial ? "Keine automatische Ladung" : "Lädt, sobald");
+        fixture.root
+          .querySelector(".electricity-plan")
+          ?.textContent?.includes("Automatische Netzladung ist ausgeschaltet."),
+      ).toBe(initial);
       master.click();
       await flush();
       expect(writes(fixture)).toHaveLength(1);
@@ -677,7 +696,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
     },
   );
   it("keeps a confirmed write when late native telemetry disagrees", async () => {
-    const fixture = await mount();
+    const fixture = await mountCharging();
     await fixture.update("timed_charge_enabled", "off");
     const master = fixture.root.querySelector<HTMLInputElement>(
       ".electricity-master input",
@@ -694,7 +713,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   it.each([false, true])(
     "refreshes native changes after a pending write, failed=%s",
     async (failed) => {
-      const fixture = await mount();
+      const fixture = await mountCharging();
       await fixture.update("timed_charge_enabled", "off");
       const master = fixture.root.querySelector<HTMLInputElement>(
         ".electricity-master input",
@@ -773,7 +792,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   it.each([false, true])(
     "keeps the master pending until its follow-up read settles, failed=%s",
     async (failed) => {
-      const fixture = await mount();
+      const fixture = await mountCharging();
       await fixture.update("timed_charge_enabled", "off");
       const previous = structuredClone(fixture.stored);
       const confirmed = { ...previous, automation_enabled: true };
@@ -825,7 +844,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
     },
   );
   it("rechecks an external change arriving during the follow-up read", async () => {
-    const fixture = await mount();
+    const fixture = await mountCharging();
     await fixture.update("timed_charge_enabled", "off");
     const stale = structuredClone(fixture.stored);
     let confirm!: (value: TariffProfile) => void;
@@ -861,7 +880,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
     expect(writes(fixture)).toHaveLength(1);
   });
   it("does not refresh an old connection after a delayed write finishes", async () => {
-    const fixture = await mount();
+    const fixture = await mountCharging();
     await fixture.update("timed_charge_enabled", "off");
     const confirmed = {
       ...structuredClone(fixture.stored),
@@ -893,7 +912,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
     ).toBe(false);
   });
   it("ignores a delayed profile read superseded by a second native change", async () => {
-    const fixture = await mount();
+    const fixture = await mountCharging();
     await fixture.update("timed_charge_enabled", "off");
     const stale = {
       ...structuredClone(fixture.stored),
@@ -921,7 +940,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   it.each(["unknown", "unavailable", "rename"])(
     "refreshes the native master after %s without inventing a state",
     async (change) => {
-      const fixture = await mount();
+      const fixture = await mountCharging();
       await fixture.update("timed_charge_enabled", "off");
       if (change !== "rename")
         await fixture.update("timed_charge_enabled", change);
@@ -938,7 +957,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
     },
   );
   it("ignores a delayed tariff read after a confirmed configuration write", async () => {
-    const fixture = await mount();
+    const fixture = await mountCharging();
     let resolve!: (value: TariffProfile) => void;
     fixture.callWS.mockImplementationOnce(
       () =>
@@ -963,7 +982,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   )(
     "cancels invalid $type numbers in $language without saving and restores current confirmed values",
     async ({ type, language }) => {
-      const fixture = await mount({ type, language });
+      const fixture = await mountCharging({ type, language });
       const section = fixture.root.querySelector(".electricity-charging")!;
       await click(section, language === "de" ? "Bearbeiten" : "Edit");
       const inputs = [
@@ -1010,11 +1029,13 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
       await fixture.dashboard.loadTariff();
       await flush();
       expect(button(fixture.root, "Tarif wechseln").disabled).toBe(false);
+      await fixture.showCharging();
       expect(
         fixture.root.querySelector<HTMLInputElement>(
           ".electricity-master input",
         )?.disabled,
       ).toBe(false);
+      await fixture.showCharging(false);
       expect(fixture.root.textContent).toContain(
         "an anderer Stelle gewechselt",
       );
@@ -1375,7 +1396,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   )(
     "retains $key through delayed failure and retry, blocking cancellation in $language",
     async ({ language, key, de, en, value }) => {
-      const fixture = await mount({ type: "dynamic", language });
+      const fixture = await mountCharging({ type: "dynamic", language });
       if (key === "price_charge_hours")
         await fixture.update("price_charge_strategy", "smart");
       const section = fixture.root.querySelector(".electricity-charging")!;
@@ -1450,7 +1471,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   )(
     "discards unsent and empty $key drafts on cancellation and follows external confirmations in $language",
     async ({ language, key, de, en, value }) => {
-      const fixture = await mount({ type: "dynamic", language });
+      const fixture = await mountCharging({ type: "dynamic", language });
       if (key === "price_charge_hours")
         await fixture.update("price_charge_strategy", "smart");
       const section = fixture.root.querySelector(".electricity-charging")!;
@@ -1485,7 +1506,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   it.each(["de", "en"])(
     "replaces a hidden number draft with the renamed entity's confirmed value in %s",
     async (language) => {
-      const fixture = await mount({ type: "dynamic", language });
+      const fixture = await mountCharging({ type: "dynamic", language });
       const section = fixture.root.querySelector(".electricity-charging")!;
       const english = language === "en";
       const edit = english ? "Edit" : "Bearbeiten";
@@ -1713,7 +1734,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
     expect(writes(fixture)).toHaveLength(0);
   });
   it("separates global SOC and TOU target/minimum, then collapses charging settings", async () => {
-    const fixture = await mount();
+    const fixture = await mountCharging();
     const section = fixture.root.querySelector(".electricity-charging")!;
     await click(section, "Bearbeiten");
     expect(section.textContent).toContain("Max SOC (%)");
@@ -1726,7 +1747,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   it.each(["fixed", "disabled"])(
     "displays a disabled all-low tariff choice when the active tariff is %s",
     async (type) => {
-      const fixture = await mount({ type });
+      const fixture = await mountCharging({ type });
       expect(button(fixture.root, "In allen Niedrigtarifen").disabled).toBe(
         true,
       );
@@ -1739,7 +1760,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   it.each(["de", "en"])(
     "guides charging choices with relevant fields and accurate effects in %s",
     async (language) => {
-      const fixture = await mount({ type: "dynamic", language });
+      const fixture = await mountCharging({ type: "dynamic", language });
       const section = fixture.root.querySelector(".electricity-charging")!;
       await click(section, language === "de" ? "Bearbeiten" : "Edit");
       const english = language === "en";
@@ -1770,8 +1791,8 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
           : "Speicher bei günstigem Strom schonen bis",
       );
       expect(
-        section.querySelector(".dynamic-charging-neutral-summary")?.textContent,
-      ).toContain("30 ct/kWh");
+        section.querySelector(".dynamic-charging-neutral-summary"),
+      ).toBeNull();
       await fixture.update("price_charge_strategy", "smart");
       expect(section.textContent).toContain(
         english
@@ -1795,7 +1816,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
     },
   );
   it("shows an ineffective neutral threshold and preserves its value across methods", async () => {
-    const fixture = await mount({ type: "dynamic" });
+    const fixture = await mountCharging({ type: "dynamic" });
     await fixture.update("price_charge_neutral_price", "-10");
     const section = fixture.root.querySelector(".electricity-charging")!;
     expect(
@@ -1810,7 +1831,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   it.each(["", " ", "unavailable", "invalid"])(
     "does not infer a neutral threshold from %s",
     async (state) => {
-      const fixture = await mount({ type: "dynamic" });
+      const fixture = await mountCharging({ type: "dynamic" });
       await fixture.update("price_charge_neutral_price", state);
       const summary = fixture.root.querySelector(
         ".dynamic-charging-neutral-summary",
@@ -1823,7 +1844,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   it.each(["smart", "relative", "off"])(
     "sends %s through the existing select service without an optimistic selection",
     async (method) => {
-      const fixture = await mount({ type: "dynamic" });
+      const fixture = await mountCharging({ type: "dynamic" });
       const section = fixture.root.querySelector(".electricity-charging")!;
       await click(section, "Bearbeiten");
       let resolve!: () => void;
@@ -1867,7 +1888,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   it.each(["de", "en"])(
     "applies all changed dynamic numbers together from the header with cancellation below in %s",
     async (language) => {
-      const fixture = await mount({ type: "dynamic", language });
+      const fixture = await mountCharging({ type: "dynamic", language });
       await fixture.update("price_charge_strategy", "smart");
       const section = fixture.root.querySelector(".electricity-charging")!;
       await click(section, language === "de" ? "Bearbeiten" : "Edit");
@@ -1931,7 +1952,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   it.each(["dynamic", "time_of_use"])(
     "uses the shared save when a %s number is submitted with Enter",
     async (type) => {
-      const fixture = await mount({ type });
+      const fixture = await mountCharging({ type });
       const section = fixture.root.querySelector(".electricity-charging")!;
       await click(section, "Bearbeiten");
       const form = [...section.querySelectorAll(".entity-control")].find(
@@ -1959,7 +1980,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
     },
   );
   it("saves only the visible dynamic method fields and retains the other method's draft", async () => {
-    const fixture = await mount({ type: "dynamic" });
+    const fixture = await mountCharging({ type: "dynamic" });
     const section = fixture.root.querySelector(".electricity-charging")!;
     await click(section, "Bearbeiten");
     const find = (label: string) =>
@@ -1991,7 +2012,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   it.each(["dynamic", "time_of_use"])(
     "does not write unchanged visible values and closes %s settings",
     async (type) => {
-      const fixture = await mount({ type });
+      const fixture = await mountCharging({ type });
       const section = fixture.root.querySelector(".electricity-charging")!;
       await click(section, "Bearbeiten");
       await applyCharging(section);
@@ -2002,7 +2023,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   it.each(["dynamic", "time_of_use"])(
     "keeps %s settings open with every draft and confirmed value after a batch failure",
     async (type) => {
-      const fixture = await mount({ type });
+      const fixture = await mountCharging({ type });
       const section = fixture.root.querySelector(".electricity-charging")!;
       await click(section, "Bearbeiten");
       const controls = [...section.querySelectorAll(".entity-control")].filter(
@@ -2045,7 +2066,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   ])(
     "keeps pending changes and late failures visible and prevents cancelling %s %s numbers",
     async (type, control) => {
-      const fixture = await mount({ type });
+      const fixture = await mountCharging({ type });
       const section = fixture.root.querySelector(".electricity-charging")!;
       await click(section, "Bearbeiten");
       let reject!: (cause: unknown) => void;
@@ -2143,7 +2164,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
   it.each(["readonly", "unavailable", "disconnected"])(
     "prevents changing the charging method when %s",
     async (state) => {
-      const fixture = await mount({
+      const fixture = await mountCharging({
         type: "dynamic",
         readonly: state === "readonly",
       });
@@ -2169,7 +2190,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
     },
   );
   it("reports delayed automation changes immediately and preserves the confirmed switch on failure", async () => {
-    const fixture = await mount({ type: "dynamic" });
+    const fixture = await mountCharging({ type: "dynamic" });
     let reject!: (cause: unknown) => void;
     fixture.callWS.mockImplementationOnce(
       () =>
@@ -2211,7 +2232,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: activation feedback inside grid charging",
   ])(
     "keeps delayed %s/%s feedback and recovery beside the confirmed switch",
     async (type, code) => {
-      const fixture = await mount({ type });
+      const fixture = await mountCharging({ type });
       let reject!: (cause: unknown) => void;
       fixture.callWS.mockImplementationOnce(
         () =>
@@ -2258,7 +2279,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: activation feedback inside grid charging",
   it.each(["readonly", "disconnected"])(
     "explains %s beside the unavailable activation switch",
     async (reason) => {
-      const fixture = await mount({ readonly: reason === "readonly" });
+      const fixture = await mountCharging({ readonly: reason === "readonly" });
       if (reason === "disconnected") await fixture.disconnect();
       const section = fixture.root.querySelector(".electricity-activation")!;
       expect(section.querySelector<HTMLInputElement>("input")?.disabled).toBe(
@@ -2343,24 +2364,9 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: consistent dynamic setup", () => {
     "groups prices separately from charging and its activation (%s)",
     async (language) => {
       const fixture = await mount({ type: "dynamic", language });
-      const headings = [
-        ...fixture.root.querySelectorAll(
-          ".electricity-prices h2, .electricity-charging h2, .electricity-activation h2",
-        ),
-      ].map((heading) => heading.textContent?.trim());
-      expect(headings).toEqual(
-        language === "de"
-          ? ["Preise & Zeiten", "Netzladung"]
-          : ["Prices & times", "Grid charging"],
-      );
       expect(
-        fixture.root.querySelectorAll(".electricity-master input"),
-      ).toHaveLength(1);
-      expect(
-        fixture.root.querySelector(
-          ".electricity-tariff-bar .electricity-master",
-        ),
-      ).toBeNull();
+        fixture.root.querySelector(".electricity-prices h2")?.textContent,
+      ).toBe(language === "de" ? "Preise & Zeiten" : "Prices & times");
       expect(
         fixture.root.querySelector<HTMLDetailsElement>(
           ".electricity-price-details",
@@ -2368,20 +2374,24 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: consistent dynamic setup", () => {
       ).toBe(false);
       expect(
         fixture.root.querySelector(
-          ".electricity-charging > .electricity-activation",
-        ),
-      ).not.toBeNull();
-      expect(
-        fixture.root.querySelector(
           ".electricity-price-details .electricity-days",
         ),
       ).not.toBeNull();
+      expect(fixture.root.querySelector(".electricity-master")).toBeNull();
+      await fixture.showCharging();
+      expect(
+        fixture.root.querySelectorAll(".electricity-master input"),
+      ).toHaveLength(1);
+      expect(fixture.root.querySelector(".electricity-price-card")).toBeNull();
+      expect(
+        fixture.root.querySelector(".electricity-activation h2")?.textContent,
+      ).toBe(language === "de" ? "Netzladung" : "Grid charging");
       expect(
         fixture.root.querySelector(".electricity-activation")?.textContent,
       ).toContain(
         language === "de"
-          ? "Keine automatische Ladung aus dem Netz."
-          : "No automatic charging from the grid.",
+          ? "Automatische Netzladung ist ausgeschaltet."
+          : "Automatic grid charging is off.",
       );
       await click(
         fixture.root.querySelector(".electricity-charging")!,
@@ -2398,7 +2408,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: consistent dynamic setup", () => {
   );
 
   it("shows only PV energy accounted for by the backend plan with its matching dynamic source", async () => {
-    const fixture = await mount({ type: "dynamic", enabled: true });
+    const fixture = await mountCharging({ type: "dynamic", enabled: true });
     await fixture.update("price_charge_status_text", "Warten auf Preisabfall");
     fixture.stored.profiles!.dynamic.pv_sensor = "sensor.tomorrow_solar";
     await fixture.dashboard.loadTariff();
@@ -2453,7 +2463,7 @@ describe("PV forecast content inside the always-visible charging plan", () => {
   for (const type of ["time_of_use", "dynamic"] as const) {
     for (const language of ["de", "en"]) {
       it(`${type} distinguishes a pending yield from an error and preserves numbers in ${language}`, async () => {
-        const fixture = await mount({ type, language });
+        const fixture = await mountCharging({ type, language });
         fixture.stored.profiles![type].pv_sensor = "sensor.pv_forecast";
         await fixture.dashboard.loadTariff();
         const summary = () =>
@@ -2498,7 +2508,7 @@ describe("PV forecast content inside the always-visible charging plan", () => {
       });
 
       it(`${type} shows the cached value and unit in ${language}, including zero and HA updates`, async () => {
-        const fixture = await mount({ type, language });
+        const fixture = await mountCharging({ type, language });
         expect(
           fixture.root.querySelector("section.electricity-plan"),
         ).not.toBeNull();
@@ -2530,7 +2540,7 @@ describe("PV forecast content inside the always-visible charging plan", () => {
         ).toHaveLength(1);
         const summary = () =>
           fixture.root.querySelector(
-            ".electricity-plan > .electricity-pv-summary dd",
+            ".electricity-rules > .electricity-pv-summary dd",
           )!.textContent;
         expect(summary()).toBe(language === "de" ? "12,4 kWh" : "12.4 kWh");
         expect(summary()).not.toContain("PV-Ertragsprognose");
@@ -2550,7 +2560,7 @@ describe("PV forecast content inside the always-visible charging plan", () => {
   }
 
   it("does not show a previous source's value and distinguishes an unconfigured source", async () => {
-    const fixture = await mount();
+    const fixture = await mountCharging();
     const summary = () =>
       fixture.root.querySelector(".electricity-pv-summary dd")!.textContent;
     expect(summary()).toBe("Nicht eingerichtet");

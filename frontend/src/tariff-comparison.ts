@@ -1,4 +1,4 @@
-import { normalizeTime, timeSeconds } from "./time";
+import { normalizeTime, overlappingWindows, timeSeconds } from "./time";
 
 export interface ComparisonTariffWindowInput {
   start: string;
@@ -64,9 +64,6 @@ type ParsedNumber =
   | { value: Decimal; error?: never }
   | { value: null; error: ComparisonTariffError };
 
-type WindowSegment = { start: number; end: number; windowIndex: number };
-
-const SECONDS_PER_DAY = 24 * 60 * 60;
 const ZERO: Decimal = { coefficient: 0n, scale: 0 };
 const FULL_SHARE: Decimal = { coefficient: 100n, scale: 0 };
 
@@ -140,23 +137,6 @@ function roundedEuro(value: Decimal): number {
   return toNumber({ coefficient: cents * sign, scale: 2 });
 }
 
-function markOverlaps(
-  segments: WindowSegment[],
-  windowFields: ComparisonTariffErrors["windowFields"],
-): void {
-  segments.sort((first, second) => first.start - second.start);
-  let latest: WindowSegment | undefined;
-  for (const segment of segments) {
-    if (latest && segment.start < latest.end) {
-      for (const index of [latest.windowIndex, segment.windowIndex]) {
-        windowFields[index]!.start = "overlap";
-        windowFields[index]!.end = "overlap";
-      }
-    }
-    if (!latest || segment.end > latest.end) latest = segment;
-  }
-}
-
 export function calculateTariffComparison(
   annualConsumptionInput: string,
   tariff: ComparisonTariffInput,
@@ -176,8 +156,7 @@ export function calculateTariffComparison(
   let weightedWindowPrices = ZERO;
   if (tariff.type === "time-of-use") {
     if (tariff.windows.length === 0) errors.windows = "missingWindow";
-    const segments: WindowSegment[] = [];
-    tariff.windows.forEach((window, windowIndex) => {
+    const times = tariff.windows.map((window) => {
       const fields: ComparisonTariffErrors["windowFields"][number] = {};
       errors.windowFields.push(fields);
       const start = timeSeconds(normalizeComparisonTime(window.start));
@@ -186,16 +165,7 @@ export function calculateTariffComparison(
         fields.start = window.start.trim() ? "invalidTime" : "required";
       if (end === null)
         fields.end = window.end.trim() ? "invalidTime" : "required";
-      if (start !== null && end !== null) {
-        if (start === end) {
-          fields.end = "sameTime";
-        } else if (start < end) {
-          segments.push({ start, end, windowIndex });
-        } else {
-          segments.push({ start, end: SECONDS_PER_DAY, windowIndex });
-          if (end > 0) segments.push({ start: 0, end, windowIndex });
-        }
-      }
+      if (start !== null && start === end) fields.end = "sameTime";
 
       const windowPrice = parseNumber(window.price);
       if (windowPrice.error) fields.price = windowPrice.error;
@@ -214,8 +184,12 @@ export function calculateTariffComparison(
           );
         }
       }
+      return { start, end };
     });
-    markOverlaps(segments, errors.windowFields);
+    for (const index of overlappingWindows(times)) {
+      errors.windowFields[index]!.start = "overlap";
+      errors.windowFields[index]!.end = "overlap";
+    }
     if (standardShare.coefficient < 0n) errors.windows = "totalShareTooHigh";
   }
 

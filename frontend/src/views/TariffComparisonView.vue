@@ -890,10 +890,6 @@ small {
   color: var(--error-color, #a23a2d);
 }
 
-:deep(.field input[aria-invalid="true"]) {
-  border-color: var(--error-color, #a23a2d);
-}
-
 .comparison {
   max-width: 100%;
   overflow-x: auto;

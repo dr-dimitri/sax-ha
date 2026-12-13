@@ -1,5 +1,15 @@
 @import "./entity-control.css";
 
+/* REQ-VUE-DASHBOARD: keep the focus outline separate from the error border. */
+:host
+  :is(input, select, textarea):is(
+    [aria-invalid="true"],
+    :user-invalid:not([aria-invalid])
+  ) {
+  border-color: var(--error-color, #db4437);
+  box-shadow: inset 0 0 0 1px var(--error-color, #db4437);
+}
+
 /* REQ-VUE-DASHBOARD: keep the light and dark HA theme values identical on every page. */
 :where(.sax-card) {
   min-width: 0;

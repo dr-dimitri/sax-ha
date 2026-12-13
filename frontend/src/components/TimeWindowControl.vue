@@ -635,9 +635,6 @@ async function submit(): Promise<void> {
 .time-window-control__field input {
   width: 100%;
 }
-.time-window-control__field input[aria-invalid="true"] {
-  border-color: var(--error-color, #db4437);
-}
 .time-window-control__apply,
 .time-window-control__cancel {
   flex: 0 0 auto;

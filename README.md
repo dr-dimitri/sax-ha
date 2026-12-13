@@ -79,7 +79,7 @@ tatsächlich läuft. In den **Gerätedetails** findest du Energiezähler,
 Zellkalibrierung, Systemdaten und den Speicherschalter. Ein- und Ausschalten
 musst du bestätigen.
 Geänderte Monate speichert Home Assistant sofort. Für Zahlen und Zeiten
-klickst du auf **Übernehmen**.
+klickst du auf **Übernehmen**. Ungültige Eingaben erkennst du am roten Rahmen.
 
 Deine bisherigen Direktlinks funktionieren weiter. Alle
 [Desktop- und Smartphone-Bilder](docs/vue-dashboard-parity.md#dashboard-screenshots)
@@ -122,7 +122,11 @@ in **ct/kWh** an. Erhältst du keine Vergütung, trage 0 ein.
 | [Zeitvariabel](docs/images/vue-stromtarif-desktop-light-de.png) | Standardpreis und bis zu acht tägliche Zeitfenster mit abweichenden Preisen. Der Standardpreis gilt in den übrigen Stunden. |
 | [Dynamisch](docs/images/vue-stromtarif-dynamisch-desktop-light-de.png) | Einen Strompreis-Sensor mit allen Steuern und Zuschlägen. Die Integration ruft keine Preise beim Anbieter ab. |
 
+Gib für jedes Zeitfenster Start, Ende und einen eigenen Arbeitspreis ein.
 Zeitfenster können über Mitternacht reichen und dürfen sich nicht überschneiden.
+Bei **Übernehmen** springt der Tarifeditor zum ersten fehlerhaften Feld.
+Die Hinweise stehen direkt bei den Eingaben. Dein Entwurf bleibt erhalten.
+
 Es gilt die Zeitzone von Home Assistant. Prüfe bei dynamischen Preisen, ob
 Einheit und Vorschau stimmen. Unterstützt werden Euro oder Cent pro kWh oder MWh.
 Eine manuelle Einheitenwahl rechnet keine Fremdwährung um.

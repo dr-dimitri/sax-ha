@@ -383,6 +383,7 @@ test("window drafts survive navigation and reload until resetting clears the tar
   const firstStart = first.getByLabel(copy.start, { exact: true });
   await enterTime(firstStart, "22:");
   await expect(firstStart).toHaveAttribute("aria-invalid", "true");
+  await expect(firstStart).toHaveCSS("border-top-color", "rgb(219, 68, 55)");
   await enterTime(firstStart, "22", "22:00");
   await expect(firstStart).not.toHaveAttribute("aria-invalid", "true");
   await enterTime(first.getByLabel(copy.end, { exact: true }), "6", "06:00");

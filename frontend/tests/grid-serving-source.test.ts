@@ -266,6 +266,20 @@ describe("REQ-GRID-SERVING-CHARGE: dashboard PV source", () => {
     },
   );
 
+  it("clears the invalid source marker when the selection changes without saving", async () => {
+    const { root, callWS } = await mount();
+    await click(root, "Bearbeiten");
+    await select(root, "sensor.other");
+    callWS.mockRejectedValueOnce({ code: "invalid_unit" });
+    await click(root, "Übernehmen");
+    expect(root.querySelector('select[aria-invalid="true"]')).not.toBeNull();
+    await select(root, "sensor.remaining");
+    expect(
+      root.querySelector('[aria-invalid="true"], [role=alert]'),
+    ).toBeNull();
+    expect(savedCalls(callWS)).toHaveLength(1);
+  });
+
   it("retains a conflicting draft until explicit reload", async () => {
     const { root, callWS, source } = await mount();
     await click(root, "Bearbeiten");

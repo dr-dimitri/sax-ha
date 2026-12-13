@@ -58,6 +58,7 @@ for (const type of ["time_of_use", "dynamic"] as const) {
     await typeTime(input, "02");
     await apply.click();
     await expect(input).toHaveAttribute("aria-invalid", "true");
+    await expect(input).toHaveCSS("border-top-color", "rgb(219, 68, 55)");
     await expect(input).toHaveValue("02");
     await expect(input).toBeFocused();
     await expect(charging.getByRole("alert")).toContainText(

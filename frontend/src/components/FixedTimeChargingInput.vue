@@ -93,7 +93,4 @@ defineExpose({
   outline: 3px solid var(--primary-color, #03a9f4);
   outline-offset: 2px;
 }
-.fixed-time-charging-input input[aria-invalid="true"] {
-  border-color: var(--error-color, #b00020);
-}
 </style>

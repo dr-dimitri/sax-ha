@@ -3192,6 +3192,9 @@ requirement_vue_dashboard:
     Der Tarifvergleich behält seine Illustration am Seitentitel.
     Symbole und Illustrationen sind dekorativ, lokal im Bundle enthalten
     und verändern weder zugängliche Namen noch Bedienung.
+    Ungültige Eingabe- und Auswahlfelder zeigen dashboardweit denselben
+    roten Rahmen in der Fehlerfarbe des HA-Themes. Die Kennzeichnung bleibt
+    vom Tastaturfokus unterscheidbar und entfällt bei gültiger Korrektur.
 
     Die Darstellung nutzt auf normalen Desktop-PCs den verfügbaren Platz
     mit mehrspaltigen Karten und maßvoll reduzierten Abständen. Entscheidend
@@ -3779,10 +3782,15 @@ requirement_vue_tariff_editor:
     Eine unvollständige Eingabe wie 12 bleibt sichtbar unvollständig und wird
     nicht automatisch ergänzt. Vollständige vierstellige Zeiten werden bei change
     und beim Speichern in HH:MM normalisiert; vorhandene Sekunden bleiben erhalten.
-    Beim Speichern liest der Editor die sichtbaren Zeitfelder; auch separat
-    bestätigte change-Werte werden übernommen. Unvollständige Zeiten und gleiche
-    Grenzen benennen das betroffene Fenster und Feld, markieren es zugänglich und
-    setzen den Fokus dorthin. Der Entwurf bleibt erhalten, auch bei Serverfehlern.
+    Beim Speichern liest der Editor die sichtbaren Preise und Uhrzeiten
+    einschließlich separat bestätigter change-Werte. Fehlende Preise,
+    ungültige Zahlenformate und Bereichsverletzungen erhalten unterschiedliche
+    Meldungen direkt am Feld. Fehler an Arbeitspreisen und Uhrzeiten nennen
+    die aktuelle Fensternummer. Überschneidungen markieren die Zeiten aller
+    beteiligten Fenster. Alle ungültigen Eingaben sind mit aria-invalid und
+    dem zugehörigen Hinweis gekennzeichnet. Das erste fehlerhafte Feld erhält
+    den Fokus. Bis zur Korrektur wird kein ungültiger Tarif übertragen.
+    Der Entwurf bleibt erhalten, auch bei Serverfehlern.
     Die getrennten Niedertarife 00:00 bis 04:59 und 12:30 bis 15:30 sind gültig.
     Browserprüfungen verwenden Tastatureingabe in Chromium und WebKit auf macOS
     während HA-Zustandsupdates sowie getrennte change- und Submit-Übernahmen,
@@ -3822,6 +3830,9 @@ requirement_vue_tariff_editor:
     - "Frontend-Tests prüfen Speichern, Abbrechen, Hinzufügen/Entfernen, Null und
        negative Preise, Dezimalkomma, fehlende Felder, Mitternacht, Überlappungen,
        acht Fenster, Leserechte, Verbindungsverlust und Speicherfehler."
+    - "Bei fehlendem Arbeitspreis für 00:00 bis 05:00 zeigen Browserprüfungen
+       die konkrete Meldung am rot umrandeten Feld, den Fokus, die Korrektur
+       und die einmalige Übernahme. Mehrere Fehler sind gleichzeitig sichtbar."
     - "Backend-Tests prüfen aktive Benutzer, Administratorrechte, Entry-Zuordnung,
        Tariftyp, Revision, endliche Preise, Wertebereiche, Fensterregeln und atomare
        Speicherung ohne Änderung fremder Options."

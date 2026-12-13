@@ -1628,6 +1628,9 @@ test("one inclusive date selection drives signed chart and accessible table", as
     "",
   );
   const dates = panel.locator("input[type=date]");
+  await dates.nth(0).fill("");
+  await panel.locator(".savings-dates button[type=submit]").click();
+  await expect(dates.nth(0)).toHaveCSS("border-top-color", "rgb(219, 68, 55)");
   await dates.nth(0).fill("2026-08-01");
   await dates.nth(1).fill("2026-08-31");
   await panel.locator(".savings-dates button[type=submit]").click();

@@ -19,6 +19,7 @@ export default defineConfig({
         "tariff-editor.spec.ts",
         "fixed-time-charging.spec.ts",
         "all-low-tariffs.spec.ts",
+        "charging-rule.spec.ts",
         "time-window.spec.ts",
         "number-input.spec.ts",
       ],
@@ -35,6 +36,7 @@ export default defineConfig({
         "number-input.spec.ts",
         "fixed-time-charging.spec.ts",
         "all-low-tariffs.spec.ts",
+        "charging-rule.spec.ts",
       ],
       use: {
         ...devices["Desktop Safari"],

@@ -538,6 +538,7 @@ def _fixed_time_configuration(submitted: Any) -> dict[str, Any]:
         vol.Optional("automation_enabled"): bool,
         vol.Optional("fixed_time_charging"): object,
         vol.Optional("charging_settings"): object,
+        vol.Optional("charging_months"): object,
         vol.Optional("storage_charging"): object,
         vol.Optional("charging_method"): vol.In(
             [
@@ -571,6 +572,7 @@ async def websocket_configure_tariff(
     enabled = msg.get("automation_enabled")
     method = msg.get("charging_method")
     charging_settings = msg.get("charging_settings")
+    charging_months = msg.get("charging_months")
     price_strategy = None
     try:
         fixed_time = (
@@ -617,6 +619,7 @@ async def websocket_configure_tariff(
                 enabled is not None
                 or fixed_time is not None
                 or method is not None
+                or "charging_months" in msg
                 or "storage_charging" in msg
             )
             and profile is None
@@ -644,13 +647,31 @@ async def websocket_configure_tariff(
                     options.pop(CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED, None)
             else:
                 price_strategy = method
+        if "charging_months" in msg and (
+            msg["tariff_type"] != expected_options.get(CONF_ECONOMICS_TARIFF_TYPE)
+            or not isinstance(charging_months, dict)
+            or not charging_months
+        ):
+            raise ValueError("Select months for the active tariff")
         if "charging_settings" in msg:
             allowed = {"max_soc", "timed_charge_max_soc"}
-            if not (
+            if price_strategy is not None:
+                if price_strategy == "off":
+                    raise ValueError("Select an active charging method")
+                allowed = {
+                    "max_soc",
+                    "price_charge_neutral_price",
+                    (
+                        "price_charge_max_price"
+                        if price_strategy == "absolute"
+                        else "price_charge_hours"
+                    ),
+                }
+            elif not (
                 options.get(CONF_FIXED_TIME_CHARGE_ENABLED) is True
                 or options.get(CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED) is True
             ):
-                if "storage_charging" not in msg:
+                if method is None and "storage_charging" not in msg:
                     raise ValueError("Select a compatible charging method")
                 if options.get(CONF_BRIDGE_CHARGE_ENABLED) is True:
                     allowed.update(BRIDGE_CHARGE_SETTING_KEYS)
@@ -691,6 +712,7 @@ async def websocket_configure_tariff(
             enabled is not None
             or price_strategy is not None
             or charging_settings is not None
+            or charging_months is not None
         ):
             connection.send_error(
                 msg["id"], "unavailable", "The integration is not loaded"
@@ -704,6 +726,7 @@ async def websocket_configure_tariff(
                 enabled=enabled,
                 expected_options=expected_options,
                 **({"price_strategy": price_strategy} if price_strategy else {}),
+                **({"charging_months": charging_months} if charging_months else {}),
                 **(
                     {"charging_settings": charging_settings}
                     if charging_settings is not None

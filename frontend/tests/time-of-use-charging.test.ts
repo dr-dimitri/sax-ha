@@ -166,7 +166,7 @@ async function mount(
     },
   };
 }
-function method(root: Element, value: "fixed" | "bridge") {
+function method(root: Element, value: "fixed" | "bridge" | "all_low_tariffs") {
   return root.querySelector<HTMLButtonElement>(
     `button[data-method="${value}"]`,
   )!;
@@ -229,6 +229,46 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
     expect(profitable!.checked).toBe(false);
   });
 
+  it("does not submit a storage draft reverted to the confirmed settings", async () => {
+    const fixture = await mount();
+    const configure = vi.spyOn(fixture.dashboard, "configureTariff");
+    const losses = fixture.root.querySelector<HTMLInputElement>(
+      ".tou-storage-settings input",
+    )!;
+    losses.click();
+    await flush();
+    losses.click();
+    await flush();
+    expect(await fixture.submit()).toBe(true);
+    expect(configure).not.toHaveBeenCalled();
+    expect(fixture.callService).not.toHaveBeenCalled();
+  });
+
+  it("reads a visible efficiency value on submit without requiring an input event", async () => {
+    const fixture = await mount({
+      storage: {
+        use_efficiency: true,
+        only_profitable: true,
+        efficiency_percent: 88,
+      },
+    });
+    const configure = vi.spyOn(fixture.dashboard, "configureTariff");
+    const efficiency = fixture.root.querySelector<HTMLInputElement>(
+      ".tou-storage-settings input[type=number]",
+    )!;
+    efficiency.value = "79.5";
+    expect(await fixture.submit()).toBe(true);
+    expect(configure).toHaveBeenCalledExactlyOnceWith({
+      revision: "1",
+      tariff_type: "time_of_use",
+      storage_charging: {
+        use_efficiency: true,
+        only_profitable: true,
+        efficiency_percent: 79.5,
+      },
+    });
+  });
+
   it("saves a method change and edits to storage losses together against the original revision", async () => {
     const fixture = await mount({
       allLowTariffs: true,
@@ -270,7 +310,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
       const english = language === "en";
       expect(
         fixture.root.querySelector(".tou-charging-summary")?.textContent,
-      ).toContain(english ? "Fixed grid charge target" : "Festes Netzladeziel");
+      ).toContain(english ? "Fixed target" : "Festes Ziel");
       const cards = fixture.root.querySelectorAll(
         ".tou-charging-soc-row .electricity-target",
       );
@@ -282,7 +322,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
       ).toEqual([
         [english ? "Start only below" : "Start nur unter", "20 %"],
         [english ? "Grid charge target" : "Netzladeziel", "80 %"],
-        ["Max SOC", "90 %"],
+        [english ? "Overall limit" : "Gesamtgrenze", "90 %"],
       ]);
       expect(
         fixture.root.querySelector(".tou-charging-month-summary")?.textContent,
@@ -295,8 +335,8 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
       );
       expect(fixture.root.querySelector("details")).toBeNull();
       const labels = english
-        ? ["Start threshold (%)", "Grid charge target (%)", "Max SOC (%)"]
-        : ["Ladestart unter (%)", "Netzladeziel (%)", "Max SOC (%)"];
+        ? ["Start threshold (%)", "Grid charge target (%)", "Overall limit (%)"]
+        : ["Ladestart unter (%)", "Netzladeziel (%)", "Gesamtgrenze (%)"];
       expect(
         [
           ...fixture.root.querySelectorAll(
@@ -307,16 +347,20 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
       for (const label of labels)
         expect(control(fixture.root, label).closest("details")).toBeNull();
       expect(
-        fixture.root.querySelectorAll('input[role="switch"]'),
+        fixture.root.querySelectorAll(".rule-calendar input"),
       ).toHaveLength(12);
-      expect(fixture.root.textContent).not.toContain("Weitere Einstellungen");
-      expect(fixture.root.querySelector(".month-selection__toggle")).toBeNull();
+      const expand =
+        fixture.root.querySelector<HTMLButtonElement>(".rule-expand")!;
+      expect(expand.getAttribute("aria-expanded")).toBe("false");
+      expand.click();
+      await flush();
+      expect(expand.getAttribute("aria-expanded")).toBe("true");
       expect(
-        fixture.root.querySelector<HTMLElement>(".month-selection__details")
-          ?.style.display,
-      ).not.toBe("none");
-      expect(method(fixture.root, "fixed").querySelector("span")).toBeNull();
-      expect(method(fixture.root, "bridge").querySelector("span")).toBeNull();
+        method(fixture.root, "fixed").querySelector("small")?.textContent,
+      ).toContain(language === "de" ? "günstigsten" : "Lowest daily rate");
+      expect(method(fixture.root, "all_low_tariffs").textContent).toContain(
+        "32 ct/kWh",
+      );
       expect(fixture.callService).not.toHaveBeenCalled();
     },
   );
@@ -332,7 +376,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
     for (const [label, value] of [
       ["Ladestart unter (%)", "85"],
       ["Netzladeziel (%)", "90"],
-      ["Max SOC (%)", "100"],
+      ["Gesamtgrenze (%)", "100"],
     ]) {
       const input = control(
         fixture.root,
@@ -403,7 +447,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
     for (const [label, value] of [
       ["Ladestart unter (%)", "25"],
       ["Netzladeziel (%)", "75"],
-      ["Max SOC (%)", "90.5"],
+      ["Gesamtgrenze (%)", "90.5"],
     ]) {
       const input = control(
         fixture.root,
@@ -416,7 +460,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
     expect(await fixture.submit()).toBe(false);
     expect(fixture.callService).not.toHaveBeenCalled();
     expect(
-      control(fixture.root, "Max SOC (%)")
+      control(fixture.root, "Gesamtgrenze (%)")
         .querySelector("input")
         ?.getAttribute("aria-invalid"),
     ).toBe("true");
@@ -487,7 +531,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
   );
 
   it("sends one existing bridge switch service, blocks repeats and waits for confirmed state", async () => {
-    const fixture = await mount();
+    const fixture = await mount({ pv: true });
     expect(control(fixture.root, "Mindestlademenge (kWh)")).toBeUndefined();
     let resolve!: () => void;
     fixture.callService.mockImplementationOnce(
@@ -499,6 +543,10 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
     method(fixture.root, "bridge").click();
     method(fixture.root, "bridge").click();
     await flush();
+    expect(fixture.callService).not.toHaveBeenCalled();
+    const save = fixture.submit();
+    await flush();
+    expect(await fixture.submit()).toBe(false);
     expect(fixture.callService).toHaveBeenCalledExactlyOnceWith(
       "switch",
       "turn_on",
@@ -511,13 +559,14 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
         ?.textContent,
     ).toContain("Ladeart wird übernommen");
     expect(method(fixture.root, "bridge").disabled).toBe(true);
-    expect(method(fixture.root, "fixed").getAttribute("aria-pressed")).toBe(
+    expect(method(fixture.root, "bridge").getAttribute("aria-pressed")).toBe(
       "true",
     );
     expect(
       fixture.root.querySelector(".tou-charging-summary")?.textContent,
-    ).toContain("Festes Netzladeziel");
+    ).toContain("Festes Ziel");
     resolve();
+    expect(await save).toBe(true);
     await flush();
     expect(method(fixture.root, "fixed").getAttribute("aria-pressed")).toBe(
       "true",
@@ -528,7 +577,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
     );
     expect(
       fixture.root.querySelector(".tou-charging-summary")?.textContent,
-    ).toContain("Nur Bedarf bis Solarstrom");
+    ).toContain("Bis zum Solarstrom");
     expect(
       fixture.root.querySelector(".tou-charging-target")?.textContent,
     ).toContain("Maximales Netzladeziel80 %");
@@ -538,7 +587,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
           ".tou-charging-soc-row .electricity-target span",
         ),
       ].map((label) => label.textContent?.trim()),
-    ).toEqual(["Maximales Netzladeziel", "Max SOC"]);
+    ).toEqual(["Maximales Netzladeziel", "Gesamtgrenze"]);
     expect(control(fixture.root, "Maximales Netzladeziel (%)")).toBeTruthy();
     expect(control(fixture.root, "Mindestlademenge (kWh)")).toBeTruthy();
     expect(
@@ -551,6 +600,8 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
     expect(fixture.callService).toHaveBeenCalledTimes(1);
     method(fixture.root, "fixed").click();
     await flush();
+    expect(fixture.callService).toHaveBeenCalledTimes(1);
+    expect(await fixture.submit()).toBe(true);
     expect(fixture.callService).toHaveBeenLastCalledWith(
       "switch",
       "turn_off",
@@ -562,7 +613,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
   });
 
   it("keeps confirmed mode and exposes the configuration remedy when the service fails", async () => {
-    const fixture = await mount();
+    const fixture = await mount({ pv: true });
     fixture.callService.mockRejectedValueOnce({
       code: "home_assistant_error",
       translation_domain: "sax_power",
@@ -570,7 +621,9 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
     });
     method(fixture.root, "bridge").click();
     await flush();
-    expect(method(fixture.root, "fixed").getAttribute("aria-pressed")).toBe(
+    expect(await fixture.submit()).toBe(false);
+    await flush();
+    expect(method(fixture.root, "bridge").getAttribute("aria-pressed")).toBe(
       "true",
     );
     expect(method(fixture.root, "bridge").disabled).toBe(false);
@@ -771,14 +824,14 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
     });
     expect(
       fixture.root.querySelector(".tou-charging-summary")?.textContent,
-    ).toContain("Only what is needed until solar power");
+    ).toContain("Until solar starts");
     expect(
       [
         ...fixture.root.querySelectorAll(
           ".tou-charging-soc-row .electricity-target span",
         ),
       ].map((label) => label.textContent?.trim()),
-    ).toEqual(["Maximum grid charge target", "Max SOC"]);
+    ).toEqual(["Maximum grid charge target", "Overall limit"]);
     expect(method(fixture.root, "bridge").getAttribute("aria-pressed")).toBe(
       "true",
     );
@@ -792,7 +845,9 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: understandable time-of-use charging", () =
         "Maximum grid charge target (%)",
       ).querySelector<HTMLInputElement>("input")?.disabled,
     ).toBe(true);
-    expect(control(fixture.root, "Max SOC (%)").closest("details")).toBeNull();
+    expect(
+      control(fixture.root, "Overall limit (%)").closest("details"),
+    ).toBeNull();
     expect(
       control(
         fixture.root,

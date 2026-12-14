@@ -308,8 +308,8 @@ const writes = (fixture: Awaited<ReturnType<typeof mount>>) =>
 const dynamicNumberCases = [
   {
     key: "max_soc",
-    de: "Netzladeziel (%)",
-    en: "Grid charge target (%)",
+    de: "Netz und Solar (%)",
+    en: "Grid and solar (%)",
     value: "85",
   },
   {
@@ -993,7 +993,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
         section
           .querySelector("header .editor-actions > button:first-child")
           ?.textContent?.trim(),
-      ).toBe(language === "de" ? "Übernehmen" : "Apply");
+      ).toBe(language === "de" ? "Regel übernehmen" : "Apply rule");
       for (const input of inputs) {
         input.value = "";
         input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1514,7 +1514,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
       const form = [...section.querySelectorAll(".entity-control")].find(
         (form) =>
           form.querySelector("label")?.textContent ===
-          (english ? "Grid charge target (%)" : "Netzladeziel (%)"),
+          (english ? "Grid and solar (%)" : "Netz und Solar (%)"),
       )!;
       await fill(form, "input", "85");
       await cancelCharging(section, language);
@@ -1737,7 +1737,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
     const fixture = await mountCharging();
     const section = fixture.root.querySelector(".electricity-charging")!;
     await click(section, "Bearbeiten");
-    expect(section.textContent).toContain("Max SOC (%)");
+    expect(section.textContent).toContain("Gesamtgrenze (%)");
     expect(section.textContent).toContain("Netzladeziel (%)");
     expect(section.textContent).toContain("Ladestart");
     expect(section.textContent).toContain("Aktive Monate");
@@ -1748,9 +1748,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
     "displays a disabled all-low tariff choice when the active tariff is %s",
     async (type) => {
       const fixture = await mountCharging({ type });
-      expect(button(fixture.root, "In allen Niedrigtarifen").disabled).toBe(
-        true,
-      );
+      expect(button(fixture.root, "Alle Niedrigtarife").disabled).toBe(true);
       expect(
         fixture.root.querySelector(".electricity-charging-editor"),
       ).toBeNull();
@@ -1767,13 +1765,13 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
       expect(
         section.querySelector(".dynamic-charging-editor details"),
       ).toBeNull();
-      expect(section.querySelectorAll("[data-strategy] span")).toHaveLength(0);
-      expect(section.querySelectorAll("[data-strategy]")).toHaveLength(6);
+      expect(section.querySelectorAll("[data-strategy] small")).toHaveLength(5);
       expect(
-        section.querySelector<HTMLButtonElement>(
-          '[data-strategy="all_low_tariffs"]',
-        )?.disabled,
-      ).toBe(true);
+        section.querySelector('[data-strategy="all_low_tariffs"]'),
+      ).toBeNull();
+      expect(section.querySelector(".rule-preview")?.textContent).toContain(
+        english ? "Grid and solar" : "Netz und Solar",
+      );
       expect(section.textContent).toContain(
         english ? "Maximum price for charging" : "Höchster Preis zum Laden",
       );
@@ -1842,7 +1840,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
     },
   );
   it.each(["smart", "relative", "off"])(
-    "sends %s through the existing select service without an optimistic selection",
+    "sends %s through the existing select service only after applying the draft",
     async (method) => {
       const fixture = await mountCharging({ type: "dynamic" });
       const section = fixture.root.querySelector(".electricity-charging")!;
@@ -1863,8 +1861,14 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
         section
           .querySelector('[data-strategy="absolute"]')
           ?.getAttribute("aria-pressed"),
-      ).toBe("true");
-      expect(choice.getAttribute("aria-pressed")).toBe("false");
+      ).toBe("false");
+      expect(choice.getAttribute("aria-pressed")).toBe("true");
+      expect(fixture.callService).not.toHaveBeenCalled();
+      expect(
+        section.querySelector(".dynamic-charging-summary")?.textContent,
+      ).toContain("Preisgrenze");
+      await applyCharging(section);
+
       expect(choice.disabled).toBe(true);
       expect(section.querySelector('[aria-busy="true"]')).not.toBeNull();
       expect(section.textContent).toContain("Ladeweise wird übernommen …");
@@ -1905,14 +1909,13 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
             button.textContent?.trim(),
           ),
         ).toEqual(
-          language === "de" ? ["Übernehmen", "Abbrechen"] : ["Apply", "Cancel"],
+          language === "de"
+            ? ["Regel übernehmen", "Abbrechen"]
+            : ["Apply rule", "Cancel"],
         );
       }
       for (const [label, value] of [
-        [
-          language === "de" ? "Netzladeziel (%)" : "Grid charge target (%)",
-          "85",
-        ],
+        [language === "de" ? "Netz und Solar (%)" : "Grid and solar (%)", "85"],
         [
           language === "de"
             ? "Maximale Ladezeit je 24 Stunden"
@@ -1957,7 +1960,8 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
       await click(section, "Bearbeiten");
       const form = [...section.querySelectorAll(".entity-control")].find(
         (form) =>
-          form.querySelector("label")?.textContent === "Netzladeziel (%)",
+          form.querySelector("label")?.textContent ===
+          (type === "dynamic" ? "Netz und Solar (%)" : "Netzladeziel (%)"),
       )!;
       const value = type === "dynamic" ? "85" : "75";
       await fill(form, "input", value);
@@ -2081,10 +2085,13 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
           .querySelector<HTMLButtonElement>('[data-strategy="relative"]')!
           .click();
         await flush();
+        expect(fixture.callService).not.toHaveBeenCalled();
+        await applyCharging(section);
       } else {
         const form = [...section.querySelectorAll(".entity-control")].find(
           (form) =>
-            form.querySelector("label")?.textContent === "Netzladeziel (%)",
+            form.querySelector("label")?.textContent ===
+            (type === "dynamic" ? "Netz und Solar (%)" : "Netzladeziel (%)"),
         )!;
         await fill(form, "input", type === "time_of_use" ? "75" : "85");
         await applyCharging(section);
@@ -2092,7 +2099,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
       await cancelCharging(section);
       expect(
         section.querySelector(".electricity-charging-editor") === null,
-      ).toBe(control === "strategy");
+      ).toBe(false);
       expect(
         section.querySelector(
           '.dynamic-charging-settings [role="status"], .tou-charging-settings [role="status"], .electricity-charging-feedback [role="status"]',
@@ -2115,7 +2122,7 @@ describe("REQ-VUE-ELECTRICITY-TARIFF: one active tariff and compact configuratio
       if (control === "strategy")
         expect(
           section.querySelector(".dynamic-charging-summary")?.textContent,
-        ).toContain("Bis zu einem festen Preis laden");
+        ).toContain("Preisgrenze");
       expect(fixture.callService).toHaveBeenCalledTimes(1);
     },
   );

@@ -382,36 +382,32 @@ test("guided charging methods explain their effects and reveal relevant settings
     exact: true,
   });
   const target = settings.getByRole("spinbutton", {
-    name: english ? "Grid charge target (%)" : "Netzladeziel (%)",
+    name: english ? "Grid and solar (%)" : "Netz und Solar (%)",
     exact: true,
   });
-  await expect(summary).toContainText(
-    english ? "Charge below a fixed price" : "Bis zu einem festen Preis laden",
-  );
+  await expect(summary).toContainText(english ? "Price cap" : "Preisgrenze");
   await expect(methods).toHaveCount(0);
   await screenshot(page, testInfo, `dynamic-overview-${testInfo.project.name}`);
   await charging.locator("header .editor-actions > button:first-child").click();
-  await expect(methods).toHaveCount(6);
+  await expect(methods).toHaveCount(5);
   await expect(
     settings.locator('[data-strategy="all_low_tariffs"]'),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await expect(methods.locator("strong")).toHaveText(
     english
       ? [
-          "Charge what is needed",
-          "Use the cheapest hours",
-          "Charge below a fixed price",
+          "Price cap",
+          "Cheapest hours",
+          "Based on demand",
+          "Fixed start time",
           "No automatic charging",
-          "Start at a fixed time",
-          "In all low-tariff windows",
         ]
       : [
-          "Bedarfsgerecht laden",
-          "Günstigste Stunden nutzen",
-          "Bis zu einem festen Preis laden",
+          "Preisgrenze",
+          "Günstigste Stunden",
+          "Nach Bedarf",
+          "Feste Startzeit",
           "Keine automatische Ladung",
-          "Ab fester Uhrzeit",
-          "In allen Niedrigtarifen",
         ],
   );
   await expect(absolute).toHaveAttribute("aria-pressed", "true");
@@ -419,13 +415,21 @@ test("guided charging methods explain their effects and reveal relevant settings
   await expect(hours).toHaveCount(0);
   await expect(target).toHaveValue("80");
   await expect(settings).toContainText(
-    english ? "also applies to solar charging" : "gilt auch für Solarstrom",
+    english ? "Grid and solar charging share" : "gemeinsam für Netz und Solar",
   );
   await expect(settings.locator("details")).toHaveCount(0);
-  await expect(settings.locator("input:visible")).toHaveCount(3);
-  await expect(methods.locator("span")).toHaveCount(0);
+  await expect(settings.getByRole("spinbutton")).toHaveCount(2);
+  await settings.locator(".rule-expand:visible").click();
+  await expect(settings.getByRole("spinbutton")).toHaveCount(3);
+  await expect(methods.locator("small")).toHaveCount(5);
   await page.locator("#hold-action").click();
   await relative.click({ clickCount: 2 });
+  await expect(relative).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#actions")).toHaveText("Keine Aktion");
+  await expect(hours).toHaveValue("4");
+  await expect(price).toHaveCount(0);
+  const apply = charging.locator("header .editor-actions > button:first-child");
+  await apply.click({ clickCount: 2 });
   await expect(settings.locator(".dynamic-charging-methods")).toHaveAttribute(
     "aria-busy",
     "true",
@@ -434,21 +438,15 @@ test("guided charging methods explain their effects and reveal relevant settings
     english ? "Applying charging method …" : "Ladeweise wird übernommen …",
   );
   for (const method of await methods.all()) await expect(method).toBeDisabled();
-  await expect(absolute).toHaveAttribute("aria-pressed", "true");
-  await expect(relative).toHaveAttribute("aria-pressed", "false");
-  await expect(price).toBeVisible();
-  await expect(hours).toHaveCount(0);
+  await expect(apply).toBeDisabled();
+  await expect(relative).toHaveAttribute("aria-pressed", "true");
+  await expect(summary).toContainText(english ? "Price cap" : "Preisgrenze");
   await expect(page.locator("#actions")).toHaveText(
     '1: select.select_option {"option":"relative","entity_id":"select.demo_price_charge_strategy"}',
   );
-  await charging.locator("header .editor-actions > button:first-child").click();
-  await expect(settings.locator(".dynamic-charging-methods")).toBeHidden();
-  await expect(settings.getByRole("status")).toHaveText(
-    english ? "Applying charging method …" : "Ladeweise wird übernommen …",
-  );
   await page.locator("#release-action").click();
   await expect(summary).toContainText(
-    english ? "Use the cheapest hours" : "Günstigste Stunden nutzen",
+    english ? "Cheapest hours" : "Günstigste Stunden",
   );
   await charging.locator("header .editor-actions > button:first-child").click();
   await expect(relative).toHaveAttribute("aria-pressed", "true");
@@ -490,7 +488,9 @@ test("guided charging methods explain their effects and reveal relevant settings
       ),
     ).toBe(true);
     const controlsFit = await settings
-      .locator("button:visible, input:visible")
+      .locator(
+        "button:visible, input[type=number]:visible, .rule-footer label:visible",
+      )
       .evaluateAll((elements) =>
         elements.every((element) => {
           const box = element.getBoundingClientRect();
@@ -513,9 +513,10 @@ test("guided charging methods explain their effects and reveal relevant settings
   }
   await off.click();
   await expect(off).toHaveAttribute("aria-pressed", "true");
-  await expect(settings.locator("input")).toHaveCount(0);
+  await expect(settings.getByRole("spinbutton")).toHaveCount(0);
   await expect(panel.locator(".electricity-master input")).toBeChecked();
   await absolute.click();
+  await settings.locator(".rule-expand:visible").click();
   await expect(price).toHaveValue("-5");
   await expect(target).toHaveValue("80");
   await expect(

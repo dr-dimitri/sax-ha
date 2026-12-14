@@ -244,7 +244,7 @@ const id = useId();
 .status-link > svg:last-child {
   color: var(--sax-muted);
 }
-.status-card .status-switch {
+:is(.status-card, .rule-footer) .status-switch {
   padding: 0;
   margin: 0;
   display: flex;
@@ -259,7 +259,7 @@ const id = useId();
 .status-switch .entity-control__feedback:empty {
   display: none;
 }
-.status-card .status-switch input[type="checkbox"] {
+:is(.status-card, .rule-footer) .status-switch input[type="checkbox"] {
   flex: none;
   appearance: none;
   position: relative;
@@ -273,10 +273,10 @@ const id = useId();
   background: var(--sax-muted, #556b70);
   cursor: pointer;
 }
-.status-card .status-switch input:checked {
+:is(.status-card, .rule-footer) .status-switch input:checked {
   background: #007460;
 }
-.status-card .status-switch input:disabled {
+:is(.status-card, .rule-footer) .status-switch input:disabled {
   opacity: 0.65;
   cursor: default;
 }
@@ -298,7 +298,7 @@ const id = useId();
   transform: translateX(9px);
 }
 @media (forced-colors: active) {
-  .status-card .status-switch input[type="checkbox"] {
+  :is(.status-card, .rule-footer) .status-switch input[type="checkbox"] {
     appearance: auto;
   }
   .status-switch input::after {

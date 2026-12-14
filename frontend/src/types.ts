@@ -99,7 +99,8 @@ export interface TariffConfiguration {
   automation_enabled?: boolean;
   fixed_time_charging?: FixedTimeCharging;
   charging_method?: ChargingMethod;
-  charging_settings?: { max_soc?: number; timed_charge_max_soc?: number };
+  charging_settings?: Record<string, number>;
+  charging_months?: Record<string, boolean>;
 }
 
 export interface TariffPriceSeries {

@@ -12,7 +12,7 @@ import {
 import { SAX_DASHBOARD_KEY, type DashboardEntity } from "../ha";
 import { finiteValue } from "../savings";
 
-type Field = { key: string; label: string; hint?: string };
+type Field = { key: string; label: string; hint?: string; extra?: boolean };
 type LocalError = "invalid" | "order" | "failed" | "unavailable" | "readonly";
 type Draft = {
   entityId: string | null;
@@ -26,10 +26,12 @@ const props = withDefaults(
     fields: Field[];
     socThresholdApplies?: boolean;
     disabled?: boolean;
+    checkStartOnApply?: boolean;
+    expanded?: boolean;
   }>(),
   { socThresholdApplies: true, disabled: false },
 );
-const emit = defineEmits<{ apply: [] }>();
+const emit = defineEmits<{ apply: []; reveal: [] }>();
 const dashboard = inject(SAX_DASHBOARD_KEY);
 const id = `sax-charging-number-${useId()}`;
 const drafts = reactive<Record<string, Draft>>({});
@@ -170,7 +172,13 @@ function status(key: string): string {
 }
 function fail(key: string, cause: LocalError): false {
   errors[key] = cause;
-  inputs.get(key)?.focus();
+  if (
+    props.fields.find((field) => field.key === key)?.extra &&
+    !props.expanded
+  ) {
+    emit("reveal");
+    void nextTick(() => inputs.get(key)?.focus());
+  } else inputs.get(key)?.focus();
   return false;
 }
 function requestApply(): void {
@@ -215,7 +223,7 @@ function prepare(): Record<string, number> | null {
     }
   }
   const dirty = props.fields.filter(({ key }) => changed(key));
-  if (!dirty.length) {
+  if (!dirty.length && !props.checkStartOnApply) {
     for (const key of Object.keys(errors)) delete errors[key];
     return {};
   }
@@ -253,7 +261,10 @@ function prepare(): Record<string, number> | null {
   const targetKey = "timed_charge_max_soc";
   const minChanged = dirty.some(({ key }) => key === minKey);
   const targetChanged = dirty.some(({ key }) => key === targetKey);
-  if (props.socThresholdApplies !== false && (minChanged || targetChanged)) {
+  if (
+    props.socThresholdApplies &&
+    (minChanged || targetChanged || props.checkStartOnApply)
+  ) {
     const value = (key: string) =>
       props.fields.some((field) => field.key === key)
         ? numeric(drafts[key]?.value ?? "")
@@ -309,6 +320,7 @@ async function submit(): Promise<boolean> {
           ) ?? dirty[0]!)
         : (dirty.find(({ key }) => entity(key)?.error) ?? dirty[0]!);
       if (!entity(failed.key)?.error) errors[failed.key] = "failed";
+      if (failed.extra) emit("reveal");
       localPending.value = false;
       await nextTick();
       if (revision === current) inputs.get(failed.key)?.focus();
@@ -324,75 +336,86 @@ async function submit(): Promise<boolean> {
   }
 }
 
-defineExpose({ submit, prepare, reset, pending });
+const values = computed(() =>
+  Object.fromEntries(
+    props.fields.map(({ key }) => [
+      key,
+      entity(key)?.available ? numeric(drafts[key]?.value ?? "") : null,
+    ]),
+  ),
+);
+defineExpose({ submit, prepare, reset, pending, values });
 </script>
 
 <template>
   <div class="charging-number-fields" :aria-busy="pending">
-    <form
-      v-for="field in fields"
-      :key="field.key"
-      class="entity-control"
-      :aria-busy="pending"
-      @submit.prevent="requestApply"
-    >
-      <div class="entity-control__description">
-        <label :for="`${id}-${field.key}`" class="entity-control__name">{{
-          field.label
-        }}</label>
-        <p
-          :id="`${id}-${field.key}-value`"
-          class="entity-control__value"
-          :hidden="
-            !changed(field.key) &&
-            entity(field.key)?.available &&
-            !errors[field.key] &&
-            !pending
-          "
-        >
-          {{ entity(field.key)?.displayValue ?? text.unavailable }}
-        </p>
-        <p
-          v-if="field.hint"
-          :id="`${id}-${field.key}-hint`"
-          class="entity-control__value"
-        >
-          {{ field.hint }}
-        </p>
-      </div>
-      <div class="entity-control__input">
-        <input
-          :id="`${id}-${field.key}`"
-          :ref="(element) => setInput(field.key, element)"
-          :value="drafts[field.key]?.value ?? ''"
-          type="number"
-          :min="attribute(field.key, 'min')"
-          :max="attribute(field.key, 'max')"
-          :step="attribute(field.key, 'step')"
-          :disabled="blocked(field.key)"
-          :aria-describedby="
-            [
-              `${id}-${field.key}-value`,
-              field.hint && `${id}-${field.key}-hint`,
-              `${id}-${field.key}-status`,
-            ]
-              .filter(Boolean)
-              .join(' ')
-          "
-          :aria-invalid="!!error(field.key)"
-          required
-          @input="edit(field.key, $event)"
-          @invalid.prevent="requestApply"
-        />
-      </div>
-      <div :id="`${id}-${field.key}-status`" class="entity-control__feedback">
-        <p v-if="error(field.key)" class="entity-control__error" role="alert">
-          {{ error(field.key) }}
-        </p>
-        <p v-else-if="status(field.key)" role="status" aria-live="polite">
-          {{ status(field.key) }}
-        </p>
-      </div>
-    </form>
+    <template v-for="field in fields" :key="field.key">
+      <slot v-if="field.extra" name="before-extra" />
+      <form
+        v-show="!field.extra || expanded"
+        :data-field="field.key"
+        class="entity-control"
+        :aria-busy="pending"
+        @submit.prevent="requestApply"
+      >
+        <div class="entity-control__description">
+          <label :for="`${id}-${field.key}`" class="entity-control__name">{{
+            field.label
+          }}</label>
+          <p
+            :id="`${id}-${field.key}-value`"
+            class="entity-control__value"
+            :hidden="
+              !changed(field.key) &&
+              entity(field.key)?.available &&
+              !errors[field.key] &&
+              !pending
+            "
+          >
+            {{ entity(field.key)?.displayValue ?? text.unavailable }}
+          </p>
+          <p
+            v-if="field.hint"
+            :id="`${id}-${field.key}-hint`"
+            class="entity-control__value"
+          >
+            {{ field.hint }}
+          </p>
+        </div>
+        <div class="entity-control__input">
+          <input
+            :id="`${id}-${field.key}`"
+            :ref="(element) => setInput(field.key, element)"
+            :value="drafts[field.key]?.value ?? ''"
+            type="number"
+            :min="attribute(field.key, 'min')"
+            :max="attribute(field.key, 'max')"
+            :step="attribute(field.key, 'step')"
+            :disabled="blocked(field.key)"
+            :aria-describedby="
+              [
+                `${id}-${field.key}-value`,
+                field.hint && `${id}-${field.key}-hint`,
+                `${id}-${field.key}-status`,
+              ]
+                .filter(Boolean)
+                .join(' ')
+            "
+            :aria-invalid="!!error(field.key)"
+            required
+            @input="edit(field.key, $event)"
+            @invalid.prevent="requestApply"
+          />
+        </div>
+        <div :id="`${id}-${field.key}-status`" class="entity-control__feedback">
+          <p v-if="error(field.key)" class="entity-control__error" role="alert">
+            {{ error(field.key) }}
+          </p>
+          <p v-else-if="status(field.key)" role="status" aria-live="polite">
+            {{ status(field.key) }}
+          </p>
+        </div>
+      </form>
+    </template>
   </div>
 </template>

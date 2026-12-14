@@ -108,8 +108,8 @@ test("time-of-use groups prices and grid charging into compact responsive cards"
   );
   await expect(socValues.locator("span")).toHaveText(
     english
-      ? ["Start only below", "Grid charge target", "Max SOC"]
-      : ["Start nur unter", "Netzladeziel", "Max SOC"],
+      ? ["Start only below", "Grid charge target", "Overall limit"]
+      : ["Start nur unter", "Netzladeziel", "Gesamtgrenze"],
   );
   for (const width of testInfo.project.name.startsWith("mobile")
     ? [390, 320]
@@ -220,7 +220,7 @@ test("activation waits for confirmation and preserves the previous setting on fa
   await expect(panel).toHaveAttribute("data-tariff-configure-requests", "3");
 });
 
-test("charging choices explain their effects and retain the confirmed method while a change is pending or rejected", async ({
+test("charging choices explain their effects and preserve the confirmed method when the solar source is missing", async ({
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
@@ -229,9 +229,7 @@ test("charging choices explain their effects and retain the confirmed method whi
   const settings = charging.locator(".tou-charging-settings");
   const summary = settings.locator(".tou-charging-summary");
   const edit = charging.locator("header .editor-actions > button:first-child");
-  await expect(summary).toContainText(
-    english ? "Fixed grid charge target" : "Festes Netzladeziel",
-  );
+  await expect(summary).toContainText(english ? "Fixed target" : "Festes Ziel");
   await expect(settings.locator(".tou-charging-threshold")).toContainText(
     "20 %",
   );
@@ -251,26 +249,25 @@ test("charging choices explain their effects and retain the confirmed method whi
   await expect(methods.locator("strong")).toHaveText(
     english
       ? [
-          "Fixed grid charge target",
-          "Only what is needed until solar power",
-          "Start at a fixed time",
-          "In all low-tariff windows",
+          "Fixed target",
+          "All low tariffs",
+          "Until solar starts",
+          "Fixed start time",
         ]
       : [
-          "Festes Netzladeziel",
-          "Nur Bedarf bis Solarstrom",
-          "Ab fester Uhrzeit",
-          "In allen Niedrigtarifen",
+          "Festes Ziel",
+          "Alle Niedrigtarife",
+          "Bis zum Solarstrom",
+          "Feste Startzeit",
         ],
   );
   await expect(fixed).toHaveAttribute("aria-pressed", "true");
   await expect(bridge).toHaveAttribute("aria-pressed", "false");
-  await expect(settings.locator("details")).toHaveCount(0);
   await expect(settings.getByRole("spinbutton")).toHaveCount(3);
-  await expect(settings.getByRole("switch")).toHaveCount(12);
-  for (const input of await settings.locator("input").all())
-    await expect(input).toBeVisible();
-  await expect(methods.locator("span")).toHaveCount(0);
+  await expect(settings.getByRole("switch")).toHaveCount(1);
+  await settings.locator(".rule-expand").click();
+  await expect(settings.getByRole("switch")).toHaveCount(13);
+  await expect(methods.locator("small")).toHaveCount(4);
   await expect(target).toHaveValue("80");
   for (const width of testInfo.project.name.startsWith("mobile")
     ? [390, 320]
@@ -281,40 +278,18 @@ test("charging choices explain their effects and retain the confirmed method whi
       expect((await method.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await capture(page, testInfo, `charging-${width}`);
   }
-  await page.locator("#hold-action").click();
-  await page.locator("#failure").click();
   await bridge.focus();
   await page.keyboard.press("Enter");
-  await expect(methods).toHaveAttribute("aria-busy", "true");
-  await expect(settings.getByRole("status")).toHaveText(
-    english ? "Applying charging method …" : "Ladeart wird übernommen …",
-  );
-  await expect(fixed).toBeDisabled();
-  await expect(bridge).toBeDisabled();
-  await expect(fixed).toHaveAttribute("aria-pressed", "true");
-  await expect(bridge).toHaveAttribute("aria-pressed", "false");
-  await expect(target).toBeVisible();
-  await page.keyboard.press("Enter");
-  await expect(page.locator("#actions")).toHaveText(
-    '1: switch.turn_on {"entity_id":"switch.demo_bridge_charge_enabled"}',
-  );
-  await charging.locator("header .editor-actions > button:first-child").click();
-  await expect(methods).toBeHidden();
-  await expect(summary).toContainText(
-    english ? "Fixed grid charge target" : "Festes Netzladeziel",
-  );
-  await expect(
-    charging.locator(".electricity-charging-feedback").getByRole("status"),
-  ).toBeVisible();
-  await page.locator("#release-action").click();
-  await expect(charging.getByRole("alert")).toBeVisible();
-  await edit.click();
-  await expect(fixed).toHaveAttribute("aria-pressed", "true");
-  await expect(bridge).toHaveAttribute("aria-pressed", "false");
-  await expect(bridge).toBeEnabled();
-  await bridge.click();
+  await expect(fixed).toHaveAttribute("aria-pressed", "false");
   await expect(bridge).toHaveAttribute("aria-pressed", "true");
-  await expect(charging.getByRole("alert")).toHaveCount(0);
+  await expect(page.locator("#actions")).toHaveText("Keine Aktion");
+  await edit.click();
+  await expect(settings.getByRole("alert")).toContainText(
+    english ? "Prices & times" : "Preise & Zeiten",
+  );
+  await expect(panel).not.toHaveAttribute("data-tariff-configure-requests");
+  await expect(summary).toContainText(english ? "Fixed target" : "Festes Ziel");
+  await expect(bridge).toBeEnabled();
   await expect(target).toHaveCount(0);
   await expect(
     settings.getByRole("spinbutton", {
@@ -335,7 +310,7 @@ test("charging choices explain their effects and retain the confirmed method whi
   ).toHaveCount(0);
   await expect(
     settings.getByRole("spinbutton", {
-      name: "Max SOC (%)",
+      name: english ? "Overall limit (%)" : "Gesamtgrenze (%)",
       exact: true,
     }),
   ).toHaveValue("80");

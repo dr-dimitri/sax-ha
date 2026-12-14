@@ -29,7 +29,7 @@ async function expectPairs(panel: Locator) {
   for (const { labels, boxes, parentRight } of pairs) {
     expect(labels).toHaveLength(2);
     expect(labels[0]).toMatch(
-      /^(Übernehmen|Tarif übernehmen|Apply|Apply tariff)$/,
+      /^(Übernehmen|Regel übernehmen|Tarif übernehmen|Apply|Apply rule|Apply tariff)$/,
     );
     expect(labels[1]).toMatch(/^(Abbrechen|Cancel)$/);
     expect(Math.abs(boxes[0].top - boxes[1].top)).toBeLessThan(1);
@@ -40,7 +40,7 @@ async function expectPairs(panel: Locator) {
   }
   const isolated = await panel
     .getByRole("button", {
-      name: /^(Übernehmen|Tarif übernehmen|Apply|Apply tariff|Abbrechen|Cancel)$/,
+      name: /^(Übernehmen|Regel übernehmen|Tarif übernehmen|Apply|Apply rule|Apply tariff|Abbrechen|Cancel)$/,
     })
     .evaluateAll((buttons) =>
       buttons

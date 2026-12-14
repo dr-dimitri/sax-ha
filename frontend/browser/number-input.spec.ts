@@ -18,6 +18,7 @@ async function priceControls(page: Page, english: boolean) {
     )
     .click();
   const settings = panel.locator(".dynamic-charging-settings");
+  await settings.locator(".rule-expand:visible").click();
   return [
     {
       key: "price_charge_max_price",
@@ -54,6 +55,10 @@ async function reopenCharging(page: Page) {
   const charging = page.locator("sax-power-vue-panel .electricity-charging");
   await expect(charging.locator(".electricity-charging-editor")).toHaveCount(0);
   await charging.locator("header .editor-actions > button:first-child").click();
+  const extra = charging.locator(
+    ".dynamic-charging-settings .rule-expand:visible",
+  );
+  if (await extra.count()) await extra.click();
 }
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -75,6 +80,8 @@ test("dynamic number fields have full touch targets when entering Charging direc
   const inputs = panel
     .locator(".dynamic-charging-editor")
     .getByRole("spinbutton");
+  await expect(inputs).toHaveCount(2);
+  await panel.locator(".rule-expand:visible").click();
   await expect(inputs).toHaveCount(3);
   for (const input of await inputs.all()) {
     const box = await input.boundingBox();
@@ -250,7 +257,7 @@ test("all dynamic number drafts survive delayed failure and retry while cancella
   const actions = page.locator("#actions");
   let writes = 0;
   for (const [key, label, value] of [
-    ["max_soc", english ? "Grid charge target (%)" : "Netzladeziel (%)", "85"],
+    ["max_soc", english ? "Grid and solar (%)" : "Netz und Solar (%)", "85"],
     [
       "price_charge_max_price",
       english
@@ -279,6 +286,8 @@ test("all dynamic number drafts survive delayed failure and retry while cancella
         "aria-pressed",
         "true",
       );
+      await apply.click();
+      await reopenCharging(page);
       writes++;
     }
     const input = settings.getByRole("spinbutton", {
@@ -429,7 +438,7 @@ test("global SOC remains directly editable and displays the restored confirmed t
     exact: true,
   });
   const global = panel.getByRole("spinbutton", {
-    name: "Max SOC (%)",
+    name: english ? "Overall limit (%)" : "Gesamtgrenze (%)",
     exact: true,
   });
   await expect(panel.locator(".tou-charging-settings details")).toHaveCount(0);
@@ -490,7 +499,7 @@ test("charge target and start reject crossed drafts and save valid SOC values to
     exact: true,
   });
   const global = charging.getByRole("spinbutton", {
-    name: "Max SOC (%)",
+    name: english ? "Overall limit (%)" : "Gesamtgrenze (%)",
     exact: true,
   });
   const apply = charging.locator("header .editor-actions > button:first-child");
@@ -547,7 +556,7 @@ test("bridge minimum and SOC buffer validate and save together after retry", asy
     exact: true,
   });
   const maximum = charging.getByRole("spinbutton", {
-    name: "Max SOC (%)",
+    name: english ? "Overall limit (%)" : "Gesamtgrenze (%)",
     exact: true,
   });
   const form = minimum.locator("xpath=ancestor::form");
@@ -611,5 +620,7 @@ test("bridge minimum and SOC buffer validate and save together after retry", asy
   await charging.locator('button[data-method="fixed"]').click();
   await expect(minimum).toHaveCount(0);
   await expect(buffer).toHaveCount(0);
+  await expect(summary).toContainText("kWh");
+  await apply.click();
   await expect(summary).not.toContainText("kWh");
 });

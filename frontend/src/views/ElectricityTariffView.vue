@@ -62,7 +62,7 @@ const text = computed(() =>
         apply: "Tarif übernehmen",
         cancel: "Abbrechen",
         save: "Übernehmen",
-        done: "Übernehmen",
+        done: "Regel übernehmen",
         edit: "Bearbeiten",
         loading: "Wird geladen …",
         saving: "Wird gespeichert …",
@@ -118,7 +118,7 @@ const text = computed(() =>
         invalidPvFactor:
           "Bitte einen ganzen PV-Anteil von 0 bis 100 % eingeben.",
         charging: "Netzladung",
-        allLowTariffs: "In allen Niedrigtarifen",
+        allLowTariffs: "Alle Niedrigtarife",
         timeOfUseRequired:
           "Diese Ladeweise ist bei einem zeitvariablen Tarif verfügbar.",
         pvSummary: "PV-Ertragsprognose",
@@ -126,7 +126,6 @@ const text = computed(() =>
         pvReadError: "Ertragswert derzeit nicht abrufbar",
         noPv: "Nicht eingerichtet",
         gross: "Alle Preise brutto in ct/kWh.",
-        editFirst: "Beende die Bearbeitung, um die Automatik zu schalten.",
         chart: "Preisverlauf",
         plannedPv: "Im Ladeplan angerechnete PV-Energie",
         details: "Ladeplan & Prognose",
@@ -166,7 +165,7 @@ const text = computed(() =>
         apply: "Apply tariff",
         cancel: "Cancel",
         save: "Apply",
-        done: "Apply",
+        done: "Apply rule",
         edit: "Edit",
         loading: "Loading …",
         saving: "Saving …",
@@ -221,7 +220,7 @@ const text = computed(() =>
           "Enter an attribute name with at most 128 characters or leave the field blank for automatic detection.",
         invalidPvFactor: "Enter a whole PV percentage from 0 to 100%.",
         charging: "Grid charging",
-        allLowTariffs: "In all low-tariff windows",
+        allLowTariffs: "All low tariffs",
         timeOfUseRequired:
           "This charging method is available with a time-of-use tariff.",
         pvSummary: "Solar yield forecast",
@@ -229,7 +228,6 @@ const text = computed(() =>
         pvReadError: "Yield data currently unavailable",
         noPv: "Not configured",
         gross: "All prices include tax and use ct/kWh.",
-        editFirst: "Finish editing before switching automatic charging.",
         chart: "Price chart",
         plannedPv: "Solar energy accounted for in the charging plan",
         details: "Charging plan & forecast",
@@ -1133,6 +1131,7 @@ async function applyCharging(): Promise<void> {
               v-if="active === 'time_of_use'"
               :hass="hass"
               compact
+              :blocked="chargingOpen || togglePending !== null"
               :current-cents="
                 currentPrice !== null ? series?.current_price_ct_kwh : null
               "
@@ -1161,6 +1160,8 @@ async function applyCharging(): Promise<void> {
                       pending ||
                       !canConfigure ||
                       changing ||
+                      chargingOpen ||
+                      togglePending !== null ||
                       (priceEditing && (!connected || conflict))
                     "
                     :aria-expanded="priceEditing"
@@ -1415,7 +1416,22 @@ async function applyCharging(): Promise<void> {
           "
         >
           <template #control>
+            <span v-if="chargingOpen" class="rule-confirmed"
+              >{{ german ? "Gespeichert" : "Saved" }} ·
+              {{
+                automatic === null
+                  ? "—"
+                  : automatic
+                    ? german
+                      ? "Automatik ein"
+                      : "Automatic on"
+                    : german
+                      ? "Automatik aus"
+                      : "Automatic off"
+              }}</span
+            >
             <label
+              v-show="!chargingOpen"
               class="electricity-master status-switch"
               :aria-busy="togglePending !== null"
               >{{ german ? "Automatik" : "Automatic"
@@ -1485,9 +1501,6 @@ async function applyCharging(): Promise<void> {
                   : "Finish editing under Tariff first."
               }}
             </p>
-            <p v-else-if="chargingOpen" class="electricity-muted">
-              {{ text.editFirst }}
-            </p>
             <div
               v-if="fixedTimeEnabled && automatic"
               class="electricity-charge-status"
@@ -1550,16 +1563,29 @@ async function applyCharging(): Promise<void> {
             <div>
               <h2 class="card-heading">
                 <DashboardIcon name="plug" badge />{{
-                  german ? "Laderegeln" : "Charging rules"
+                  chargingOpen
+                    ? german
+                      ? "Laderegel bearbeiten"
+                      : "Edit charging rule"
+                    : german
+                      ? "Laderegeln"
+                      : "Charging rules"
                 }}
               </h2>
+              <span class="rule-draft-tag" v-if="chargingOpen"
+                >{{ german ? "Entwurf" : "Draft" }} · {{ activeName }}</span
+              >
             </div>
             <EditorActions>
               <button
                 ref="chargingButton"
                 type="button"
                 :disabled="
-                  changing || chargingSaving || chargingSettings?.pending
+                  changing ||
+                  pending ||
+                  priceDraft ||
+                  chargingSaving ||
+                  chargingSettings?.pending
                 "
                 :aria-busy="chargingSaving"
                 :aria-expanded="chargingOpen"
@@ -1586,14 +1612,17 @@ async function applyCharging(): Promise<void> {
           <DynamicChargingSettings
             v-if="active === 'dynamic'"
             ref="chargingSettings"
+            :hass="hass"
             :editing="chargingOpen"
+            :automatic="automatic"
             @apply="applyCharging"
           />
           <TimeOfUseChargingSettings
             v-if="active === 'time_of_use'"
             ref="chargingSettings"
-            :editing="chargingOpen"
             :hass="hass"
+            :editing="chargingOpen"
+            :automatic="automatic"
             @apply="applyCharging"
           />
           <div v-if="!chargingOpen" class="electricity-charging-feedback">
@@ -1982,6 +2011,42 @@ async function applyCharging(): Promise<void> {
   )
   .status-card__art {
   display: none;
+}
+.rule-confirmed {
+  color: var(--sax-green);
+  font-weight: 550;
+  font-size: 14px;
+}
+.electricity-charging:has(.electricity-charging-editor) .status-card__header {
+  padding-top: 10px;
+}
+.electricity-charging:has(.electricity-charging-editor) .status-card__body {
+  padding-block: 3px 16px;
+}
+.electricity-charging:has(.electricity-charging-editor)
+  .charge-plan
+  .status-message,
+.electricity-charging:has(.electricity-charging-editor)
+  .electricity-dynamic-status {
+  font-size: 18px;
+  line-height: 1.35;
+  margin-top: 3px;
+}
+.electricity-charging:has(.electricity-charging-editor)
+  .charge-plan:has(.status-message)
+  h3 {
+  display: none;
+}
+.electricity-charging:has(.electricity-charging-editor)
+  .status-card__header
+  h2 {
+  min-height: 32px;
+}
+@container sax-content (max-width:380px) {
+  .electricity-rules .editor-actions > button {
+    font-size: 14px;
+    padding-inline: 8px;
+  }
 }
 .tou-charging-rules > summary {
   min-height: 44px;

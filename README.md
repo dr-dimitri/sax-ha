@@ -78,8 +78,10 @@ zur jeweiligen Ansicht. **Jetzt aktiv** erscheint erst, wenn die Ladepause
 tatsächlich läuft. In den **Gerätedetails** findest du Energiezähler,
 Zellkalibrierung, Systemdaten und den Speicherschalter. Ein- und Ausschalten
 musst du bestätigen.
-Geänderte Monate speichert Home Assistant sofort. Für Zahlen und Zeiten
-klickst du auf **Übernehmen**. Ungültige Eingaben erkennst du am roten Rahmen.
+
+Unter **Laden** kannst du verschiedene Ladearten ausprobieren. Erst mit
+**Regel übernehmen** speicherst du den Entwurf einschließlich der Monate.
+Bei der **Ladepause** gilt die Monatsauswahl sofort.
 
 Deine bisherigen Direktlinks funktionieren weiter. Alle
 [Desktop- und Smartphone-Bilder](docs/vue-dashboard-parity.md#dashboard-screenshots)
@@ -91,6 +93,7 @@ zeigen Beispieldaten.
 **Übernehmen**. SOC steht für den Ladezustand des Speichers.
 
 - **Max SOC** begrenzt die Ladung aus Netz und Photovoltaik (PV).
+  Im Regeleditor heißt derselbe Wert **Gesamtgrenze** oder **Netz und Solar**.
 - Das **Netzladeziel** kann bei zeitgesteuerter Ladung niedriger liegen.
   So bleibt Platz für späteren Solarstrom.
 - **Ladestart unter** legt beim festen Ziel fest, wann die Netzladung beginnen darf.
@@ -137,6 +140,15 @@ wenn sie bereits aktiv und der neue Tarif vollständig ist. Andernfalls bleibt
 sie aus. Einen reinen Festpreis für die Bilanz hinterlegst
 du unter **Konfigurieren → Wirtschaftlichkeit**.
 
+<details>
+<summary>So sehen die Einstellungen für beide Tarifarten aus</summary>
+
+![Zeitvariabler Tarif mit Standardpreis und abweichenden Zeitfenstern](docs/images/vue-stromtarif-desktop-light-de.png)
+
+![Dynamischer Tarif mit Preisquelle und Einheit](docs/images/vue-stromtarif-dynamisch-desktop-light-de.png)
+
+</details>
+
 ### Tarifvergleich
 
 Öffne **Tarif → Tarifvergleich**. Gib deinen Jahresverbrauch ein und füge bis
@@ -153,107 +165,171 @@ Der Vergleich speichert deine Angaben in Home Assistant für dein Benutzerkonto.
 Dein aktiver Tarif und die Ladesteuerung bleiben unverändert. **Kostenverlauf**
 zeigt den Einfluss des Verbrauchs. **Als PDF exportieren** öffnet den Druckdialog.
 
+![Tarifvergleich für 3.600 kWh Jahresverbrauch mit Kostenverlauf und Bonus im ersten Jahr](docs/images/vue-tarifvergleich-desktop-light-de.png)
+
 ## Ladefunktionen
 
-1. Richte zuerst den [Stromtarif](#stromtarif) ein.
-2. Öffne **Laden → Laderegeln → Bearbeiten**. Wähle die Ladeweise und stelle
-   Ziel, Zeiten und gegebenenfalls die aktiven Monate ein.
-3. Bestätige geänderte Zahlen und Startzeiten mit **Übernehmen**.
-4. Schalte in der Karte **Netzladung** die **Automatik** ein.
+### Eine Laderegel einrichten
 
-Der Schalter zeigt die von Home Assistant bestätigte Einstellung. Ein
-geplantes Zeitfenster zeigt, wann die Ladung vorgesehen ist. **Ladung läuft**
-erscheint bei der Bedarfsplanung erst, wenn der Speicher tatsächlich lädt.
+1. Richte deinen [Stromtarif](#stromtarif) ein und öffne **Laden → Laderegeln → Bearbeiten**.
+2. Wähle unter **Wann laden?** eine Karte. Zu jeder Ladeart erscheinen die
+   passenden Eingaben. Du kannst die Auswahl wechseln und die Vorschau vergleichen.
+3. Stelle die Ladegrenzen ein. Prüfe die möglichen Ladezeiten und wie viel
+   Platz für Solarstrom bleibt. Passe bei Bedarf die [aktiven Monate](#monate-und-speicherverluste) an.
+4. Schalte **Netzautomatik** ein und wähle **Regel übernehmen**.
+   **Abbrechen** verwirft den gesamten Entwurf.
 
-![Geplante Netzladung von 01:00 bis 02:00 Uhr mit Ladeziel, Reichweite, erwartetem Solarstrom, Laderegeln und Link zur Ladepause](docs/images/vue-laden-desktop-light-de.png)
+**Beispiel für zwei günstige Zeitfenster**
+
+Mit **Alle Niedrigtarife** kommen bei einem Standardpreis von 32 ct/kWh
+die Zeiten 00:00–06:00 und 18:00–22:00 Uhr infrage. Der Speicher steht bei
+63,5 %. Aus dem Netz darf er bis 80 % laden. Die gelb schraffierten
+20 Prozentpunkte bis 100 % bleiben für Solarstrom frei.
+
+![Regeleditor mit zwei möglichen Ladezeiten, 80 % Netzladeziel, 100 % Gesamtgrenze und eingeschalteter Netzautomatik im Entwurf](docs/images/vue-stromtarif-ladearten-desktop-light-de.png)
+
+Oben steht noch **Gespeichert · Automatik aus**. Dort siehst du während
+der Bearbeitung die bisherige Regel. Schlägt das Speichern fehl, bleibt
+dein Entwurf zum Korrigieren erhalten. Für das gemeinsame Speichern der Ladeart mit
+weiteren Einstellungen sowie für Quellen, Netzautomatik, Monate und
+Wirkungsgrad brauchst du Administratorrechte.
+
+Willst du die gespeicherte Regel nur aus- oder einschalten, nutze direkt
+den Schalter **Automatik** in der Karte **Netzladung**. Die Vorschau zeigt
+mögliche Ladezeiten. Den tatsächlichen Plan und den aktuellen Status
+siehst du nach dem Speichern unter **Laden**.
+
+[Regeleditor auf dem Smartphone ansehen](docs/images/vue-stromtarif-ladearten-mobile-dark-en.png)
 
 ### Welche Ladeweise passt zu mir?
 
-| Dein Ziel | Ladeweise | Tarif |
+| Dein Ziel | Wähle im Editor | Tarif |
 | --- | --- | --- |
-| Täglich zur selben Zeit beginnen | **Ab fester Uhrzeit** | Beide |
-| In den günstigsten Zeitfenstern bis zu einem festen Ladestand laden | **Festes Netzladeziel** | Zeitvariabel |
-| Nur den Bedarf bis zum nächsten Solarstrom decken | **Nur Bedarf bis Solarstrom** | Zeitvariabel |
-| Jedes Fenster unter dem Standardpreis nutzen | **In allen Niedrigtarifen** | Zeitvariabel |
-| Eine feste Preisobergrenze einhalten | **Bis zu einem festen Preis laden** | Dynamisch |
-| Die günstigsten Stunden innerhalb von 24 Stunden nutzen | **Günstigste Stunden nutzen** | Dynamisch |
-| Die Ladedauer an Speicherfüllung und Solarertrag anpassen | **Bedarfsgerecht laden** | Dynamisch |
-
-**Ab fester Uhrzeit** beginnt die Ladung täglich zur eingestellten Zeit,
-wenn das Netzladeziel noch nicht erreicht ist. Die Startschwelle entfällt.
-Monatsauswahl, Ladegrenze und Vorrang für PV-Überschuss bleiben wirksam.
-Nach Erreichen des Ziels wartet die Automatik bis zum nächsten täglichen Start.
+| Erst unter einem bestimmten Ladestand laden | [Festes Ziel](#zeitvariabel-laden) | Zeitvariabel |
+| Jedes Fenster unter dem Standardpreis nutzen | [Alle Niedrigtarife](#eine-laderegel-einrichten) | Zeitvariabel |
+| Den Verbrauch bis zur nächsten Solarproduktion decken | [Bis zum Solarstrom](#bis-zum-solarstrom) | Zeitvariabel |
+| Täglich zur selben Zeit beginnen | [Feste Startzeit](#feste-startzeit) | Beide |
+| Einen Höchstpreis einhalten | [Preisgrenze](#dynamisch-laden) | Dynamisch |
+| Die günstigsten Stunden innerhalb von 24 Stunden nutzen | [Günstigste Stunden](#dynamisch-laden) | Dynamisch |
+| Die Ladedauer an Ladestand, Verbrauch und PV-Ertrag anpassen | [Nach Bedarf](#nach-bedarf) | Dynamisch |
 
 ### Zeitvariabel laden
 
-Angenommen, dein günstigster Tarif gilt von 01:00 bis
-05:00 Uhr. Du stellst die Startschwelle auf 40 %, das Netzladeziel auf 70 %
-und die globale Ladegrenze auf 90 %. Fällt der Ladestand im Fenster unter
-40 %, lädt der Speicher bis 70 % oder bis 05:00 Uhr. Anschließend kann
-Solarstrom die restlichen 20 Prozentpunkte bis 90 % füllen.
+Bei **Festes Ziel** zählt nur der günstigste Tagespreis. Im Beispiel gilt
+er von 00:00 bis 06:00 Uhr. Mit **Ladestart unter** 40 % wartet der
+Speicher bei aktuell 63,5 %. Fällt der Ladestand in diesem Fenster unter
+40 %, lädt er bis zum **Netzladeziel** von 70 % oder bis 06:00 Uhr.
+Solarstrom kann anschließend die übrigen 20 Prozentpunkte bis zur
+**Gesamtgrenze** von 90 % füllen.
 
-Nach einer Netzladung mit festem Ziel bleibt die Entladung bis zum
-Fensterende gesperrt. Ohne Preisunterschiede gilt der ganze Tag als günstig.
+![Festes Ziel mit 40 % Startschwelle, 70 % Netzladeziel und 90 % Gesamtgrenze](docs/images/vue-laderegel-fest-desktop-light-de.png)
 
-**In allen Niedrigtarifen** startet die Ladung dagegen zu Beginn jedes
-Fensters unter dem Standardpreis, sofern der Ladestand unter dem Netzladeziel liegt.
+Nach der Netzladung bleibt die Entladung bis zum Fensterende gesperrt.
+Ohne Preisunterschiede gilt der ganze Tag als günstig. Bei **Alle
+Niedrigtarife** entfällt die Startschwelle. Die Ladung kann in jedem
+Fenster unter dem Standardpreis beginnen, solange das Netzladeziel noch
+nicht erreicht ist.
+
+### Feste Startzeit
+
+Wähle **Feste Startzeit**, trage zum Beispiel **02:30** ein und setze das
+Netzladeziel auf 75 %. In den aktiven Monaten beginnt die Netzladung
+täglich ab dieser Uhrzeit, wenn der Ladestand unter 75 % liegt.
+Es gilt die Ortszeit von Home Assistant. Ist das Ziel erreicht, wartet die
+Automatik bis zum nächsten täglichen Start. PV-Überschuss hat Vorrang.
 
 <details>
-<summary>Wann lohnt sich die Netzladung trotz Speicherverlusten?</summary>
+<summary>Beispiel mit Start um 02:30 Uhr und 90 % Gesamtgrenze</summary>
 
-Unter **Laden → Laderegeln → Bearbeiten** kannst du den Speicherwirkungsgrad
-berücksichtigen. Bei 22 ct/kWh und 88 % Wirkungsgrad kostet die nutzbare
-Kilowattstunde 25 ct. Mit **Nur wenn rentabel** lädt die Automatik nur,
-wenn dieser Wert unter dem Standardpreis liegt.
-
-[Ladearten, Wirkungsgrad und Monate im Dashboard](docs/images/vue-stromtarif-ladearten-desktop-light-de.png)
+![Feste Startzeit für beide Tarifarten ohne Startschwelle, mit 75 % Netzladeziel und 90 % Gesamtgrenze](docs/images/vue-laderegel-startzeit-desktop-light-de.png)
 
 </details>
 
+### Monate und Speicherverluste
+
+Öffne **Monate & Wirkungsgrad** beim zeitvariablen Tarif oder **Aktive
+Monate** bei einer dynamischen Regel mit fester Startzeit. Wähle
+**Ganzjährig**, **Okt–Mär** oder **Apr–Sep**. Einzelne Monate kannst du
+anschließend anpassen. Ist kein Monat aktiv, bleibt die Netzladung das
+ganze Jahr aus. Die Auswahl gilt mit **Regel übernehmen**.
+
+Beim zeitvariablen Tarif kannst du zusätzlich **Speicherwirkungsgrad
+berücksichtigen** einschalten. Bei 22 ct/kWh und 88 % Wirkungsgrad kostet
+die nutzbare Kilowattstunde 25 ct. Mit **Nur wenn rentabel** darf die
+Automatik nur laden, wenn dieser Wert unter dem Standardpreis liegt.
+Nach dem Speichern siehst du den aktiven Wirkungsgrad und den Hinweis
+**Nur wenn rentabel** direkt in der Karte **Laderegeln**.
+
+![Aktive Wintermonate von Oktober bis März mit 88 % Speicherwirkungsgrad und Rentabilitätsprüfung](docs/images/vue-laderegel-monate-desktop-light-de.png)
+
+### Bis zum Solarstrom
+
+Wähle **Bis zum Solarstrom** und unter **PV-Prognose für den Solarstart**
+eine Leistungsprognose aus `pv_forecast`. Die Planung schätzt aus dem
+Verbrauch der letzten 1 bis 15 Minuten, wie viel Energie bis zum PV-Start
+fehlt. Dafür muss die prognostizierte PV-Leistung den Verbrauch mindestens
+30 Minuten lang decken. Ohne passende Prognose oder gültige Messwerte
+wartet die Automatik.
+
+- **Maximales Netzladeziel** begrenzt die errechnete Ladung.
+- **Mindestlademenge** erlaubt 0 kWh für den reinen Bedarf oder mindestens 0,5 kWh.
+- Der **SOC-Puffer** legt fest, wie viel Ladung beim PV-Start möglichst übrig sein soll.
+
 <details>
-<summary>Wie richte ich „Nur Bedarf bis Solarstrom“ ein?</summary>
+<summary>Beispiel mit PV-Quelle, 1 kWh Mindestlademenge und 10 % Puffer</summary>
 
-Wähle unter **Tarif → Preise & Zeiten → Bearbeiten** die Solarprognose für
-die Ladeplanung aus der Integration `pv_forecast`. Wähle danach unter
-**Laden → Laderegeln → Bearbeiten** die Ladeweise **Nur Bedarf bis Solarstrom**.
-
-Die Planung schätzt aus dem Verbrauch der letzten 1 bis 15 Minuten, wie
-viel Energie bis zum PV-Start fehlt. Dafür muss die prognostizierte PV-Leistung
-den Verbrauch mindestens 30 Minuten lang decken. Ohne passende Prognose
-oder gültige Messwerte wartet die Automatik.
-
-- Mit **Mindestlademenge** legst du fest, wie viel mindestens geladen werden
-  soll. Bei 0 kWh zählt nur der errechnete Bedarf.
-- Der **SOC-Puffer** legt fest, wie viel Ladung beim PV-Start möglichst
-  übrig sein soll. Er ersetzt hier zusammen mit der Bedarfsrechnung die Startschwelle.
-- Geplant wird ein zusammenhängender Abschnitt im günstigsten Tarif.
-  Fehlt vor dem PV-Start ein passendes Fenster, wird keine teurere Zeit gewählt.
-
-Unter **Ohne Netzladung bis** siehst du, wie lange der Speicher laut aktueller
-Verbrauchsprognose reicht. **Solarstrom ab** gibt an, wann der erwartete
-Solarertrag den Verbrauch deckt. Reicht die geplante Ladung nicht aus,
-zeigt die Karte die erwartete Lücke.
+![PV-Prognose für den Solarstart, maximales Netzladeziel von 80 %, 95 % Gesamtgrenze und SOC-Puffer](docs/images/vue-laderegel-solar-desktop-light-de.png)
 
 </details>
+
+**So liest du den gespeicherten Plan**
+
+Im Beispiel ist die Ladung von 01:00 bis 02:00 Uhr geplant. **Ohne
+Netzladung bis** schätzt die Reichweite des Speichers, **Solarstrom ab**
+den Zeitpunkt, ab dem die Sonne den Verbrauch deckt. Die Automatik plant
+einen zusammenhängenden Abschnitt im günstigsten Tarif. Fehlt vor dem
+PV-Start ein passendes Fenster, wird keine teurere Zeit gewählt. Reicht die
+Ladung nicht aus, zeigt die Karte die erwartete Lücke. **Ladung läuft**
+erscheint erst, wenn der Speicher tatsächlich lädt.
+
+![Gespeicherte Bedarfsplanung mit Ladefenster von 01:00 bis 02:00 Uhr, Reichweite, erwartetem Solarstart und Laderegeln](docs/images/vue-laden-desktop-light-de.png)
 
 ### Dynamisch laden
 
-Für eine feste Preisgrenze genügt der aktuelle Preis. Die beiden anderen
-preisabhängigen Ladeweisen brauchen eine Vorschau. Begrenze dort die
-**maximale Ladezeit je 24 Stunden**. Auch die günstigsten Stunden können
-teuer sein. Bei preisabhängigen Ladeweisen gilt das Netzladeziel zugleich
-als globale Ladegrenze für Solarstrom.
+Bei **Preisgrenze** genügt der aktuelle Strompreis. Im Beispiel darf der
+Speicher bis 16,5 ct/kWh aus dem Netz laden. **Netz und Solar** setzt
+eine gemeinsame Grenze für beide Energiequellen, hier 80 %.
 
-Für **Bedarfsgerecht laden** kannst du unter **Tarif → Preise & Zeiten** den
-erwarteten Solarertrag **für morgen** angeben. Die Automatik zieht den
-nutzbaren Anteil vom Ladebedarf ab. Fehlen wichtige Speicherwerte, nutzt sie
-die eingestellte Anzahl der günstigsten Stunden.
+Unter **Weitere Einstellungen → Speicher bei günstigem Strom schonen bis**
+kannst du die Entladung bei niedrigen Preisen pausieren. Währenddessen
+versorgt das Netz den Haushalt.
 
-Mit **Speicher bei günstigem Strom schonen bis** kannst du die Entladung bei
-niedrigen Preisen pausieren. Währenddessen versorgt das Netz den Haushalt.
-[Dynamischer Ladeplan mit nächstem Start und angerechneter PV-Energie](docs/images/vue-stromtarif-prognose-desktop-light-de.png)
+![Dynamische Regel mit Preisgrenze von 16,5 ct/kWh, gemeinsamer Ladegrenze von 80 % und Schonung bis 20 ct/kWh](docs/images/vue-stromtarif-ladehilfe-desktop-light-de.png)
 
-[Beispiel für die dynamischen Ladeeinstellungen](docs/images/vue-stromtarif-ladehilfe-desktop-light-de.png)
+Für **Günstigste Stunden** und **Nach Bedarf** brauchst du eine
+Preisvorschau. Begrenze die **Maximale Ladezeit je 24 Stunden**.
+Auch die günstigsten Stunden können teuer sein. Eine feste Preisobergrenze
+gibt es bei diesen beiden Ladearten nicht.
+
+Mit **Keine automatische Ladung** bleibt die automatische Netzladung auch
+bei eingeschalteter Netzautomatik aus.
+
+### Nach Bedarf
+
+Unter **Weitere Einstellungen** kannst du für **Nach Bedarf** den
+**PV-Ertrag morgen** in kWh oder Wh auswählen. Die Automatik zieht den
+anrechenbaren Anteil vom Ladebedarf ab. Bei 12,4 kWh Prognose und 70 %
+sind das rund 8,7 kWh. Fehlen wichtige Speicherwerte, nutzt sie die
+eingestellte Anzahl der günstigsten Stunden.
+
+![Entwurf für die bedarfsgerechte Netzladung mit höchstens fünf Stunden und 70 % anrechenbarem PV-Ertrag](docs/images/vue-laderegel-bedarf-desktop-light-de.png)
+
+<details>
+<summary>Gespeicherten dynamischen Ladeplan mit angerechneter PV-Energie ansehen</summary>
+
+![Dynamischer Ladeplan mit nächstem Start und 8,7 kWh angerechneter PV-Energie](docs/images/vue-stromtarif-prognose-desktop-light-de.png)
+
+</details>
 
 ### Netzdienliches Laden
 
@@ -272,14 +348,16 @@ einen Sensor für den **heute noch erwarteten Ertrag**. Unter
 **Pausenregel → Bearbeiten** setzt du die **Mindest PV-Prognose**
 in kWh. Mit einer Mindestprognose von 8 kWh greift die Pause erst ab 8 kWh.
 Fehlt die Prognose, darf der Speicher früher laden. Mit 0 kWh entfällt die
-Prognoseprüfung. Eine wirksame Ladepause hat Vorrang vor der Preisoptimierung.
+Prognoseprüfung. Eine wirksame Ladepause hat Vorrang vor der
+Tarifsteuerung und der festen Startzeit.
 
-Netzladung und Ladepause dürfen sich in denselben Monaten nicht überschneiden.
-Bei einer Überschneidung lehnt Home Assistant die Monatsauswahl ab. Übernimmst du
-ein überlappendes Zeitfenster im Dashboard, werden beide Uhrzeiten geleert.
-Gleiche Start- und Endzeiten schalten das Fenster aus.
+Nutzt du noch ein manuelles Ladefenster mit Start **und**
+Ende, dürfen sich Fenster und Pause in denselben Monaten nicht überschneiden.
+Home Assistant lehnt dann eine Änderung der Monate ab. Übernimmst du ein
+überlappendes Pausenfenster, werden beide Uhrzeiten geleert. Gleiche Start-
+und Endzeiten schalten das Fenster aus.
 
-[Zeitfenster, Prognose und Monate im Dashboard](docs/images/vue-netzdienliches-laden-desktop-light-de.png)
+![Ladepause mit Zeitfenster, Prognose und aktiven Monaten](docs/images/vue-netzdienliches-laden-desktop-light-de.png)
 
 ## Bilanz
 
@@ -300,7 +378,7 @@ kann negativ sein. Grundgebühren, Finanzierung und Wartung sind nicht enthalten
   die Investitionskosten ein. Ein bereits erwirtschafteter Ertrag zählt zur
   Amortisation und bleibt außerhalb der Kalenderwerte.
 
-[Netto-Ersparnis für heute mit Zeitraumwahl und Amortisationsfortschritt](docs/images/vue-ersparnis-desktop-light-de.png)
+![Netto-Ersparnis für heute mit Zeitraumwahl und Amortisationsfortschritt](docs/images/vue-ersparnis-desktop-light-de.png)
 
 ### Energy-Dashboard
 

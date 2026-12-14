@@ -5082,6 +5082,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         expected_options: dict[str, Any],
         price_strategy: str | None = None,
         charging_settings: Mapping[str, Any] | None = None,
+        charging_months: Mapping[str, bool] | None = None,
     ) -> None:
         """Commit tariff and automation ownership together, before publishing either."""
         self._apply_dashboard_tariff_configuration(
@@ -5090,6 +5091,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             expected_options=expected_options,
             price_strategy=price_strategy,
             charging_settings=charging_settings,
+            charging_months=charging_months,
         )
 
     def _apply_dashboard_tariff_configuration(
@@ -5100,6 +5102,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         expected_options: dict[str, Any],
         price_strategy: str | None = None,
         charging_settings: Mapping[str, Any] | None = None,
+        charging_months: Mapping[str, bool] | None = None,
     ) -> None:
         """Validate and accept one snapshot without yielding between its mutations."""
         self._raise_if_shutdown()
@@ -5118,6 +5121,27 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if price_strategy is not None and price_strategy not in PRICE_STRATEGIES:
             raise ServiceValidationError("Ungültige Preis-Ladestrategie")
         target = tariff_config_from_options(options)
+        # REQ-VUE-ELECTRICITY-TARIFF: Nur bearbeitete Monate ersetzen, damit
+        # zwischenzeitliche Änderungen anderer HA-Schalter erhalten bleiben.
+        months = self._timed_charge_months.copy()
+        if charging_months is not None:
+            if (
+                not charging_months
+                or target.tariff_type != self.tariff_provider.config.tariff_type
+                or (
+                    target.tariff_type != TariffType.TIME_OF_USE
+                    and options.get(CONF_FIXED_TIME_CHARGE_ENABLED) is not True
+                )
+            ):
+                raise ServiceValidationError("Keine Monatsauswahl für diese Ladeart")
+            valid_keys = {str(i) for i in range(1, 13)}
+            for key, active in charging_months.items():
+                if key not in valid_keys or not isinstance(active, bool):
+                    raise ServiceValidationError("Ungültige Monatsauswahl")
+                if active:
+                    months.add(int(key))
+                else:
+                    months.discard(int(key))
         controls = tariff_automation_controls(
             target.tariff_type,
             self._timed_charge_enabled,
@@ -5143,6 +5167,9 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if charging_settings is not None
             else None
         )
+        if charging_months is not None:
+            self._timed_charge_months = months
+            self.clear_control_field_unresolved("timed_charge_months")
         if price_strategy is not None:
             self._price_charge_strategy = price_strategy
             self.clear_control_field_unresolved("price_charge_strategy")
@@ -5154,9 +5181,8 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     if key in validated_settings
                 }
             )
-        self._apply_tariff_options(options, enabled=enabled)
-        if validated_settings is not None:
             self._apply_charging_settings(validated_settings)
+        self._apply_tariff_options(options, enabled=enabled)
         if price_strategy is not None or validated_settings is not None:
             self.price_planner.evaluate()
         if dict(entry.options) != options:

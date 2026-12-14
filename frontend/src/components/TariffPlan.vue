@@ -29,6 +29,7 @@ import type { HomeAssistant, TariffProfile } from "../types";
 const props = defineProps<{
   hass?: HomeAssistant;
   compact?: boolean;
+  blocked?: boolean;
   currentCents?: number | null;
   standardPrice?: boolean;
 }>();
@@ -783,7 +784,9 @@ watch(tariffVisible, (visible) => {
         <button
           ref="editButton"
           type="button"
-          :disabled="pending || !connectionAvailable || (editing && conflict)"
+          :disabled="
+            blocked || pending || !connectionAvailable || (editing && conflict)
+          "
           :aria-expanded="editing"
           :aria-controls="`${id}-editor`"
           @click="editing ? save() : openEditor()"

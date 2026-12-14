@@ -23,7 +23,7 @@ Entitäten und Lese-/Bedienberechtigungen werden dadurch berücksichtigt.
 
 Breite Ansichten verwenden ein kompaktes Layout anhand der tatsächlich
 verfügbaren Panelbreite: zwei Kartenspalten ab 860 px Inhaltsbreite.
-Die Monatsauswahl startet als kompakte Zusammenfassung. Aufgeklappt stehen
+Die Monatsauswahl der Ladepause startet als kompakte Zusammenfassung. Aufgeklappt stehen
 vier Quartalsgruppen auf dem Smartphone in einer Spalte und bei ausreichendem
 Platz in zwei Spalten, mit mindestens 14 px großen Namen und 44 × 44 px großen
 Bedienflächen. Die sichtbare native Checkbox misst nur 22 × 22 px; ihr
@@ -49,7 +49,8 @@ Implementierungsgrenzen und Ablauf stehen in `REQ-VUE-ENTITY-BINDING` und
 
 Unveränderte Zahlen und Zeiten erscheinen im Editor einmal. Weicht ein
 Entwurf ab, bleibt der bestätigte Wert erkennbar. Die Automatikschalter
-stehen in der jeweiligen Statuskarte. Monatsauswahl und Speicherschalter
+stehen in der jeweiligen Statuskarte. Beim Bearbeiten einer Laderegel wechselt
+der Schalter in den Entwurf. Monatsauswahl der Ladepause und Speicherschalter
 behalten die 22 × 22 px großen Kästchen und mindestens 44 × 44 px Klickfläche.
 Status und Fehler bleiben sichtbar und zugänglich.
 
@@ -116,19 +117,20 @@ laufenden Aktion zum Tarif und prüft, dass nur ein Auftrag gesendet wird.
 | --- | --- | --- |
 | Automatische Netzladung | Ein gemeinsamer Hauptschalter sendet `tariff/configure` mit `automation_enabled`. Die Bestätigung wartet auch bei Tarif- oder Quellenwechseln weder auf die Gerätesperre noch auf Modbus. Reines Umschalten der Automatik lässt Tarifoptionen und Revision unverändert. Sofortige Fortschrittsanzeige, gesperrte Doppelklicks und Bestätigung durch den Server; unbekannte Zustände sperren den Schalter. Abschalten erhält Preise und Auswertung. | [Stromtarif][electricity-tests], [Ladesteuerung][tariff-control-tests] |
 | PV-Prognose Netzladung | Unter Laderegeln sichtbare PV-Ertragsprognose über `sensor.charging_pv_forecast` als Zahlenwert mit kWh statt Name der gewählten Quelle, auch während der Netzladebearbeitung. Zentrale Aktualisierung beim Einrichten/Quellenwechsel und alle zehn Minuten, auch ohne geöffnetes Dashboard. Lesefehler erhalten den letzten gültigen Wert; 0 kWh bleibt gültig. Eine andere Quelle erhält keinen alten Wert. | [Stromtarif][electricity-tests], `tests/test_pv_forecast_reading.py`, [Browser][browser-tests] |
-| Ladeverhalten: gemeinsam | `number.max_soc` als globale Obergrenze. `ChargingNumberFields.vue` sammelt Zahlenentwürfe ohne Einzelbuttons; „Übernehmen“ (EN: „Apply“) oben und unten validiert und speichert geänderte sichtbare Zahlen atomar über `set_charging_settings`. Bestätigte Werte folgen HA-Zuständen. Fehler erhalten Entwürfe und den offenen Editor; „Abbrechen“ jeweils rechts daneben verwirft ungespeicherte Zahlen einschließlich ausgeblendeter Entwürfe und schließt ohne Schreibaufruf. | [Stromtarif][electricity-tests], [Controls][control-tests] |
-| Ladeverhalten: feste Uhrzeit | Bei beiden Tarifen „Ab fester Uhrzeit“ mit ausdrücklich übernommenem lokalem Startzeitentwurf. `tariff/configure` speichert `fixed_time_charging`; `charging_method` wechselt atomar zurück. Ziel ist `number.timed_charge_max_soc`, Freigabe über `timed_charge_month_*`, globale Grenze `number.max_soc`. Kein Min.-SOC oder Preisplan als Startbedingung. Status aus `timed_charge_active_text`; unpassende Preis-/Bedarfspläne bleiben ausgeblendet. | [Komponente](../frontend/tests/fixed-time-charging.test.ts), [Backend](../tests/test_fixed_time_charge.py), [WebSocket](../tests/test_fixed_time_dashboard.py) |
-| Ladeverhalten: alle Niedrigtarife | Auswahl „In allen Niedrigtarifen“ für den aktiven zeitvariablen Tarif. `tariff/configure` speichert `charging_method: all_low_tariffs` mit geänderten SOC-Zielen. Zeitfenster unter dem Standardpreis geben die Netzladung bis zum Netzladeziel frei. Bei anderen Tariftypen ist die Auswahl ausgegraut. | [WebSocket](../tests/test_all_low_tariffs_dashboard.py), [Browser](../frontend/browser/all-low-tariffs.spec.ts) |
-| Ladeverhalten: zeitvariabel | In den Laderegeln bietet `TimeOfUseChargingSettings.vue` die Ladeweisen Festes Netzladeziel / Nur Bedarf bis Solarstrom über `switch.bridge_charge_enabled`; hervorgehobenes `number.timed_charge_max_soc` als Netzladeziel beziehungsweise maximales Netzladeziel. `number.timed_charge_min_soc` (nur fest), globale Grenze und zwölf `timed_charge_month_*` beim Bearbeiten direkt sichtbar. Lange Erklärungen und weitere Aufklappbereiche entfallen. Bestätigte Startschwelle/Monatsauswahl bleiben in der Zusammenfassung sichtbar; unbekannte Werte erfinden keine Auswahl. Pending/Fehler und Zahlentwürfe bleiben beim Einklappen erhalten. | [Stromtarif][electricity-tests], [Ladeansichten][charging-tests] |
-| Ladeverhalten: dynamisch | Geführte Ladeweisen für `select.price_charge_strategy`: Bedarfsgerecht laden (`smart`), Günstigste Stunden nutzen (`relative`), Bis zu einem festen Preis laden (`absolute`), Keine automatische Ladung (`off`). Bestätigte Auswahl, Netzladeziel in Prozent mit kurzem Hinweis auf die globale Wirkung, Preisgrenze nur bei `absolute`, Stundenbudget nur bei `relative`/`smart`. Der Neutralpreis ist beim Bearbeiten direkt sichtbar. Lange Erklärungen und Auswahlbeschreibungen entfallen. Der 24-Stunden-Zyklus bleibt unabhängig von Heute/Morgen. | [Stromtarif][electricity-tests], [Preisplanung][tariff-price-tests] |
+| Regeleditor | [ChargingRuleEditor.vue](../frontend/src/components/ChargingRuleEditor.vue) zeigt „Entwurf“ und trennt ihn von der gespeicherten Netzladung. Karten, Zeiten, Zahlen, Quellen, Monate, Wirkungsgrad und Netzautomatik bleiben lokal bis „Regel übernehmen“. „Abbrechen“ verwirft auch ausgeblendete Eingaben. Beide Buttonpaare sperren Doppeleingaben und erhalten Fehler samt Entwurf. | [Browser](../frontend/browser/charging-rule.spec.ts), [Backend](../tests/test_charging_rule.py), [Stromtarif][electricity-tests] |
+| Vorschau | [ChargingRulePreview.vue](../frontend/src/components/ChargingRulePreview.vue) verwendet den aktuellen SOC, den Entwurf und passende bestätigte Tarifzeiten. Unbekannte Werte werden gekennzeichnet. Die Vorschau erzeugt keinen Ladeauftrag. | [Zeitvariabel](../frontend/browser/time-of-use-usability.spec.ts), [Dynamisch](../frontend/browser/dynamic-tariff.spec.ts) |
+| Feste Startzeit | Beide Tarife nutzen `fixed_time_charging`, örtliche Startzeit und `number.timed_charge_max_soc` ohne Min.-SOC oder Preisplan als Startbedingung. `charging_method` beendet die feste Startzeit. Der Status stammt aus `timed_charge_active_text`. | [Komponente](../frontend/tests/fixed-time-charging.test.ts), [Backend](../tests/test_fixed_time_charge.py), [WebSocket](../tests/test_fixed_time_dashboard.py) |
+| Alle Niedrigtarife | Nur bei zeitvariablem Tarif wählbar. `charging_method: all_low_tariffs` nutzt alle Preisabschnitte unter dem Standardpreis bis zum Netzladeziel. | [WebSocket](../tests/test_all_low_tariffs_dashboard.py), [Browser](../frontend/browser/all-low-tariffs.spec.ts) |
+| Festes Ziel und Bis zum Solarstrom | `switch.bridge_charge_enabled` wählt zwischen beiden Methoden. `number.timed_charge_min_soc` gilt nur beim festen Ziel. Mit Solarstart erscheinen Quelle, Mindestlademenge, SOC-Puffer und maximales Netzladeziel. Die Gesamtgrenze `number.max_soc` gilt auch für PV. | [Stromtarif][electricity-tests], [Ladeansichten][charging-tests] |
+| Monate und Speicherverluste | Zeitvariabel und bei fester Startzeit stehen zwölf `timed_charge_month_*` und drei Vorlagen zur Wahl. Nur geänderte Monate werden übernommen. Zeitvariabel ergänzt `storage_charging` die Rentabilitätsprüfung. | [Monatsentwurf](../frontend/src/components/ChargingRuleMonths.vue), [WebSocket](../tests/test_charging_rule.py) |
+| Dynamische Laderegel | `select.price_charge_strategy` für Preisgrenze (`absolute`), Günstigste Stunden (`relative`), Nach Bedarf (`smart`) und Keine automatische Ladung (`off`). Bei den drei aktiven Strategien gemeinsames `number.max_soc` für Netz und Solar, Preis oder Stundenbudget, Neutralpreis unter „Weitere Einstellungen“. Für `smart` dort auch PV-Ertrag morgen und Anteil. | [Stromtarif][electricity-tests], [Preisplanung][tariff-price-tests] |
 | Ladeplanung | Die Statuskarte zeigt bei zeitvariablem Tarif den Bedarf, die Entladeprognose und das Ladefenster. Bei dynamischem Tarif zeigt sie Aktivität, Preisladestatus, nächsten Start und angerechneten PV-Ertrag. Zeiten und Entscheidungen liefert das Backend. | [Stromtarif][electricity-tests], [Ladeplanung][charge-plan-tests] |
 
 ### Zeitvariable Ladeplanung
 
-`TimeOfUseChargingSettings.vue` verwendet `bridge_charge_enabled` zur Auswahl
-zwischen festem Netzladeziel und Bedarf bis Solarstrom. Netzladeziel, Startschwelle und
-Monate verwenden weiter die vorhandenen HA-Entitäten. Zusammenfassung,
-Fehler und ausstehende Änderungen bleiben auch eingeklappt sichtbar.
+`TimeOfUseChargingSettings.vue` zeigt die bestätigte Regel mit Netzladeziel,
+Gesamtgrenze, gegebenenfalls Startschwelle, aktiven Monaten und Speicherverlusten.
+Während der Bearbeitung bleibt der gespeicherte Stand in der Statuskarte sichtbar.
 `ChargePlan.vue` zeigt die Backend-Ergebnisse aus `bridge_charge_plan` ohne
 eigenen Aktivierungsschalter. Die aktuelle Entladeprognose wird aus
 `discharge_forecast` angezeigt, sobald ihre Voraussetzungen erfüllt sind.
@@ -155,10 +157,10 @@ Alle Tarifbefehle liegen unter `sax_power/dashboard/tariff/`.
 `tariff/get` ergänzt die bisherige TOU-Antwort um `profiles`, `can_configure`
 und `automation_enabled`; `tariff/save` bleibt für die alte Tarifkarte verfügbar.
 `tariff/configure` nimmt `entry_id`, `revision`, `tariff_type`, optional das
-vollständige Zielprofil und optional `automation_enabled` an. Die feste
-Startzeit verwendet `fixed_time_charging` und optional `charging_settings`
-für zusammen übernommene Netzlade-/globale SOC-Ziele; `charging_method`
-wechselt atomar zu einer bisherigen Ladeweise. Ohne Profil
+vollständige Zielprofil und optional `automation_enabled` an. Ein gemeinsamer
+Regelentwurf kann `fixed_time_charging` oder `charging_method`, die je Methode
+zulässigen `charging_settings`, `charging_months` und `storage_charging` enthalten.
+Monate verwenden Schlüssel von `"1"` bis `"12"` und boolesche Werte. Ohne Profil
 wird der gespeicherte Stand aktiviert. Aktive Administratorrechte, gültige
 Einheiten, endliche Werte, vollständige Felder und aktuelle Revision werden
 serverseitig geprüft. Ein Konflikt oder Verbindungsfehler erhält den Entwurf;
@@ -209,14 +211,14 @@ Die Testdateien `time-of-use-charging.test.ts`, `charge-plan.test.ts` und
 | Ladepause, Prognose | `sensor.grid_serving_forecast` | Dynamischer `friendly_name` mit Tagesbezug und Einheit kWh; keine Berechnung in Vue. | [Ladeansichten][charging-tests]: Namenswechsel und nicht verfügbare Prognose |
 | Ladepause, Schwelle | `number.grid_serving_forecast_threshold` | „Mindest PV-Prognose“ mit HA-`min`/`max`/`step` und kWh. | [Ladeansichten][charging-tests], [Controls][control-tests] |
 | Ladepause, Status | `sensor.grid_serving_pause_status` | Kurzstatus ohne wiederholte Uhrzeiten oder Prognosewerte. „Jetzt aktiv“ erfordert `binary_sensor.grid_serving_active`. | [Ladeansichten][charging-tests]: Live-Status |
-| Aktive Monate | `switch.grid_serving_month_1` bis `switch.grid_serving_month_12` | Dieselbe kompakte Zusammenfassung und aufklappbare Quartalsauswahl mit zwölf Monaten in numerischer Reihenfolge. Nur HA-bestätigte Zustände; Fehler und fehlende Werte bleiben sichtbar. | [Ladeansichten][charging-tests]: Namen, getrennte Auswahlbereiche, Bedienung, Fehler/Verfügbarkeit, Kalenderwechsel |
+| Aktive Monate | `switch.grid_serving_month_1` bis `switch.grid_serving_month_12` | Kompakte Zusammenfassung und aufklappbare Quartalsauswahl mit zwölf Monaten in numerischer Reihenfolge. Nur HA-bestätigte Zustände; Fehler und fehlende Werte bleiben sichtbar. | [Ladeansichten][charging-tests]: Namen, getrennte Auswahlbereiche, Bedienung, Fehler/Verfügbarkeit, Kalenderwechsel |
 
 Es gibt weder eine zusätzliche Einstellungen-Karte noch einen globalen
 Max-SOC-Regler. Die Pausenentscheidung bleibt bei `REQ-GRID-SERVING-CHARGE`.
 
-### Gemeinsame Monatsauswahl
+### Monatsauswahl der Ladepause
 
-Die gemeinsame
+Die Komponente
 [`MonthSelection.vue`](../frontend/src/components/MonthSelection.vue)
 startet eingeklappt. Die Zusammenfassung zeigt bestätigte
 aktive Monate samt Anzahl und fasst ausschließlich zusammenhängende Bereiche
@@ -420,9 +422,14 @@ beschreibt die verwendete Vorschau.
 | Gerätedetails | [Screenshot](images/vue-geraetedetails-desktop-light-de.png) | [Screenshot](images/vue-geraetedetails-mobile-dark-en.png) |
 | Laden | [Screenshot](images/vue-laden-desktop-light-de.png) | [Screenshot](images/vue-laden-mobile-dark-en.png) |
 | Stromtarif: zeitvariabel | [Screenshot](images/vue-stromtarif-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-mobile-dark-en.png) |
-| Laden – zeitvariable Ladearten und Monate | [Screenshot](images/vue-stromtarif-ladearten-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-ladearten-mobile-dark-en.png) |
+| Regeleditor – alle Niedrigtarife | [Screenshot](images/vue-stromtarif-ladearten-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-ladearten-mobile-dark-en.png) |
+| Festes Ziel und Startschwelle | [Screenshot](images/vue-laderegel-fest-desktop-light-de.png) | [Screenshot](images/vue-laderegel-fest-mobile-dark-en.png) |
+| Feste Startzeit | [Screenshot](images/vue-laderegel-startzeit-desktop-light-de.png) | [Screenshot](images/vue-laderegel-startzeit-mobile-dark-en.png) |
+| Monate und Wirkungsgrad | [Screenshot](images/vue-laderegel-monate-desktop-light-de.png) | [Screenshot](images/vue-laderegel-monate-mobile-dark-en.png) |
+| Bis zum Solarstrom | [Screenshot](images/vue-laderegel-solar-desktop-light-de.png) | [Screenshot](images/vue-laderegel-solar-mobile-dark-en.png) |
 | Stromtarif: dynamisch | [Screenshot](images/vue-stromtarif-dynamisch-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-dynamisch-mobile-dark-en.png) |
-| Laden – dynamische Ladeeinstellungen | [Screenshot](images/vue-stromtarif-ladehilfe-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-ladehilfe-mobile-dark-en.png) |
+| Preisgrenze und Schonung | [Screenshot](images/vue-stromtarif-ladehilfe-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-ladehilfe-mobile-dark-en.png) |
+| Nach Bedarf und PV-Ertrag morgen | [Screenshot](images/vue-laderegel-bedarf-desktop-light-de.png) | [Screenshot](images/vue-laderegel-bedarf-mobile-dark-en.png) |
 | Laden – dynamischer Ladeplan und PV-Energie | [Screenshot](images/vue-stromtarif-prognose-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-prognose-mobile-dark-en.png) |
 | Speicher ausschalten – Bestätigung | [Screenshot](images/vue-storage-confirm-off-desktop-light-de.png) | [Screenshot](images/vue-storage-confirm-off-mobile-dark-en.png) |
 | Speicher einschalten – Bestätigung | [Screenshot](images/vue-storage-confirm-on-desktop-light-de.png) | [Screenshot](images/vue-storage-confirm-on-mobile-dark-en.png) |

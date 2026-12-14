@@ -240,7 +240,8 @@ März–Mai, Oktober“. Alle zwölf bestätigten Monate ergeben „Ganzjährig�
 (EN: „All year“). „Keine Monate ausgewählt · Ganzjährig inaktiv“ erscheint
 nur, wenn alle zwölf Zustände bekannt und aus sind. Fehlende, unbekannte und
 nicht verfügbare Monate werden ausdrücklich
-kenntlich gemacht. „Ändern“ öffnet vier Quartalsgruppen mit je drei unabhängig
+kenntlich gemacht. Im Regeleditor übernimmt „Regel übernehmen“ die geänderten
+Monate. Bei der Ladepause öffnet „Ändern“ vier Quartalsgruppen mit je drei unabhängig
 bedienbaren Monaten; „Schließen“ klappt sie ohne Speicheraktion wieder zu.
 Jede Änderung verwendet weiterhin einen einzelnen HA-Schalterservice.
 Kontrollkästchen und Zusammenfassung folgen ausschließlich dem bestätigten
@@ -268,7 +269,7 @@ Speicherkarte, die auch Temperatur und Leistung anzeigt.
 Die Ansichten wechseln ab 860 px Inhaltsbreite in ihr kompaktes Desktoplayout;
 die HA-Seitenleiste zählt deshalb nicht als nutzbarer Kartenplatz. Normale
 Schriftgrößen, mindestens 44 px hohe Bedienflächen und natürliche Kartenhöhen
-bleiben erhalten. Die aufgeklappte Monatsauswahl zeigt auf dem Smartphone
+bleiben erhalten. Die Monatsauswahl der Ladepause zeigt auf dem Smartphone
 eine Quartalsgruppe pro Zeile, bei ausreichendem Platz zwei nebeneinander.
 Ihre Beschriftungen bleiben mindestens 14 px groß und die Bedienflächen
 mindestens 44 × 44 px. Alle nativen Checkboxen im Dashboard sind einheitlich
@@ -340,7 +341,8 @@ Erklärung erhalten. Die Laderegeln zeigen die bestätigte Ladeweise,
 Ziele, zutreffende Grenzwerte, Monate und PV-Ertrag. Beim Bearbeiten
 treten Eingaben an die Stelle der Zusammenfassung. Ab 860 px Inhaltsbreite
 stehen Status und Regeln nebeneinander, darunter in derselben Reihenfolge.
-Bei beiden Tarifarten bietet „Ab fester Uhrzeit“ einen täglichen Start ohne
+Im Regeleditor folgt auf den kompakten gespeicherten Status ein gemeinsamer
+Entwurf. Bei beiden Tarifarten bietet „Feste Startzeit“ einen täglichen Start ohne
 SOC-Startschwelle bis zum vorhandenen Netzladeziel. Beim zeitvariablen Tarif
 prüft „Nur wenn rentabel“ für jede Ladeart zusätzlich den Preis, wenn
 Speicherverluste berücksichtigt werden. Das Abschalten des Wirkungsgrads
@@ -376,11 +378,10 @@ Im dynamischen Tarif zeigt die Ladebedienung die gewählte Ladeweise
 und deren relevante Eingaben direkt. Die einfachen Bezeichnungen bilden
 weiterhin `smart`, `relative`, `absolute` und `off` ab; Planung, Grenzwerte
 und Services bleiben im Backend. Die Zusammenfassung verwendet bestätigte
-Werte. Der Neutralpreis ist beim Bearbeiten ohne weiteres Aufklappen sichtbar;
-Preisquellen-Sonderoptionen bleiben unter „Preise & Zeiten“ nachgeordnet.
-Netzladeziel und Preis-/Stundenregler verwenden weiterhin die gemeinsamen
-HA-Entitäten. Ein kurzer Hinweis kennzeichnet die globale Wirkung des
-dynamischen Netzladeziels auch auf Solarstrom.
+Werte. „Weitere Einstellungen“ enthält den Neutralpreis und für `smart`
+die optionale PV-Ertragsprognose. Preisattribut und Quelleneinheit bleiben
+unter „Preise & Zeiten“. „Netz und Solar“ bearbeitet die gemeinsame
+Ladegrenze. Bei fester Startzeit gibt es wieder zwei getrennte Ziele.
 
 Die Preisprüfung benennt das tatsächlich betroffene Feld: fehlender/gelöschter
 Preissensor, nicht unterstützte Einheit, Einspeisevergütung, PV-Quelle,
@@ -440,6 +441,7 @@ Die Reaktionsprüfung umfasst alle Aktionswege, nicht nur sichtbare Schalter:
 | Aktion | Rückmeldung und notwendige Wartezeit | Regressionstests |
 | --- | --- | --- |
 | Ladefreigaben, SOC-/Preis-/Stundenwerte, Strategie, Monate, Zeitfenster | Sofortige Softwarebestätigung; gemeinsamer Geräte-Worker | `tests/test_control_response.py`, `tests/test_month_switch_response.py`, `tests/test_vue_dashboard_e2e.py` |
+| Gemeinsame Laderegel | Ein validierter Entwurf und eine Antwort ohne Warten auf Modbus, Abbruch ohne Schreibzugriff | `tests/test_charging_rule.py`, `frontend/browser/charging-rule.spec.ts` |
 | Automatische Netzladung im Tarifdashboard | Sofortige WebSocket-Antwort auch bei belegtem Geräte-Lock | `tests/test_dashboard_tariff_response.py` |
 | Verbrauchsplanung und Preisplan aktualisieren | Sofortige Bestätigung; Geräteauswertung nachgelagert | `tests/test_bridge_switch.py`, `tests/test_control_response.py`, `tests/test_vue_dashboard_e2e.py` |
 | Tarif-/Quellenwechsel und vollständige Profilübernahme | Sofortige Softwarebestätigung; Quellenrevision sperrt alte Ladesollwerte, Worker übernimmt den sicheren Geräteübergang | `tests/test_dashboard_tariff_transition_response.py`, `frontend/browser/dynamic-tariff.spec.ts` |
@@ -858,54 +860,60 @@ von **Netzladung** und **Laderegeln** unter **Laden**.
 Der Hauptschalter verwendet weiterhin denselben `tariff/configure`-Aufruf.
 Der aktuelle Preis bleibt sichtbar; die Tageskurve ist unter
 „Preisverlauf“ erreichbar.
-`TimeOfUseChargingSettings.vue` zeigt bestätigte Ladeweise und Monatsauswahl.
-Die SOC-Übersicht stellt „Start nur unter“, „Netzladeziel“ und „Max SOC“
-in dieser Reihenfolge nebeneinander dar, auch auf schmalen Ansichten.
-Jede Beschriftung bleibt über ihrem Zahlwert. Bei Bedarfsladung entfällt die
-unwirksame Startschwelle; Netzladeziel und Max SOC bleiben sichtbar.
-Die zwei Auswahlflächen bilden
-nur `switch.bridge_charge_enabled` auf festes Ziel beziehungsweise Bedarf bis
-Solarstrom ab. Sie setzen keine Standardwerte und aktivieren keine Netzladung.
-Unbekannte Zustände markieren keine Auswahl. Globale Ladegrenze („Max SOC (%)“),
-Startschwelle („Ladestart unter (%)“, nur bei fester Ladeweise) und
-MonthSelection sind beim Bearbeiten sofort sichtbar.
-`MonthSelection` verwendet hier `alwaysExpanded`; auch die zwölf Monate
-sind direkt auswählbar. Die sonstigen Monatsansichten behalten ihre Aufklappfunktion.
-Die zusätzliche Aufklappfläche „Weitere Einstellungen“ entfällt. Labels,
-Zusammenfassung, Plan und Fehler verwenden durchgängig „Netzladeziel“;
-Verbrauchsplanung nennt die Obergrenze „Maximales Netzladeziel“.
-Die Preisbearbeitung bietet „Übernehmen“ oben und unten; beide Aktionen
-nutzen dieselbe Validierung und Speicherfunktion. Rechts daneben steht jeweils „Abbrechen“.
-`EditorActions.vue` hält Übernehmen und Abbrechen in allen Ansichten und Dialogen
-in dieser Reihenfolge nebeneinander, auch mobil. Einzelne Zahlen-/Zeitfelder und
-Zeitfenster setzen beim Abbrechen Entwürfe ohne Schreibaufruf zurück.
-`ChargingNumberFields.vue` hält bestätigte Zahlen und Entwürfe getrennt.
-„Übernehmen“ (EN: „Apply“) in Kopf- und Fußzeile speichert
-geänderte sichtbare Zahlen gemeinsam über `performChargingSettings` und `set_charging_settings`.
-Die SOC-Paarprüfung verwendet den vollständigen Entwurf samt neuer globaler
-Grenze; Backendvalidierung und Softwareübernahme sind atomar. Die Antwort
-wartet nicht auf den Geräte-Lock; der vorhandene Worker verarbeitet Änderungen.
-Fehler lassen den Editor mit erhaltenen Eingaben offen. „Abbrechen“ rechts daneben
-ruft `ChargingNumberFields.reset()` auf, verwirft auch ausgeblendete
-Zahleneingaben und Clientfehler und schließt ohne Schreibaufruf. Bestätigte
-Ladeweisen und Monate bleiben erhalten. Pending sperrt Übernehmen und
-Abbrechen sowie Doppelaufrufe sofort; bestätigte Zahlen werden ausschließlich aus HA-Zuständen angezeigt.
-Fehler und Pending bleiben auch bei geschlossenem Editor sichtbar. Die
-HA-Service-Fehlerübersetzung in `ha.ts` berücksichtigt passende SAX-Fehlerschlüssel
-für Verbrauchsplanung und SOC-/Bereichsfehler. Komponenten- und Browsertests stehen in
-`time-of-use-charging.test.ts` und `time-of-use-usability.spec.ts`.
-Globaler Max-SOC und zeitvariables Ladeziel bleiben unterschiedliche Grenzen.
-Ein kurzer Hinweis nennt die bestehende Kalibrierungsausnahme bis 100 %.
-Die ausführlichen Erklärungen stehen in der Dokumentation statt im Formular.
-Dynamisch erscheint die absolute Preisgrenze nur bei `absolute`, das
-Stundenbudget bei `relative`/`smart`; der Neutralpreis bleibt verfügbar und
-wirkt in diesen aktiven Strategien. Smart verwendet das Stundenbudget als
-Obergrenze seines festen 24-Stunden-Planungszyklus. Die Statuskarte zeigt
-ausschließlich Planungsergebnisse aus dem Backend.
-Auch `DynamicChargingSettings.vue` erhält die besuchten Zahlkomponenten mit
-`v-show`. Ungesendete und unvollständige Entwürfe sowie spät fehlgeschlagene
-Änderungen überleben das Einklappen; ein erneuter bewusster Versuch verwendet
-denselben Entwurf. Bestätigte HA-Werte aktualisieren die Eingaben weiterhin.
+
+**Regeleditor für die Netzladung**
+
+`TimeOfUseChargingSettings.vue` und `DynamicChargingSettings.vue` zeigen die
+bestätigte Regel und binden zum Bearbeiten `ChargingRuleEditor.vue` ein.
+`charging-rule.ts` ordnet den Methoden Auswahlkarten mit deutschen und
+englischen Kurztexten zu. Der kompakte Kopf zeigt den gespeicherten Status.
+Die Netzautomatik wechselt beim Bearbeiten als Teil des Entwurfs in den Editor.
+Beide `EditorActions.vue` verwenden dieselbe Validierung und Übernahme.
+Abbrechen verwirft auch vorübergehend ausgeblendete Eingaben ohne Schreibzugriff.
+
+- `ChargingNumberFields.vue` prüft die für die gewählte Karte wirksamen
+  Zahlen einschließlich gemeinsamer SOC-Grenzen. Der globale `max_soc`
+  erscheint als Gesamtgrenze oder bei dynamischen Preisstrategien als
+  „Netz und Solar“. Nur das feste Ziel zeigt `timed_charge_min_soc`.
+  Die feste Startzeit verwendet `FixedTimeChargingInput.vue` und die
+  lokale Uhrzeit von HA. Geprüft werden die sichtbaren Eingabewerte.
+- `ChargingRulePreview.vue` verwendet Entwürfe, gemessenen SOC und zum
+  Preisprofil passende bestätigte Tarifzeiten. Die Balkengrafik zeigt
+  Netzladeziel und Platz für PV bis zur Gesamtgrenze. Die Vorschau
+  kennzeichnet fehlende Daten. Planung und Freigabe bleiben im Backend.
+- `ChargingRuleMonths.vue` liest die zwölf `timed_charge_month_*` und sendet
+  nur Änderungen als `charging_months` mit Schlüsseln „1“ bis „12“ und
+  booleschen Werten. Unbekannte oder schreibgeschützte Monate sperren die
+  Vorlagen. Die Ladepause nutzt weiterhin einzelne HA-Schalter.
+- `StorageEfficiencyFields.vue` bearbeitet `storage_charging` beim
+  zeitvariablen Tarif. `ChargingRuleSolar.vue` wählt für `bridge` die
+  Leistungsprognose und für `smart` optional den morgigen Ertrag und
+  den anrechenbaren Anteil. Nur eine Änderung dieser Quelldaten sendet im
+  Regeleditor das vollständige zugehörige Tarifprofil mit.
+- Bei `absolute` ist die Preisgrenze wirksam, bei `relative` und `smart`
+  das Stundenbudget. Der Neutralpreis steht in den weiteren Einstellungen
+  dieser drei Methoden. `off` sperrt die automatische Netzladung unabhängig
+  vom Hauptschalter.
+
+Gemeinsame Änderungen gehen in einem administrativen
+`sax_power/dashboard/tariff/configure` mit der Tarifrevision an HA.
+`fixed_time_charging` und `charging_method` wählen jeweils eine Ladeart.
+`dashboard_tariff.py` begrenzt `charging_settings` auf die dafür passenden
+Felder. Änderungen der Monate sind auf den aktiven zeitvariablen Tarif
+und die feste Startzeit beschränkt. Der Coordinator validiert den gesamten
+Stand vor der ersten Änderung, übernimmt ihn ohne Unterbrechung und stößt
+die vorhandene Persistenz und den gemeinsamen Geräte-Worker an.
+Die Bestätigung der Softwarewerte wartet weder auf Modbus noch auf eine
+Gerätesperre. Die physische Aktivität stammt weiterhin aus den Messwerten.
+
+Für reine Zahleneingaben außerhalb der festen Startzeit und aller
+Niedrigtarife bleibt `set_charging_settings` verfügbar. Ein isolierter
+Wechsel zwischen festem Ziel und Solarstart beziehungsweise dynamischen
+Preisstrategien verwendet den vorhandenen HA-Schalter oder das Select.
+So bleiben die HA-Berechtigungen für diese Aktionen wirksam.
+Ausstehende Aktionen sperren beide Buttonpaare. Fehler erhalten den Entwurf,
+bei einem Revisionskonflikt lädt der Editor den Tarifstand neu und wartet
+auf eine erneute bewusste Übernahme.
 
 `PricePlanCycleStore` schreibt Zyklusbudget und Intervalle atomar und bestätigt
 das Ergebnis durch Rücklesen. Home Assistants intern protokollierter
@@ -2018,7 +2026,14 @@ Prüfnachweise: `REQ-VUE-ENTITY-BINDING`,
 [`tests/test_control_response.py`](tests/test_control_response.py) und
 [`tests/test_vue_dashboard_e2e.py`](tests/test_vue_dashboard_e2e.py).
 
-**Zeitfenster-Überlappung (Tageszeit UND Monat):**
+**Zeitfenster-Überlappung (Tageszeit UND Monat)**
+
+Die Prüfung betrifft das manuell gesetzte Netzladefenster mit Start und Ende.
+Bei tarifgesteuerter Zeitwahl oder fester Startzeit ignoriert
+`_configured_windows_overlap_with_months` die alten Uhrzeiten.
+Die wirksame Ladepause behält Vorrang.
+
+
 `SaxPowerCoordinator._assert_windows_dont_overlap` (aufgerufen aus den vier
 Zeit-Settern `async_set_timed_charge_start/-end`/`async_set_grid_serving_
 start/-end` sowie den beiden Monats-Settern `async_set_timed_charge_month`/
@@ -2088,8 +2103,9 @@ auch über einen Neustart. Eine globale Erhöhung gibt das ursprüngliche Ziel
 bis zur neuen Grenze wieder frei. Nur eine ausdrückliche Zieländerung
 ersetzt den gespeicherten Wert, begrenzt auf den aktuellen Sliderbereich.
 Das Dashboard zeigt den Regler unter
-„Stromtarif“ → „Netzladung“ → „Bearbeiten“ als „Netzladeziel (%)“;
-die Startschwelle, globale Grenze und Monatsauswahl sind dort direkt sichtbar.
+„Laden“ → „Laderegeln“ → „Bearbeiten“ als „Netzladeziel (%)“.
+Die Startschwelle gilt beim festen Ziel. Die Gesamtgrenze und ein
+aufklappbarer Abschnitt für die aktiven Monate ergänzen den Entwurf.
 Seine Grenzen und der bestätigte Wert kommen aus der vorhandenen Number-Entity.
 Änderungen beider SOC-Werte prüfen vor jeder Mutation `Ladestart <= Ladeziel`.
 Dashboard und Coordinator weisen ungültige Werte zurück, ohne den Geräte-Lock

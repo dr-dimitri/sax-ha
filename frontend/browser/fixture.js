@@ -279,6 +279,16 @@ function example({ domain, key, entity_id }) {
 let states = Object.fromEntries(
   definitions.map((item) => [item.entity_id, example(item)]),
 );
+if (query.has("solar-source")) {
+  states["sensor.pv_forecast"] = {
+    entity_id: "sensor.pv_forecast",
+    state: "12.4",
+    attributes: {
+      friendly_name: "PV · Süd",
+      unit_of_measurement: "kWh",
+    },
+  };
+}
 const tariffProfiles = {
   time_of_use: {
     base_price_ct_kwh: 32,
@@ -511,7 +521,7 @@ function tariffResult() {
       allLowTariffs,
     automation_enabled:
       states[
-        `switch.demo_${!fixedTimeCharging.enabled && activeTariff === "dynamic" ? "price" : "timed"}_charge_enabled`
+        `switch.demo_${activeTariff === "dynamic" ? "price" : "timed"}_charge_enabled`
       ]?.state === "on",
   };
 }
@@ -676,6 +686,12 @@ async function callWS(request) {
           state: request.charging_method,
         };
     }
+    for (const [month, enabled] of Object.entries(
+      request.charging_months ?? {},
+    )) {
+      const id = `switch.demo_timed_charge_month_${month}`;
+      states[id] = { ...states[id], state: enabled ? "on" : "off" };
+    }
     for (const [key, value] of Object.entries(
       request.charging_settings ?? {},
     )) {
@@ -706,9 +722,7 @@ async function callWS(request) {
       states[id] = {
         ...states[id],
         state:
-          enabled &&
-          (kind === "price") ===
-            (!fixedTimeCharging.enabled && activeTariff === "dynamic")
+          enabled && (kind === "price") === (activeTariff === "dynamic")
             ? "on"
             : "off",
       };

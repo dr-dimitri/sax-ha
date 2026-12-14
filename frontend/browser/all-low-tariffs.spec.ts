@@ -5,12 +5,8 @@ test("all low tariffs confirms the mode and grid target together after retry", a
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
-  const method = english
-    ? "In all low-tariff windows"
-    : "In allen Niedrigtarifen";
-  const fixedTarget = english
-    ? "Fixed grid charge target"
-    : "Festes Netzladeziel";
+  const method = english ? "All low tariffs" : "Alle Niedrigtarife";
+  const fixedTarget = english ? "Fixed target" : "Festes Ziel";
   await page.goto("/sax-power-vue/allgemein");
   if (english) await page.locator("#language").click();
   if (testInfo.project.name.includes("dark"))
@@ -32,7 +28,7 @@ test("all low tariffs confirms the mode and grid target together after retry", a
   const charging = panel.locator(".electricity-charging");
   const settings = charging.locator(".tou-charging-settings");
   const summary = settings.locator(".tou-charging-summary");
-  const choose = settings.getByRole("button", { name: method });
+  const choose = settings.locator('[data-method="all_low_tariffs"]');
   const prices = panel.locator(".tariff-plan__periods .tariff-plan__badge");
   await expect(prices).toHaveCount(1);
   await panel.locator("nav a[href$='/laden']").click();
@@ -43,6 +39,8 @@ test("all low tariffs confirms the mode and grid target together after retry", a
   await expect(choose).toHaveAttribute("aria-pressed", "true");
   await expect(summary).toContainText(fixedTarget);
   await expect(charging.getByRole("spinbutton")).toHaveCount(2);
+  await expect(charging.locator(".month-selection")).toBeHidden();
+  await charging.locator(".rule-expand").click();
   await expect(charging.locator(".month-selection")).toBeVisible();
   await expect(panel).not.toHaveAttribute("data-tariff-configure-requests");
 
@@ -66,7 +64,7 @@ test("all low tariffs confirms the mode and grid target together after retry", a
   );
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
   await expect(settings.getByRole("status").first()).toContainText(
-    english ? "Applying charging method" : "Ladeart wird übernommen",
+    english ? "Applying charging rule" : "Laderegel wird übernommen",
   );
   await expect(panel).toHaveAttribute("data-tariff-configure-requests", "1");
   await expect(summary).toContainText(fixedTarget);
@@ -133,11 +131,16 @@ for (const type of ["dynamic", "fixed"] as const) {
           ".electricity-charging header .editor-actions > button:first-child",
         )
         .click();
-    await expect(
-      panel.getByRole("button", {
-        name: english ? "In all low-tariff windows" : "In allen Niedrigtarifen",
-      }),
-    ).toBeDisabled();
+    if (type === "dynamic")
+      await expect(
+        panel.locator('[data-strategy="all_low_tariffs"]'),
+      ).toHaveCount(0);
+    else
+      await expect(
+        panel.getByRole("button", {
+          name: english ? "All low tariffs" : "Alle Niedrigtarife",
+        }),
+      ).toBeDisabled();
     await expect(panel).not.toHaveAttribute("data-tariff-configure-requests");
   });
 }
@@ -155,6 +158,7 @@ test("storage efficiency and profitability apply together after acknowledgement"
   const price = panel.locator(".tariff-plan__periods");
   const edit = charging.locator("header .editor-actions > button:first-child");
   await edit.click();
+  await charging.locator(".rule-expand").click();
   const efficiency = charging.getByRole("checkbox", {
     name: en
       ? "Use storage efficiency"
@@ -203,7 +207,11 @@ test("storage efficiency and profitability apply together after acknowledgement"
   );
   await panel.locator("nav a[href$='/laden']").click();
   await expect(charging.locator(".charge-plan")).toContainText(priceCondition);
+  await expect(charging.locator(".tou-charging-summary")).toContainText(
+    en ? "75 % · Only when profitable" : "75 % · Nur wenn rentabel",
+  );
   await edit.click();
+  await charging.locator(".rule-expand").click();
   await efficiency.uncheck();
   await expect(only).not.toBeChecked();
   await expect(only).toBeDisabled();
@@ -215,6 +223,7 @@ test("storage efficiency and profitability apply together after acknowledgement"
     })
     .click();
   await edit.click();
+  await charging.locator(".rule-expand").click();
   await expect(efficiency).toBeChecked();
   await expect(only).toBeChecked();
   await expect(only).toBeEnabled();
@@ -232,6 +241,7 @@ test("storage efficiency and profitability apply together after acknowledgement"
   ).not.toContainText(en ? "unprofitable" : "nicht rentabel");
   await panel.locator("nav a[href$='/laden']").click();
   await edit.click();
+  await charging.locator(".rule-expand").click();
   await expect(efficiency).not.toBeChecked();
   await expect(only).not.toBeChecked();
   await expect(only).toBeDisabled();

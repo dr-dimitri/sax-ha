@@ -16,6 +16,7 @@ async function openTariffMonths(panel: Locator) {
       ".electricity-charging header .editor-actions > button:first-child",
     )
     .click();
+  await panel.locator(".rule-expand").click();
   return panel.locator(".tou-charging-settings .month-selection");
 }
 
@@ -1180,81 +1181,39 @@ test("tariff months, grid-serving overnight window and guided negative price set
   await expect(months.getByRole("switch")).toHaveCount(12);
   await expect(panel.locator(".time-window-control")).toHaveCount(0);
   const firstMonth = months.getByRole("switch").first();
-  const firstTarget = months.locator(".entity-control__switch-target").first();
-  const outsideIndicator = await firstTarget.evaluate((target) => {
-    const area = target.getBoundingClientRect();
-    const indicator = target.querySelector("input")!.getBoundingClientRect();
-    const x = area.left + 4;
-    const y = area.top + 4;
-    return (
-      x < indicator.left ||
-      x > indicator.right ||
-      y < indicator.top ||
-      y > indicator.bottom
-    );
-  });
-  expect(outsideIndicator).toBe(true);
+  const firstTarget = months.locator(".rule-calendar label").first();
+  await expect(firstMonth).toHaveCSS("width", "22px");
+  await expect(firstMonth).toHaveCSS("height", "22px");
+  expect((await firstTarget.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await firstTarget.click({ position: { x: 4, y: 4 } });
   await expect(firstMonth).not.toBeChecked();
-  await expect(page.locator("#actions")).toHaveText(
-    '1: switch.turn_off {"entity_id":"switch.demo_timed_charge_month_1"}',
-  );
   await firstMonth.focus();
-  await expect(firstMonth).toBeFocused();
   await page.keyboard.press("Space");
   await expect(firstMonth).toBeChecked();
-  await expect(page.locator("#actions")).toHaveText(
-    '2: switch.turn_on {"entity_id":"switch.demo_timed_charge_month_1"}',
-  );
-  await page.locator("#failure").click();
   const secondMonth = months.getByRole("switch").nth(1);
   await secondMonth.click();
-  await expect(secondMonth).toBeChecked();
-  await expect(months.getByRole("alert")).toBeVisible();
-  await expect(page.locator("#actions")).toHaveText(
-    '3: switch.turn_off {"entity_id":"switch.demo_timed_charge_month_2"}',
+  await expect(secondMonth).not.toBeChecked();
+  const rules = panel.locator(".electricity-rules");
+  const save = rules.locator("header button").first();
+  await expect(page.locator("#actions")).toHaveText("Keine Aktion");
+  await page.locator("#failure").click();
+  await page.locator("#hold-action").click();
+  await save.click({ clickCount: 2 });
+  await expect(secondMonth).toBeDisabled();
+  await expect(panel).toHaveAttribute("data-tariff-configure-requests", "1");
+  await page.locator("#release-action").click();
+  await expect(rules.getByRole("alert")).toBeVisible();
+  await expect(secondMonth).not.toBeChecked();
+  await expect(rules.locator(".tou-charging-month-summary")).toContainText(
+    testInfo.project.name.endsWith("en") ? "All year" : "Ganzjährig",
   );
-  const longName = testInfo.project.name.endsWith("en")
-    ? "February – additional custom month description"
-    : "Februar – zusätzliche individuelle Monatsbeschreibung";
-  // Stress only text geometry; metadata and service behavior have separate assertions.
-  await months
-    .locator(".entity-control__name")
-    .nth(1)
-    .evaluate((label, name) => {
-      label.textContent = name;
-    }, longName);
-  await expect(secondMonth).toHaveAccessibleName(longName);
-  const errorFits = await months.getByRole("alert").evaluate((message) => {
-    const error = message.getBoundingClientRect();
-    const form = message.closest("form")!;
-    const bounds = form.getBoundingClientRect();
-    return (
-      error.left >= bounds.left &&
-      error.right <= bounds.right &&
-      error.top >= bounds.top &&
-      error.bottom <= bounds.bottom
-    );
-  });
-  expect(errorFits).toBe(true);
-  const longNameFits = await secondMonth.evaluate((control) => {
-    const form = control.closest("form")!;
-    const tile = form.getBoundingClientRect();
-    const name = form
-      .querySelector(".entity-control__name")!
-      .getBoundingClientRect();
-    const input = form.querySelector("input")!.getBoundingClientRect();
-    const overlapping =
-      Math.min(name.right, input.right) > Math.max(name.left, input.left) &&
-      Math.min(name.bottom, input.bottom) > Math.max(name.top, input.top);
-    return (
-      name.left >= tile.left &&
-      name.right <= tile.right &&
-      name.bottom <= tile.bottom &&
-      !overlapping
-    );
-  });
-  expect(longNameFits).toBe(true);
+  await save.click();
+  await expect(page.locator("#actions")).toContainText(
+    '"charging_months":{"2":false}',
+  );
+  await expect(rules.locator(".tou-charging-month-summary")).not.toContainText(
+    "Feb",
+  );
   await openPause(panel);
   await panel.locator(".month-selection__toggle").click();
   await expect(panel.locator(".charging-view").getByRole("switch")).toHaveCount(
@@ -1276,19 +1235,19 @@ test("tariff months, grid-serving overnight window and guided negative price set
   await times.nth(0).fill("23:15");
   await timeWindow.locator("button[type=submit]").click();
   await expect(page.locator("#actions")).toHaveText(
-    '4: sax_power.set_grid_serving_window {"device_id":"demo-device","start":"23:15:00","end":"06:00:00"}',
+    '2: sax_power.set_grid_serving_window {"device_id":"demo-device","start":"23:15:00","end":"06:00:00"}',
   );
   await page.locator("#tariff-dynamic").click();
   await panel.locator("nav a[href$='/laden']").click();
   await panel.locator(".electricity-charging header button").click();
-  await expect(panel.locator("[data-strategy]")).toHaveCount(6);
-  await expect(
-    panel.locator('[data-strategy="all_low_tariffs"]'),
-  ).toBeDisabled();
-  await expect(panel.locator('[data-strategy="fixed_time"]')).toHaveText(
+  await expect(panel.locator("[data-strategy]")).toHaveCount(5);
+  await expect(panel.locator('[data-strategy="all_low_tariffs"]')).toHaveCount(
+    0,
+  );
+  await expect(panel.locator('[data-strategy="fixed_time"] strong')).toHaveText(
     testInfo.project.name.endsWith("en")
-      ? "Start at a fixed time"
-      : "Ab fester Uhrzeit",
+      ? "Fixed start time"
+      : "Feste Startzeit",
   );
   await panel.locator('[data-strategy="smart"]').click();
   await expect(panel.locator('[data-strategy="smart"]')).toHaveAttribute(
@@ -1305,13 +1264,21 @@ test("tariff months, grid-serving overnight window and guided negative price set
   const apply = charging.locator("header .editor-actions > button:first-child");
   await expect(apply).toHaveCount(1);
   await expect(charging.locator(".entity-control button")).toHaveCount(0);
+  await charging.locator(".rule-expand:visible").click();
   await price.fill("-12.5");
   await apply.click();
-  await expect(page.locator("#actions")).toHaveText(
-    '6: sax_power.set_charging_settings {"device_id":"demo-device","price_charge_neutral_price":-12.5}',
+  await expect(page.locator("#actions")).toContainText(
+    "3: sax_power.configure_tariff",
+  );
+  await expect(page.locator("#actions")).toContainText(
+    '"charging_method":"smart"',
+  );
+  await expect(page.locator("#actions")).toContainText(
+    '"charging_settings":{"price_charge_neutral_price":-12.5}',
   );
   await expect(charging.locator(".electricity-charging-editor")).toHaveCount(0);
   await charging.locator("header .editor-actions > button:first-child").click();
+  await charging.locator(".rule-expand:visible").click();
   await expect(price).toHaveValue("-12.5");
 });
 
@@ -1323,115 +1290,101 @@ test("compact month summaries retain gaps, whole-tile controls and errors when c
   const english = testInfo.project.name.endsWith("en");
   const actions = page.locator("#actions");
   let writes = 0;
-  for (const [path, kind] of [
-    ["laden", "timed_charge"],
-    ["netzdienliches-laden", "grid_serving"],
-  ]) {
-    if (path === "netzdienliches-laden") await openPause(panel);
-    else await panel.locator(`nav a[href$='/${path}']`).click();
-    const months =
-      kind === "timed_charge"
-        ? await openTariffMonths(panel)
-        : panel.locator(".month-selection");
-    const toggle = months.locator(".month-selection__toggle");
-    const quarters = months.locator(".month-selection__quarters");
-    const summary = months.locator(".month-selection__summary");
-    const count = months.locator(".month-selection__count");
-    const switches = months.getByRole("switch");
-    const targets = months.locator(".entity-control__switch-target");
-    const before = await actions.innerText();
-    if (kind === "grid_serving") {
-      await expect(toggle).toHaveAccessibleName(english ? "Edit" : "Ändern");
-      await expect(toggle).toHaveAttribute("aria-expanded", "false");
-      await expect(quarters).toBeHidden();
-      await expect(summary).toBeVisible();
-      await toggle.focus();
-      await page.keyboard.press("Enter");
-      await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    } else {
-      await expect(toggle).toHaveCount(0);
-    }
-    await expect(quarters).toBeVisible();
-    await expect(switches).toHaveCount(12);
-    await expect(actions).toHaveText(before);
-
-    // Each click starts in tile padding, outside the visible checkbox.
-    for (const month of [2, 5, 6, 7, 9, 10, 11, 12]) {
-      await targets.nth(month - 1).click({ position: { x: 4, y: 4 } });
-      await expect(switches.nth(month - 1)).not.toBeChecked();
-      writes += 1;
-      await expect(actions).toHaveText(
-        `${writes}: switch.turn_off {"entity_id":"switch.demo_${kind}_month_${month}"}`,
-      );
-    }
-    const selected = english
-      ? "January, March–April, August"
-      : "Januar, März–April, August";
-    await expect(summary).toHaveText(selected);
-    await expect(count).toHaveText(
-      english ? "4 of 12 months selected" : "4 von 12 Monaten ausgewählt",
-    );
-    const lastWrite = await actions.innerText();
-    if (kind === "grid_serving") {
-      await toggle.click();
-      await expect(quarters).toBeHidden();
-    } else {
-      await expect(quarters).toBeVisible();
-    }
+  await openPause(panel);
+  const kind = "grid_serving";
+  const months = panel.locator(".month-selection");
+  const toggle = months.locator(".month-selection__toggle");
+  const quarters = months.locator(".month-selection__quarters");
+  const summary = months.locator(".month-selection__summary");
+  const count = months.locator(".month-selection__count");
+  const switches = months.getByRole("switch");
+  const targets = months.locator(".entity-control__switch-target");
+  const before = await actions.innerText();
+  {
+    await expect(toggle).toHaveAccessibleName(english ? "Edit" : "Ändern");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(quarters).toBeHidden();
     await expect(summary).toBeVisible();
-    await expect(summary).toHaveText(selected);
-    await expect(actions).toHaveText(lastWrite);
-    await testInfo.attach(`month-summary-${kind}-${testInfo.project.name}`, {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: "image/png",
-    });
-    if (kind === "grid_serving") await toggle.click();
-    for (let index = 0; index < 12; index++)
-      await expect(switches.nth(index)).toBeChecked({
-        checked: [1, 3, 4, 8].includes(index + 1),
-      });
-    await expect(actions).toHaveText(lastWrite);
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  }
+  await expect(quarters).toBeVisible();
+  await expect(switches).toHaveCount(12);
+  await expect(actions).toHaveText(before);
 
-    // A rejected change cannot alter the summary or disappear on collapse.
-    await page.locator("#failure").click();
-    await targets.nth(1).click({ position: { x: 4, y: 4 } });
-    writes += 1;
-    await expect(months.getByRole("alert")).toBeVisible();
-    await expect(switches.nth(1)).not.toBeChecked();
-    await expect(summary).toHaveText(selected);
-    await expect(actions).toHaveText(
-      `${writes}: switch.turn_on {"entity_id":"switch.demo_${kind}_month_2"}`,
-    );
-    const rejectedWrite = await actions.innerText();
-    if (kind === "grid_serving") {
-      await toggle.click();
-      await expect(quarters).toBeHidden();
-    } else {
-      await expect(quarters).toBeVisible();
-    }
-    await expect(months.getByRole("alert")).toBeVisible();
-    await expect(summary).toHaveText(selected);
-    await expect(actions).toHaveText(rejectedWrite);
-
-    // Retrying a gap month joins only its neighboring run after HA confirms it.
-    if (kind === "grid_serving") await toggle.click();
-    await switches.nth(1).focus();
-    await page.keyboard.press("Space");
-    await expect(switches.nth(1)).toBeChecked();
+  // Each click starts in tile padding, outside the visible checkbox.
+  for (const month of [2, 5, 6, 7, 9, 10, 11, 12]) {
+    await targets.nth(month - 1).click({ position: { x: 4, y: 4 } });
+    await expect(switches.nth(month - 1)).not.toBeChecked();
     writes += 1;
     await expect(actions).toHaveText(
-      `${writes}: switch.turn_on {"entity_id":"switch.demo_${kind}_month_2"}`,
-    );
-    await expect(summary).toHaveText(
-      english ? "January–April, August" : "Januar–April, August",
-    );
-    await expect(months.getByRole("alert")).toHaveCount(0);
-    if (kind === "grid_serving") await toggle.click();
-    await expect(summary).toBeVisible();
-    await expect(count).toHaveText(
-      english ? "5 of 12 months selected" : "5 von 12 Monaten ausgewählt",
+      `${writes}: switch.turn_off {"entity_id":"switch.demo_${kind}_month_${month}"}`,
     );
   }
+  const selected = english
+    ? "January, March–April, August"
+    : "Januar, März–April, August";
+  await expect(summary).toHaveText(selected);
+  await expect(count).toHaveText(
+    english ? "4 of 12 months selected" : "4 von 12 Monaten ausgewählt",
+  );
+  const lastWrite = await actions.innerText();
+  {
+    await toggle.click();
+    await expect(quarters).toBeHidden();
+  }
+  await expect(summary).toBeVisible();
+  await expect(summary).toHaveText(selected);
+  await expect(actions).toHaveText(lastWrite);
+  await testInfo.attach(`month-summary-${kind}-${testInfo.project.name}`, {
+    body: await page.screenshot({ fullPage: true }),
+    contentType: "image/png",
+  });
+  await toggle.click();
+  for (let index = 0; index < 12; index++)
+    await expect(switches.nth(index)).toBeChecked({
+      checked: [1, 3, 4, 8].includes(index + 1),
+    });
+  await expect(actions).toHaveText(lastWrite);
+
+  // A rejected change cannot alter the summary or disappear on collapse.
+  await page.locator("#failure").click();
+  await targets.nth(1).click({ position: { x: 4, y: 4 } });
+  writes += 1;
+  await expect(months.getByRole("alert")).toBeVisible();
+  await expect(switches.nth(1)).not.toBeChecked();
+  await expect(summary).toHaveText(selected);
+  await expect(actions).toHaveText(
+    `${writes}: switch.turn_on {"entity_id":"switch.demo_${kind}_month_2"}`,
+  );
+  const rejectedWrite = await actions.innerText();
+  {
+    await toggle.click();
+    await expect(quarters).toBeHidden();
+  }
+  await expect(months.getByRole("alert")).toBeVisible();
+  await expect(summary).toHaveText(selected);
+  await expect(actions).toHaveText(rejectedWrite);
+
+  // Retrying a gap month joins only its neighboring run after HA confirms it.
+  await toggle.click();
+  await switches.nth(1).focus();
+  await page.keyboard.press("Space");
+  await expect(switches.nth(1)).toBeChecked();
+  writes += 1;
+  await expect(actions).toHaveText(
+    `${writes}: switch.turn_on {"entity_id":"switch.demo_${kind}_month_2"}`,
+  );
+  await expect(summary).toHaveText(
+    english ? "January–April, August" : "Januar–April, August",
+  );
+  await expect(months.getByRole("alert")).toHaveCount(0);
+  await toggle.click();
+  await expect(summary).toBeVisible();
+  await expect(count).toHaveText(
+    english ? "5 of 12 months selected" : "5 von 12 Monaten ausgewählt",
+  );
 });
 
 test("grid-serving time window supports dragging, keyboard and atomic submission", async ({

@@ -53,6 +53,7 @@ for (const type of ["time_of_use", "dynamic"] as const) {
         : `Ladeplanung: Feste Startzeit ${time} Uhr`;
     await expect(input).toHaveValue("02:00");
     await expect(panel).not.toHaveAttribute("data-tariff-configure-requests");
+    await charging.locator(".rule-expand").click();
     await expect(charging.locator(".month-selection")).toBeVisible();
     await expect(charging.getByRole("spinbutton")).toHaveCount(2);
     await typeTime(input, "02");
@@ -221,11 +222,7 @@ for (const type of ["time_of_use", "dynamic"] as const) {
     await expect(heading).toHaveText(confirmedHeading);
     await expect(panel).toHaveAttribute("data-tariff-configure-requests", "2");
     await expect(charging.getByRole("status").first()).toContainText(
-      english
-        ? "Applying charging method"
-        : type === "dynamic"
-          ? "Ladeweise wird übernommen"
-          : "Ladeart wird übernommen",
+      english ? "Applying charging rule" : "Laderegel wird übernommen",
     );
     await page.locator("#release-action").click();
     await expect(input).toBeEnabled();
@@ -243,6 +240,8 @@ for (const type of ["time_of_use", "dynamic"] as const) {
         `[data-strategy="${method}"], [data-method="${method}"]`,
       ),
     ).toHaveAttribute("aria-pressed", "true");
+    await expect(panel).toHaveAttribute("data-tariff-configure-requests", "2");
+    await apply.click();
     await expect(page.locator("#actions")).toContainText(
       `"charging_method":"${method}"`,
     );

@@ -5,7 +5,7 @@ import { normalizeTime } from "../time";
 const props = defineProps<{
   modelValue: string;
   disabled: boolean;
-  error: "invalid" | "failed" | "conflict" | null;
+  error: "invalid" | null;
 }>();
 const emit = defineEmits<{ "update:modelValue": [value: string]; apply: [] }>();
 const dashboard = inject(SAX_DASHBOARD_KEY);
@@ -15,21 +15,14 @@ const text = computed(() =>
   dashboard?.language.value === "de"
     ? {
         start: "Täglicher Ladestart",
-        hint: "Lädt ab dieser Uhrzeit unabhängig vom Ladestart-SOC und Strompreis bis zum maximalen Netzlade-SOC. Die globale Grenze Max SOC gilt weiterhin. Die automatische Netzladung muss eingeschaltet sein.",
+        hint: "Lädt ab dieser Uhrzeit ohne Startschwelle. Die Gesamtgrenze gilt auch für Solarstrom.",
         invalid:
           "Bitte eine vollständige Uhrzeit im Format HH:MM eingeben, zum Beispiel 02:00.",
-        failed:
-          "Die Änderung ist fehlgeschlagen. Dein Entwurf bleibt erhalten.",
-        conflict:
-          "Die Einstellungen wurden inzwischen geändert. Dein Entwurf bleibt erhalten. Bitte erneut übernehmen.",
       }
     : {
         start: "Daily charging start",
-        hint: "Charges from this time regardless of the start SOC and electricity price until the maximum grid charging SOC is reached. The global Max SOC limit still applies. Automatic grid charging must be on.",
+        hint: "Charges from this time without a start threshold. The overall limit also applies to solar power.",
         invalid: "Enter a complete time in HH:MM format, for example 02:00.",
-        failed: "The change failed. Your draft is preserved.",
-        conflict:
-          "The settings have changed elsewhere. Your draft is preserved. Please apply it again.",
       },
 );
 defineExpose({

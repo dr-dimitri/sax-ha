@@ -205,6 +205,8 @@ describe("all low-tariff windows", () => {
     await flush();
     expect(fixedTarget.getAttribute("aria-pressed")).toBe("true");
     expect(fixture.callService).not.toHaveBeenCalled();
+    expect(fixture.callWS).not.toHaveBeenCalled();
+    expect(await fixture.submit()).toBe(true);
     expect(fixture.callWS).toHaveBeenCalledExactlyOnceWith({
       type: "sax_power/dashboard/tariff/configure",
       entry_id: "entry-1",
@@ -217,7 +219,8 @@ describe("all low-tariff windows", () => {
     "disables choosing all low-tariff windows for readonly %s",
     async (type) => {
       const fixture = await mount(type, { readonly: true });
-      expect(allLowTariffs(fixture.root).disabled).toBe(true);
+      if (type === "dynamic") expect(allLowTariffs(fixture.root)).toBeNull();
+      else expect(allLowTariffs(fixture.root).disabled).toBe(true);
     },
   );
   it.each([
@@ -257,7 +260,7 @@ for (const type of ["time_of_use", "dynamic"] as const)
       const labels = [
         ...fixture.root.querySelectorAll(".entity-control label"),
       ].map((label) => label.textContent);
-      expect(labels).toContain("Max SOC (%)");
+      expect(labels).toContain("Gesamtgrenze (%)");
       expect(labels.join(" ")).not.toContain("Ladestart unter");
       await fill(fixture.root, "00:00");
       expect(await fixture.submit()).toBe(true);
@@ -394,6 +397,8 @@ for (const type of ["time_of_use", "dynamic"] as const)
         .click();
       await flush();
       expect(fixture.callService).not.toHaveBeenCalled();
+      expect(fixture.callWS).not.toHaveBeenCalled();
+      expect(await fixture.submit()).toBe(true);
       expect(fixture.callWS).toHaveBeenCalledExactlyOnceWith({
         type: "sax_power/dashboard/tariff/configure",
         entry_id: "entry-1",
@@ -410,7 +415,7 @@ for (const type of ["time_of_use", "dynamic"] as const)
       });
       expect(fixed(fixture.root).disabled).toBe(true);
       expect(input(fixture.root).disabled).toBe(true);
-      expect(fixture.root.textContent).toContain("Start at a fixed time");
+      expect(fixture.root.textContent).toContain("Fixed start time");
       expect(fixture.root.textContent).toContain("Active months");
       expect(fixture.callWS).not.toHaveBeenCalled();
     });

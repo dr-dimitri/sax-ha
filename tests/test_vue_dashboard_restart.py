@@ -40,6 +40,8 @@ def _setup_boundaries(
     """Gerät und Plattformen isolieren; HA-Storage und Panel bleiben echt."""
     coordinator = MagicMock(spec=SaxPowerCoordinator)
     coordinator.options = dict(entry.options)
+    coordinator.consumption = MagicMock()
+    coordinator.consumption.async_load = AsyncMock()
     coordinator.price_planner = MagicMock()
     coordinator.price_planner.async_load_cycle_state = AsyncMock()
     coordinator.pv_forecast_reading = MagicMock()

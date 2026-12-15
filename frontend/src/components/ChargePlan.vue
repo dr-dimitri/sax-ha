@@ -290,13 +290,18 @@ function forecastDescription(
     0,
   );
   if (!at || !minutes || (!average && !retained)) return null;
-  const basis = german.value
-    ? average
-      ? `durchschnittlich ${average} W über ${minutes} min`
-      : `${minutes} min Verbrauchsmessung`
-    : average
-      ? `average ${average} W over ${minutes} min`
-      : `${minutes} min of consumption readings`;
+  const basis =
+    value.seasonal_forecast === true
+      ? german.value
+        ? "Saisonales Verbrauchsprofil"
+        : "Seasonal consumption profile"
+      : german.value
+        ? average
+          ? `durchschnittlich ${average} W über ${minutes} min`
+          : `${minutes} min Verbrauchsmessung`
+        : average
+          ? `average ${average} W over ${minutes} min`
+          : `${minutes} min of consumption readings`;
   const description = german.value
     ? `Ohne Netzladung reicht der Speicher ${retained ? "laut Plan" : "voraussichtlich"} bis ${at} Uhr (${basis}).`
     : `${retained ? "The plan estimates the battery will last" : "The battery should last"} until ${at} without grid charging (${basis}).`;
@@ -337,6 +342,12 @@ const currentForecast = computed(() => {
       attributes.value.empty_battery_start_due === true)
   )
     return null;
+  if (attributes.value.seasonal_forecast === true)
+    return forecastDescription(
+      attributes.value,
+      attributes.value.discharge_at,
+      true,
+    );
   return measuredForecast.value;
 });
 const completed = computed(

@@ -47,6 +47,9 @@ const storage = useStoragePrices(dashboard);
 const pausePath = computed(
   () => (props.basePath ?? "/sax-power-vue") + "/netzdienliches-laden",
 );
+const consumptionPath = computed(
+  () => (props.basePath ?? "/sax-power-vue") + "/verbrauchsprognose",
+);
 const comparePath = computed(
   () => (props.basePath ?? "/sax-power-vue") + "/tarifvergleich",
 );
@@ -1683,6 +1686,17 @@ async function applyCharging(): Promise<void> {
             }}<DashboardIcon name="next"
           /></a>
         </div>
+        <a
+          class="status-link sax-card electricity-consumption"
+          :href="consumptionPath"
+          @click="$emit('navigate', $event, consumptionPath)"
+        >
+          <DashboardIcon name="chart" badge />
+          <span>{{
+            german ? "Verbrauchsprognose" : "Consumption forecast"
+          }}</span>
+          <DashboardIcon name="next" />
+        </a>
         <PauseLink
           :href="pausePath"
           @click="$emit('navigate', $event, pausePath)"

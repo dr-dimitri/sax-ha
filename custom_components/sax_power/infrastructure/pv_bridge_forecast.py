@@ -306,10 +306,8 @@ class PvBridgeForecast:
             except OverflowError, TypeError, ValueError:
                 self._reject_snapshot("invalid forecast values or time window")
 
-    def pv_start(
-        self, now: datetime, average_discharge_w: float | None
-    ) -> datetime | None:
-        """Find two adjacent future quarters whose PV means cover measured demand."""
+    def intervals(self, now: datetime) -> tuple[tuple[datetime, datetime, float], ...]:
+        """Only expose the validated, still usable PV snapshot to both methods."""
         self._sync_source()
         instant = _timestamp(now)
         snapshot = self._snapshot
@@ -317,14 +315,25 @@ class PvBridgeForecast:
             instant is None
             or snapshot is None
             or not self._hass.services.has_service("pv_forecast", "get_forecast")
-            or not _number(average_discharge_w)
-            or average_discharge_w <= 0
             or not timedelta(0) <= instant - snapshot.accepted_at <= _CACHE_LIFETIME
             or not timedelta(0) <= instant - snapshot.as_of <= _MAX_CACHED_RESPONSE_AGE
             or not timedelta(0) <= instant - snapshot.fetched_at <= _MAX_FORECAST_AGE
         ):
+            return ()
+        return snapshot.intervals
+
+    def pv_start(
+        self, now: datetime, average_discharge_w: float | None
+    ) -> datetime | None:
+        """Find two adjacent future quarters whose PV means cover measured demand."""
+        instant = _timestamp(now)
+        if (
+            instant is None
+            or not _number(average_discharge_w)
+            or average_discharge_w <= 0
+        ):
             return None
-        for first, second in pairwise(snapshot.intervals):
+        for first, second in pairwise(self.intervals(now)):
             if (
                 first[0] >= instant
                 and first[2] >= average_discharge_w

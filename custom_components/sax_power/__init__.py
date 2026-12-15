@@ -71,6 +71,7 @@ from .const import (
 )
 from .coordinator import SaxPowerCoordinator
 from .domain.tariff import TariffType
+from .infrastructure.consumption_store import archive_path
 from .infrastructure.modbus_framing import SaxModbusPacketTrace
 from .infrastructure.repair_issues import async_delete_unlinked_issue
 from .vue_dashboard import async_sync_vue_dashboard, async_unload_vue_dashboard
@@ -311,6 +312,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # dessen Bootstrap (siehe SaxPowerCoordinator._bootstrap_economics_if_ready)
         # bereits im ersten Refresh laufen kann (REQ-ECONOMICS-ACCOUNTING).
         await coordinator.async_load_economics_state()
+        await coordinator.consumption.async_load()
         # Muss vor dem ersten Refresh stehen: der Coordinator kennt danach die
         # vollständige gespeicherte Ladekonfiguration und sperrt bis
         # async_finish_bootstrap() unten jede steuernde Entscheidung. Sonst
@@ -503,6 +505,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Bereinige auch ältere Hinweise, die HA keinem Config Entry zuordnen kann."""
+    await hass.async_add_executor_job(archive_path(hass, entry.entry_id).unlink, True)
     for domain, issue_id in list(ir.async_get(hass).issues):
         if domain == DOMAIN and issue_id.endswith(f"_{entry.entry_id}"):
             async_delete_unlinked_issue(hass, issue_id)

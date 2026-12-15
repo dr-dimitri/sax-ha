@@ -14,6 +14,7 @@ from ..domain.bridge_charge import (
     energy_above_buffer_wh,
     plan_bridge_charge,
 )
+from ..domain.consumption import LoadProfile
 from ..domain.discharge_forecast import MAX_OBSERVATION_MINUTES
 
 
@@ -42,6 +43,7 @@ class BridgeChargeSession:
         self.completed_at: datetime | None = None
         self._completion_pending = False
         self._pv_start: datetime | None = None
+        self.profile: LoadProfile | None = None
         self._fingerprint: object = None
         self._configuration: object = None
 
@@ -51,6 +53,7 @@ class BridgeChargeSession:
         self.completed_at = None
         self._completion_pending = False
         self._pv_start = None
+        self.profile = None
         self.status = status
         self.attributes = {"reason": reason} if reason else {}
 
@@ -153,11 +156,16 @@ class BridgeChargeSession:
         assert data is not None and self._pv_start is not None
         # The frozen plan's PV horizon also applies when the live forecast is
         # missing or has moved. Recovery uses its current measured energy.
-        remaining = max(
-            0.0,
-            self.attributes["average_discharge_w"]
+        need = (
+            self.profile.energy(now, self._pv_start)
+            if self.profile is not None
+            else self.attributes["average_discharge_w"]
             * max(0.0, (self._pv_start - now).total_seconds())
             / 3600
+        )
+        remaining = max(
+            0.0,
+            need
             - energy_above_buffer_wh(
                 data["battery_capacity"],
                 data["battery_soc"],
@@ -183,6 +191,7 @@ class BridgeChargeSession:
         fingerprint: object,
         minimum_charge_energy_wh: float = DEFAULT_MIN_BRIDGE_CHARGE_ENERGY_WH,
         soc_buffer: float = 0,
+        profile: LoadProfile | None = None,
     ) -> bool:
         """Return whether an existing or newly computed bounded charge is due."""
         now = now.astimezone(UTC)
@@ -226,6 +235,7 @@ class BridgeChargeSession:
         self.completed_at = None
         self._completion_pending = False
         self._pv_start = pv_start
+        self.profile = profile
         # Both tariff modes use the displayed Basic SOC as the start signal.
         # SunSpec SOC retains its precision for energy and headroom.
         reported_soc = data.get("soc", data.get("battery_soc"))
@@ -242,6 +252,7 @@ class BridgeChargeSession:
             minimum_charge_energy_wh=minimum_charge_energy_wh,
             soc_buffer=soc_buffer,
             reported_soc=reported_soc,
+            profile=profile,
         )
         plan = self.plan
         self.status = (
@@ -272,6 +283,8 @@ class BridgeChargeSession:
         }
         if reported_soc == 0 and plan.start is not None:
             self.attributes["empty_battery_start"] = plan.start.isoformat()
+        if profile is not None:
+            self.attributes["seasonal_forecast"] = True
         return (
             plan.start is not None
             and plan.end is not None

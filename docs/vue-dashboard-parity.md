@@ -3,12 +3,13 @@
 Die Integration richtet **SAX Power** unter `/sax-power-vue` automatisch ein.
 Die Matrix verknüpft [Anforderungen](../anforderung.yaml),
 [Views](../frontend/src/views) und Tests.
-Die [Screenshots](#dashboard-screenshots) zeigen vier Hauptbereiche und zwei Unterseiten.
+Die [Screenshots](#dashboard-screenshots) zeigen vier Hauptbereiche und drei Unterseiten.
 
 | Deutsch | Englisch | Pfad unter `/sax-power-vue` |
 | --- | --- | --- |
 | Übersicht | Overview | `allgemein` |
 | Laden | Charging | `laden` |
+| Laden → Verbrauchsprognose | Charging → Consumption forecast | `verbrauchsprognose` |
 | Laden → Ladepause | Charging → Charging pause | `netzdienliches-laden` |
 | Tarif → Stromtarif | Tariff → Electricity tariff | `stromtarif` |
 | Tarif → Tarifvergleich | Tariff → Tariff comparison | `tarifvergleich` |
@@ -109,7 +110,8 @@ für alle drei Bilder und das Verhalten bei gesperrtem Browserspeicher.
 `REQ-VUE-ELECTRICITY-TARIFF`. Die Statuskarte zeigt Automatik und Ladeplan.
 Bei einer eindeutigen Planung stehen Zeitspanne und Ziel über der aktuellen
 Reichweite und dem erwarteten PV-Start. **Laderegeln** zeigt bestätigte Werte
-oder die Bearbeitung. Die Verknüpfung **Ladepause** führt zur Pausenregel.
+oder die Bearbeitung. Darunter führen **Verbrauchsprognose** zur Auswertung
+und **Ladepause** zur Pausenregel.
 Das Öffnen von **Laden** fordert keine Tagespreiskurve an. Die [Browserprüfung][browser-tests] wechselt während einer
 laufenden Aktion zum Tarif und prüft, dass nur ein Auftrag gesendet wird.
 
@@ -132,10 +134,25 @@ laufenden Aktion zum Tarif und prüft, dass nur ein Auftrag gesendet wird.
 Gesamtgrenze, gegebenenfalls Startschwelle, aktiven Monaten und Speicherverlusten.
 Während der Bearbeitung bleibt der gespeicherte Stand in der Statuskarte sichtbar.
 `ChargePlan.vue` zeigt die Backend-Ergebnisse aus `bridge_charge_plan` ohne
-eigenen Aktivierungsschalter. Die aktuelle Entladeprognose wird aus
-`discharge_forecast` angezeigt, sobald ihre Voraussetzungen erfüllt sind.
+eigenen Aktivierungsschalter. Bei `seasonal_forecast` stammt die Reichweite
+aus `discharge_at` des Plans. Sonst erscheint die aktuelle Entladeprognose aus
+`discharge_forecast`, sobald ihre Voraussetzungen erfüllt sind.
 Sie setzt keine eingeschaltete Ladeautomatik voraus und bezeichnet die untere
 Ladegrenze. Fehlende Daten führen zu keiner erfundenen Uhrzeit.
+
+## Verbrauchsprognose
+
+[`ConsumptionView.vue`](../frontend/src/views/ConsumptionView.vue), Pfad
+`verbrauchsprognose`, Anforderungen `REQ-CONSUMPTION-HISTORY` und
+`REQ-BRIDGE-CHARGE`. Der Direktlink bleibt bei ausgeschalteter Aufzeichnung
+verfügbar. Die Navigation markiert **Laden**.
+
+| Bereich | Datenquelle und Bedienung | Prüfung |
+| --- | --- | --- |
+| Gerät und Rechte | `sax_power/dashboard/consumption/get` prüft das Leserecht auf `smartmeter_power`, `charge_power`, `discharge_power`, `soc`, `battery_capacity` und `bridge_charge_plan`. Änderungen über `consumption/change` erfordern zusätzlich Lese- und Steuerrecht auf `switch.bridge_charge_enabled` und eine gültige Revision. | [HA-WebSocket](../tests/test_dashboard_consumption.py) |
+| Aufzeichnung und Planung | Unabhängig vom Hauptschalter aufzeichnen, separat für neue Pläne freigeben, gemeinsam deaktivieren. Löschen erfordert Bestätigung. Wartezustand, Schreibfehler und Wiederverbindung erhalten die serverseitige Zuordnung. | [Speicherung und Auswahl](../tests/test_consumption.py), [Modbus-Simulator und HA](../tests/test_vue_dashboard_e2e.py), [Browser](../frontend/browser/consumption.spec.ts) |
+| Vorschau und Vergleichstage | Bedarf, Solarstart, verfügbare Energie, Netzladung und Grund für die Kurzzeitschätzung. Passende und ausgeschlossene Tage für die nächste Viertelstunde. Bestätigte Ladegrenzen bleiben wirksam. | [Coordinator](../tests/test_bridge_coordinator.py), [Rechenmodell](../tests/test_consumption.py) |
+| Rückblick und Export | Messung und Prognose mit Lücken, Solarstart, Nacht oder freier Zeitraum, Tastaturbedienung, Tabelle, Abdeckung und mittlerer absoluter Fehler. Lokale Druckansicht mit optionaler Tabelle sowie UTF-8-CSV je Viertelstunde mit UTC-Versatz. | [Auswertung](../frontend/tests/consumption.test.ts), [Browser](../frontend/browser/consumption.spec.ts) |
 
 ## Stromtarif
 
@@ -377,7 +394,7 @@ und [requirements_test_2026_11.txt](../requirements_test_2026_11.txt).
 | Frontend | Im Verzeichnis `frontend`: `npm ci`, `npm run check`, `npm test`, `npm run build`; Build enthält den Test des echten ES-Moduls ohne Node-Laufzeitglobals im Browser. |
 | Chromium | `npx playwright install chromium`, dann `npm run test:browser`; [Konfiguration](../frontend/playwright.config.ts) und [Testfälle][browser-tests]. Vier Projekte: Desktop 1440×1000 und Smartphone 390×844, jeweils DE/hell und EN/dunkel. |
 | Browserdaten | `browser/server.mjs` liefert das **Produktionsbundle** unter `127.0.0.1:5190`; eine ausdrücklich als Simulation gekennzeichnete HA-Fixture liefert die Testzustände. Geprüft werden alle Tabs, Bedienung, Fokus/Tastatur, History/Reload, Fehler, Reconnect, Zeitfenster und Datumswahl. |
-| CI-Artefakte | Der Chromium-Browserlauf erzeugt Screenshots aller sechs Seiten je Projekt sowie Berichte und Fehlertraces im Artefakt `vue-dashboard-browser-report`. Das Vorhandensein einer Testdefinition allein belegt noch keinen erfolgreichen Lauf. |
+| CI-Artefakte | Der Chromium-Browserlauf erzeugt Screenshots aller sieben Seiten je Projekt sowie Berichte und Fehlertraces im Artefakt `vue-dashboard-browser-report`. Das Vorhandensein einer Testdefinition allein belegt noch keinen erfolgreichen Lauf. |
 | Reproduzierbarkeit | CI baut aus `package-lock.json` und vergleicht das komplette Verzeichnis `custom_components/sax_power/frontend` mit Git. Keine nicht eingecheckten Zusatzassets; Vue und Styles sind im lokalen Modul enthalten. |
 | Saubere Installation | [Pakettests][package-tests] installieren ein GitHub-Stable-Quellarchiv mit Wurzelpräfix sowie ein Snapshot-ZIP in getrennte temporäre Bäume und starten isolierte Python-Prozesse. |
 
@@ -421,6 +438,7 @@ beschreibt die verwendete Vorschau.
 | Übersicht | [Screenshot](images/vue-allgemein-desktop-light-de.png) | [Screenshot](images/vue-allgemein-mobile-dark-en.png) |
 | Gerätedetails | [Screenshot](images/vue-geraetedetails-desktop-light-de.png) | [Screenshot](images/vue-geraetedetails-mobile-dark-en.png) |
 | Laden | [Screenshot](images/vue-laden-desktop-light-de.png) | [Screenshot](images/vue-laden-mobile-dark-en.png) |
+| Verbrauchsprognose | [Screenshot](images/vue-verbrauchsprognose-desktop-light-de.png) | [Screenshot](images/vue-verbrauchsprognose-mobile-dark-en.png) |
 | Stromtarif: zeitvariabel | [Screenshot](images/vue-stromtarif-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-mobile-dark-en.png) |
 | Regeleditor – alle Niedrigtarife | [Screenshot](images/vue-stromtarif-ladearten-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-ladearten-mobile-dark-en.png) |
 | Festes Ziel und Startschwelle | [Screenshot](images/vue-laderegel-fest-desktop-light-de.png) | [Screenshot](images/vue-laderegel-fest-mobile-dark-en.png) |

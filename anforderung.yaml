@@ -53,6 +53,7 @@
 # REQ-ENERGY-DASHBOARD            done       Selbst akkumulierte kWh-Zähler (geladen/entladen) fürs Home-Assistant-Energy-Dashboard
 # REQ-GRID-ENERGY                 done       Gesamten Netzbezug und gesamte Einspeisung als persistente kWh-Zähler erfassen
 # REQ-DISCHARGE-FORECAST          done       Entladezeitpunkt aus 1 bis 15 Minuten gemessener Entladeleistung schätzen
+# REQ-CONSUMPTION-HISTORY         done       Verbrauch saisonal auswerten, exportieren und optional bis zum Solarstart einplanen (#323)
 # REQ-BRIDGE-CHARGE              done       Verbrauchsabhängige Niedertarifladung zur Überbrückung bis zum PV-Start
 # REQ-DIAGNOSTICS                 done       Diagnose-Download mit Lade-/Tarifkonfiguration und Laufzeitzustand, IP redigiert
 # REQ-DYNAMIC-PRICE-CHARGE        done       Preisoptimiertes Laden aus dem Netz nach dynamischem Strompreis (+ PV-Prognose)
@@ -106,7 +107,7 @@ requirement_discharge_forecast:
     Die Attribute observation_minutes, average_discharge_w und observed_at
     liefern die tatsächlich verwendete Beobachtungsdauer, mittlere
     Entladeleistung und den Zeitpunkt der letzten ausgewerteten Messung.
-    REQ-BRIDGE-CHARGE verwendet denselben Entladedurchschnitt. Bei gemeldeten
+    REQ-BRIDGE-CHARGE nutzt diesen Durchschnitt als Kurzzeitschätzung. Bei gemeldeten
     0 % kann die Ladeplanung zusätzlich den am Zähler gemessenen Bedarf nutzen.
   acceptance_criteria:
     - "Vor 60 Sekunden Messverlauf und bei mittlerer Entladeleistung 0 W ist der Sensor unbekannt."
@@ -122,6 +123,51 @@ requirement_discharge_forecast:
     - "Die Berechnung verwendet vorhandene Messwerte und löst keine zusätzlichen Modbus-Abfragen oder Schreibzugriffe aus."
 
 # ==============================================================================
+# ANFORDERUNG: SAISONALE VERBRAUCHSPROGNOSE
+# ==============================================================================
+requirement_consumption_history:
+  id: REQ-CONSUMPTION-HISTORY
+  title: "Restbedarf je Viertelstunde aufzeichnen und saisonal vergleichen"
+  status: done
+  description: >
+    Verbrauch aufzeichnen und Für Ladeplanung verwenden sind je Gerät separat
+    schaltbar und anfangs aus. Aufzeichnung funktioniert unabhängig vom
+    geöffneten Dashboard und vom Hauptschalter der Netzladung. Ausschalten
+    beendet zugleich die Nutzung für neue Pläne. Die lokal gespeicherten
+    Einstellungen und bis zu 24 Monate Historie überstehen Neustarts.
+    Gespeicherte Messungen und Prognosen bleiben nach dem Ausschalten
+    auswertbar. Löschen erfordert Bestätigung und erhält die Einstellungen.
+
+    Nur neue, frische HIGH-Beobachtungen aus dem Coordinator zählen.
+    Bei freier Entladung dient die Speicherleistung als Restbedarf nach
+    direktem Solarverbrauch. Bei gemeldeten 0 % gilt der um Batterieladung
+    bereinigte Netzbezug. Fehlende, gesperrte und uneindeutige Messungen
+    unterbrechen die Integration. Echte Nullwerte sind gültig. Je realer
+    Viertelstunde werden Energie, gültige Sekunden und Quelle gespeichert.
+
+    Für jede Zielviertelstunde zählt dieselbe Uhrzeit in der HA-Zeitzone.
+    Es gelten derselbe Tagestyp (Montag bis Freitag oder Wochenende) und
+    höchstens 21 Kalendertage Abstand zum jeweiligen Jahrestag. Mindestens
+    drei verschiedene frühere Tage müssen je mindestens 12 Minuten gültige
+    Messzeit im abgeschlossenen Zeitabschnitt liefern. Der Median der
+    zeitgewichteten mittleren Leistungen ergibt das Verbrauchsprofil.
+    Wiederholte Stunden zählen je Vergleichstag zusammen nur einmal.
+
+    Die Unterseite verbrauchsprognose zeigt den Bedarf bis zum Solarstart,
+    die Energie über dem Puffer, die geplante Netzladung und die Grundlage
+    der Schätzung. Vergleichstage und Ausschlussgründe beziehen sich auf die
+    nächste Viertelstunde. Rückblick, Diagramm, Tabelle und lokale PDF- und
+    CSV-Ausgabe verwenden dieselbe Auswahl. Eine Nacht reicht von 12 Uhr am
+    Vortag bis 12 Uhr am gewählten Datum. Die Auswahl beeinflusst keine Planung.
+  acceptance_criteria:
+    - "Für den 15. November ergeben fünf passende Tage mit je 600 W um 06:30 Uhr 0,15 kWh. Septemberwerte bleiben auch bei zu wenigen Novemberdaten ausgeschlossen."
+    - "Wochenende, Jahreswechsel, Schaltjahr, beide Zeitumstellungen, Spitzen, echte Nullwerte und Messlücken sind geprüft. Pausen werden nicht nachträglich aufgefüllt."
+    - "Nur die letzte vor Beginn gespeicherte Schätzung je Viertelstunde zählt. Die Prognosegüte vergleicht den mittleren absoluten Fehler beider Verfahren für dieselben abgeschlossenen Messzeiten und nennt die Abdeckung."
+    - "Die Aufzeichnung löst keine zusätzliche Geräteabfrage aus. Neustart, Aufbewahrung, bestätigtes Löschen, Speicherfehler, Gerätegrenzen und Lese- und Steuerrechte sind geprüft."
+    - "Eine, sieben, 30 Nächte und freie Zeiträume unterstützen Deutsch und Englisch, helle und dunkle Darstellung, schmale Bildschirme sowie Tastaturbedienung."
+    - "Die Druckansicht enthält Zeitraum, Stand, Kurven, Legende, Kennzahlen, Abdeckung und optional die geöffnete Tabelle. UTF-8-CSV enthält je Viertelstunde Zeitgrenzen mit UTC-Versatz, Prognosezeitpunkt, Methode, kWh-Werte, Abweichung, gültige Minuten, Quelle und Qualität. Fehlende Werte bleiben leer."
+
+# ==============================================================================
 # ANFORDERUNG: VERBRAUCHSABHÄNGIGE NETZLADUNG BIS PV-START
 # ==============================================================================
 requirement_bridge_charge:
@@ -130,8 +176,14 @@ requirement_bridge_charge:
   status: done
   description: >
     Die optionale Betriebsart bridge_charge_enabled plant im zeitvariablen
-    Tarif den fehlenden Speicherbedarf bis zum erwarteten PV-Start aus der
-    Entladeprognose nach REQ-DISCHARGE-FORECAST. Der vorhandene Hauptschalter
+    Tarif den fehlenden Speicherbedarf bis zum erwarteten PV-Start.
+    Standard ist die Kurzzeitschätzung nach REQ-DISCHARGE-FORECAST.
+    Bei aktivierter Nutzung und vollständigem Profil nach REQ-CONSUMPTION-HISTORY
+    gelten die erwarteten Viertelstundenleistungen zeitanteilig bis zum
+    PV-Start, auch für Entladung, freien Platz und vermiedenen Verbrauch
+    während der Netzladung. Bei fehlender Historie für den benötigten
+    Zeitraum gilt die Kurzzeitschätzung für den gesamten Plan.
+    Frische Messwerte bleiben in beiden Fällen erforderlich. Der vorhandene Hauptschalter
     timed_charge_enabled und die aktiven Monate bleiben erforderlich.
     Im Dashboard steuert die Wahl zwischen festem Netzladeziel und Bedarf
     bis Solarstrom unter Laden → Laderegeln die Option bridge_charge_enabled.
@@ -239,8 +291,8 @@ requirement_bridge_charge:
     Der Service pv_forecast.get_forecast liefert
     die validierte Gesamtanlagen-Zeitreihe in 15-Minuten-Intervallen mit
     mean_ac_power_kw. Als PV-Start gilt der Beginn von mindestens zwei
-    aufeinanderfolgenden Intervallen, deren mittlere PV-Leistung den
-    Entladedurchschnitt erreicht oder überschreitet. Damit wird für
+    aufeinanderfolgenden Intervallen, deren positive mittlere PV-Leistung
+    den jeweils erwarteten Verbrauch erreicht oder überschreitet. Damit wird für
     mindestens 30 Minuten Verbrauchsdeckung erwartet. Erfolgreiche
     Serviceergebnisse werden nach 60 Sekunden erneut abgefragt, bleiben
     aber bis 75 Sekunden nach ihrer Annahme nutzbar. Bei Annahme darf as_of
@@ -291,7 +343,7 @@ requirement_bridge_charge:
     der im Plan gebundene PV-Start begrenzen die Ladung in jedem Fall.
     Auch bei einer Datenlücke durchläuft er dieselbe Abschlussbewertung:
     Der Restbedarf bis zum im Plan gebundenen PV-Start wird aus dessen
-    eingefrorenem Entladedurchschnitt und der aktuell gemessenen nutzbaren
+    festgehaltenem Verbrauchsprofil oder Entladedurchschnitt und der aktuell gemessenen nutzbaren
     Batterieenergie unter Berücksichtigung des Puffers berechnet. Bei mehr als 1 Wh Restbedarf lautet das
     Ergebnis insufficient mit reason=charge_shortfall, andernfalls complete.
     Fehlender PV-Start aus der aktuellen Prognose verhindert diese Bewertung
@@ -324,6 +376,7 @@ requirement_bridge_charge:
     kurzen Enum-Zustand und stellt die Meldungsbestandteile als Attribute
     bereit: observation_minutes, average_discharge_w, discharge_at,
     charge_start, charge_end, pv_start, target_soc, shortfall_kwh und reason.
+    seasonal_forecast kennzeichnet Pläne mit saisonalem Verbrauchsprofil.
     Nach erkanntem Auftragsende benennt completed_at den Abschlusszeitpunkt;
     completion_evaluated_at ist bis zur Bewertung None und danach deren
     Zeitpunkt. data_gap_reason hält den Unterbrechungsgrund getrennt vom
@@ -378,6 +431,7 @@ requirement_bridge_charge:
     - "Bei gemessenen 0 % beginnen geplante Voll- und Teilladungen zum ersten nutzbaren Niedertarif. Mindestmenge, Puffer, Obergrenzen, PV-Start und die Prioritäten der Ladesteuerung gelten weiterhin."
     - "Niedertarifintervalle stammen nur aus einem gültigen TIME_OF_USE-Tarif. Änderungen am separaten Netzladezeitfenster verändern keinen verbrauchsabhängigen Plan."
     - "PV-Start erfordert zwei lückenlos folgende 15-Minuten-Intervalle der Gesamtanlagen-Prognose mit ausreichender mittlerer Leistung. Tagesenergiesummen und fremde Sensorquellen sind kein Ersatz."
+    - "Ein morgendlicher Lastanstieg kann Solarstart und Lademenge verändern. Das Abschalten oder Löschen der Historie sowie eine Verschiebung des Solarstarts ändern die Grenzen eines bereits bestätigten Auftrags nicht."
     - "Bei 0, 45 und 60 Sekunden altem as_of bleiben angenommene Snapshots bis zur nächsten regulären Abfrage nutzbar. Refresh, Timeout und frühere Wiederholungen verlängern keine alte Nutzungsfrist; Vertragsfehler, Quellenwechsel und absolute Altersgrenzen bleiben wirksam."
     - "tests/test_pv_bridge_forecast.py belegt bei 2-Sekunden-Polls über zehn Minuten zehn Serviceaufrufe auch bei dauerhaft abgelehnten Antworten. Nur HomeAssistantError/TimeoutError wechseln auf zehn Sekunden; empfangene Ablehnungen und lokale Verarbeitungsfehler beenden diesen Retry. Ein unveränderter Ablehnungsgrund erzeugt bis zu einer gültigen Antwort oder einem Quellenwechsel keinen weiteren Logeintrag."
     - "Reicht die Batterie bis PV-Start einschließlich SOC-Puffer, lautet der Status not_needed. Bei 10 % Puffer und prognostizierten 6 % SOC wird eine Ladung eingeplant. Unterhalb des Puffers beginnt eine mögliche Ladung im offenen Tarifabschnitt und berechnet das Ziel aus dem gemessenen SOC."
@@ -3163,10 +3217,11 @@ requirement_vue_dashboard:
     Vorschauzusatz; der bestehende Pfad sax-power-vue bleibt kompatibel.
     Die Hauptnavigation zeigt Übersicht (allgemein, Overview), Laden
     (laden, Charging), Tarif (stromtarif, Tariff) und Bilanz (ersparnis,
-    Savings). Laden öffnet auch die Unterseite Ladepause (netzdienliches-laden,
-    Charging pause). Tarif verlinkt zum Tarifvergleich
+    Savings). Laden öffnet die Unterseiten Verbrauchsprognose
+    (verbrauchsprognose, Consumption forecast) und Ladepause
+    (netzdienliches-laden, Charging pause). Tarif verlinkt zum Tarifvergleich
     (tarifvergleich, Tariff comparison). Auf Unterseiten bleibt der
-    zugehörige Hauptbereich markiert. Alle sechs Pfade sind direkt erreichbar.
+    zugehörige Hauptbereich markiert. Alle sieben Pfade sind direkt erreichbar.
     Der Tarifzugang bleibt unabhängig vom Zustand der Ladeautomatik sichtbar.
     Der gespeicherte Tariftyp bestimmt den Inhalt von Stromtarif, auch bei
     ausgeschalteter Netzladung. Die bisherigen Routen dynamisches-laden und
@@ -3181,9 +3236,9 @@ requirement_vue_dashboard:
     REQ-VUE-TARIFF-COMPARISON beschreibt den lokalen Tarifvergleich.
     REQ-VUE-PARITY sichert die HA-Anbindung und Auslieferung ab.
 
-    Die äußeren Karten auf allen sechs Seiten übernehmen Rahmen, Ecken,
+    Die äußeren Karten auf allen sieben Seiten übernehmen Rahmen, Ecken,
     Hintergrund und Schatten der Übersicht aus dem HA-Theme. Die Ansichten
-    Laden, Ladepause, Tarif und Bilanz beginnen mit einer einheitlichen
+    Laden, Verbrauchsprognose, Ladepause, Tarif und Bilanz beginnen mit einer einheitlichen
     Statuskarte. Auf den ersten Blick stehen Ladezustand bzw. Ladefenster,
     Pausenstatus, Bezugspreis oder Netto-Ersparnis für den gewählten Zeitraum
     im Vordergrund. Ergänzende Werte und die zugehörigen Regeln oder Details
@@ -3262,7 +3317,7 @@ requirement_vue_dashboard:
        Batterieintegration betriebsbereit; fremde Panels werden nicht entfernt."
     - "Alte Dashboard-Options-Werte deaktivieren das Panel nicht und erzeugen
        keine zusätzliche Geräteaktion."
-    - "Die sechs Unterpfade funktionieren bei Navigation, direktem Einstieg
+    - "Die sieben Unterpfade funktionieren bei Navigation, direktem Einstieg
        und Browser-Zurück; Mount/Unmount räumt Frontend-Listener auf."
     - "Ein Browsertest mit unterschiedlichen Karten- und Trennlinienfarben
        prüft Rahmen, Schatten und Symbole der Folgeseiten gegen die Übersicht
@@ -3870,7 +3925,9 @@ requirement_vue_electricity_tariff:
     und den Ladeplan in der ersten Karte. Laderegeln bündelt Ladeweise,
     bestätigte Zielwerte, zutreffende Grenzwerte, Monate und PV-Ertragsprognose.
     Die Bedienelemente ersetzen beim Bearbeiten die Übersicht der Einstellungen.
-    Die Verknüpfung zur Ladepause bleibt auch ohne Ladetarif sichtbar.
+    Die Verknüpfungen zu Verbrauchsprognose (REQ-CONSUMPTION-HISTORY)
+    und Ladepause bleiben auch ohne Ladetarif sichtbar. Die Ladeplanung
+    kennzeichnet die Reichweite aus einem saisonalen Verbrauchsprofil.
     Laden fordert keinen Tagespreisverlauf an.
 
     Der Tab Tarif unter stromtarif zeigt den aktuellen Strompreis und die
@@ -3978,8 +4035,9 @@ requirement_vue_electricity_tariff:
     Festpreis und deaktivierte Tarife bleiben als bestehende Optionswerte gültig;
     die neue Auswahl erfindet dafür weder einen zeitvariablen noch dynamischen Preis.
 
-    Unter Ladeplanung zeigt ChargePlan im zeitvariablen Tarif
-    die aktuelle Entladeprognose aus sensor.discharge_forecast unabhängig vom
+    Für saisonale Pläne übernimmt ChargePlan den Entladezeitpunkt des
+    Verbrauchsprofils und benennt die Grundlage. Im übrigen zeitvariablen
+    Tarif zeigt die Karte die aktuelle Entladeprognose aus sensor.discharge_forecast unabhängig vom
     Aktivierungsstatus der Ladeplanung. Voraussetzungen sind ein verfügbarer,
     verbundener Sensor, ein gültiger Zeitstempel mit Zeitzone, eine endliche
     Beobachtungsdauer von 1 bis 15 Minuten und positive mittlere Entladeleistung.
@@ -3995,7 +4053,7 @@ requirement_vue_electricity_tariff:
     Reichweite mit Messbasis und erwarteter PV-Start. Bei kurzen Fenstern,
     Tages- oder Zeitumstellung, unvollständigen oder widersprüchlichen Daten
     erhält die ausführliche Beschreibung die nötigen Angaben.
-    Eine gültige aktuelle Prognose ersetzt die wiederholte Verbrauchsbasis im
+    Bei Kurzzeitschätzung ersetzt eine gültige aktuelle Prognose die wiederholte Verbrauchsbasis im
     Text des Plans. Liegt keine aktuelle Prognose vor, bleiben die bisherigen
     Verbrauchsangaben für geplante/laufende Aufträge erhalten; sie werden nicht
     als aktuelle Messung ausgegeben. Der Planungsbereich einschließlich der
@@ -4039,7 +4097,7 @@ requirement_vue_electricity_tariff:
     PV-Start. Innerhalb einer Zeitfolge erscheint das Datum beim ersten Zeitpunkt
     und bei jedem lokalen Tageswechsel. Liegen Anfang und Ende in derselben
     Minute, erscheinen die Sekunden. Bei einer Zeitumstellung sind die Zeitzonen
-    beider Endpunkte sichtbar. Meldet der Plan keinen Bedarf, die unabhängige
+    beider Endpunkte sichtbar. Meldet der Kurzzeitplan keinen Bedarf, die unabhängige
     Entladeprognose endet aber mindestens eine Minute vor dem PV-Start, bleiben beide Zeiten sichtbar. Die
     Überschrift kennzeichnet den Widerspruch in Orange. Erklärt ein SOC-Puffer
     Ladebedarf trotz ausreichender Reichweite, nennt die Anzeige ihn. Ohne nutzbares
@@ -4527,7 +4585,7 @@ requirement_vue_parity:
   title: "Funktionsmatrix, HA-Anbindung, Browser- und isolierte Paketprüfung (Issue #203)"
   status: done
   description: >
-    docs/vue-dashboard-parity.md ordnet alle sechs Vue-Seiten und deren
+    docs/vue-dashboard-parity.md ordnet alle sieben Vue-Seiten und deren
     Entitäten, Attribute, Sichtbarkeitsregeln, Statistikfunktionen und lokalen
     Tarifvergleich den zugehörigen automatisierten Prüfungen zu. README
     beschreibt automatische Einrichtung, Seitenleisteneintrag, Navigation
@@ -4577,7 +4635,7 @@ requirement_vue_parity:
     - "Die Funktionsmatrix ist vollständig und referenziert vorhandene Tests
        für alle Entity-Schlüssel, Attribute, Sichtbarkeiten und Auswertungen."
     - "Browsertests prüfen 1440x1000 und 390x844 Pixel mit DE/hell und EN/dunkel
-       und erzeugen Bilder aller sechs Seiten ohne zweiten Dashboard-Einstieg."
+       und erzeugen Bilder aller sieben Seiten ohne zweiten Dashboard-Einstieg."
     - "tests/test_vue_dashboard_e2e.py prüft bidirektionale HA-Änderungen
        gegen simuliertes Modbus-TCP ohne zweite Verbindung oder doppelte Aktionen."
     - "tests/test_vue_dashboard_restart.py prüft automatische Einrichtung,

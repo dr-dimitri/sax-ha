@@ -19,6 +19,7 @@ import GridServingView from "./views/GridServingView.vue";
 import ElectricityTariffView from "./views/ElectricityTariffView.vue";
 import TariffComparisonView from "./views/TariffComparisonView.vue";
 import SavingsView from "./views/SavingsView.vue";
+import ConsumptionView from "./views/ConsumptionView.vue";
 import type { HomeAssistant, PanelInfo, PanelRoute } from "./types";
 
 const props = defineProps<{
@@ -238,6 +239,14 @@ function openSidebar(): void {
             v-else-if="activePath === 'allgemein'"
             :hass="hass"
             :entry-id="panel.config.entry_id"
+            :base-path="basePath"
+            @navigate="navigate"
+          />
+          <ConsumptionView
+            v-else-if="activePath === 'verbrauchsprognose'"
+            :hass="hass"
+            :entry-id="panel.config.entry_id"
+            :language="language"
             :base-path="basePath"
             @navigate="navigate"
           />

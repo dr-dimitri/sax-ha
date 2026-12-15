@@ -29,8 +29,10 @@ from custom_components.sax_power.const import (
     REG_SUN_IC_POWER_SETPOINT_PCT,
     SUN_IC_CONTROL_MODE_SETPOINT,
     SUN_IC_CONTROL_MODE_SMARTMETER,
+    SWITCH_STATE_CONNECTED,
 )
 from custom_components.sax_power.coordinator import SaxPowerCoordinator
+from custom_components.sax_power.domain.consumption import History, Interval
 from custom_components.sax_power.domain.registers import to_unsigned16
 from tests.ha import MockConfigEntry
 
@@ -1594,3 +1596,151 @@ async def test_post_charge_verdict_uses_the_latest_high_soc(
         attributes["post_charge_forecast_attributes"]["discharge_at"]
         != old_data["discharge_forecast"].isoformat()
     )
+
+
+def _seasonal_morning(
+    coordinator: SaxPowerCoordinator,
+) -> tuple[tuple[datetime, datetime, float], ...]:
+    store = coordinator.consumption
+    store.recording = True
+    store.history = History(
+        UTC,
+        [
+            Interval(
+                int((NOW - timedelta(days=d) + timedelta(minutes=i * 15)).timestamp()),
+                900,
+                175,
+                "battery",
+            )
+            for d in (7, 14, 21)
+            for i in range(10)
+        ],
+    )
+    intervals = tuple(
+        (
+            NOW + timedelta(minutes=15 * i),
+            NOW + timedelta(minutes=15 * (i + 1)),
+            800 if i >= 6 else 200,
+        )
+        for i in range(10)
+    )
+    coordinator._pv_bridge_forecast.intervals.return_value = intervals
+    return intervals
+
+
+async def test_seasonal_plan_preserves_confirmed_limits_and_freshness(
+    coordinator: SaxPowerCoordinator,
+) -> None:
+    """REQ-CONSUMPTION-HISTORY: only new plans may change their demand basis."""
+    intervals = _seasonal_morning(coordinator)
+    store = coordinator.consumption
+    # Recording alone keeps the existing method.
+    await _evaluate(coordinator, NOW, _data(NOW, soc=60))
+    assert coordinator._bridge_session.profile is None
+    store.planning = True
+    await _evaluate(coordinator, NOW, _data(NOW))
+    session = coordinator._bridge_session
+    assert session.profile is not None and session.started
+    assert session.plan.required_energy_wh == pytest.approx(1050)
+    assert session.attributes["seasonal_forecast"] is True
+    frozen = session.plan
+    # A shift alone cannot change or prematurely interrupt a confirmed plan.
+    coordinator._pv_bridge_forecast.intervals.return_value = tuple(
+        (left, right, 800 if i >= 8 else 200)
+        for i, (left, right, _) in enumerate(intervals)
+    )
+    store.planning = store.recording = False
+    store.history = History(UTC, [])
+    later = NOW + timedelta(minutes=1)
+    await _evaluate(coordinator, later, _data(later, observation=False))
+    assert session.plan is frozen and session.status == "charging"
+    coordinator._pv_bridge_forecast.intervals.return_value = ()
+    await _evaluate(coordinator, later, _data(later, observation=False))
+    assert session.status == "paused" and session.plan is frozen
+    coordinator._pv_bridge_forecast.intervals.return_value = intervals
+    await _evaluate(coordinator, later, _data(later, observation=False))
+    assert session.status == "charging" and session.plan is frozen
+
+
+@pytest.mark.parametrize(
+    "register", [REG_SUN_IC_CONTROL_MODE, REG_SUN_IC_POWER_SETPOINT_PCT]
+)
+async def test_stop_recording_during_first_charge_ack(
+    coordinator: SaxPowerCoordinator, register: int
+) -> None:
+    """Withdraw an unconfirmed seasonal order and replan via the shared worker."""
+    _seasonal_morning(coordinator)
+    store = coordinator.consumption
+    store.planning = True
+    store._loaded = True
+
+    async def write(address: int, value: int) -> None:
+        if address == register and value != SUN_IC_CONTROL_MODE_SMARTMETER:
+            assert coordinator._bridge_session.profile is not None
+            await asyncio.wait_for(
+                coordinator.async_change_consumption(
+                    store.revision, "recording", False, False
+                ),
+                1,
+            )
+
+    coordinator.async_write_extended_register = AsyncMock(side_effect=write)
+    coordinator.async_start_sun_charge.side_effect = (
+        coordinator._async_write_sun_charge_setpoint
+    )
+    with (
+        patch("custom_components.sax_power.infrastructure.consumption_store._save"),
+        patch(_CLOCK, return_value=100),
+        patch("custom_components.sax_power.coordinator.dt_util.now", return_value=NOW),
+        patch(
+            "custom_components.sax_power.coordinator.dt_util.utcnow", return_value=NOW
+        ),
+    ):
+        async with coordinator._charge_control_lock:
+            with pytest.raises(HomeAssistantError):
+                await _evaluate(coordinator, NOW, _data(NOW))
+            assert not store.recording and not store.planning
+            assert coordinator._bridge_session.plan is None
+            calls = coordinator.async_write_extended_register.await_args_list
+            assert calls[-1].args == (
+                REG_SUN_IC_CONTROL_MODE,
+                SUN_IC_CONTROL_MODE_SMARTMETER,
+            )
+            assert len(calls) == (2 if register == REG_SUN_IC_CONTROL_MODE else 3)
+            coordinator.async_start_sun_charge.side_effect = None
+            worker = coordinator._month_control_task
+            assert worker is not None
+        await worker
+    assert coordinator._bridge_session.started
+    assert coordinator._bridge_session.profile is None
+
+
+async def test_collect_only_new_free_measurements_with_automation_off(
+    coordinator: SaxPowerCoordinator,
+) -> None:
+    coordinator._timed_charge_enabled = False
+    coordinator._high_sample_control_mode = SUN_IC_CONTROL_MODE_SMARTMETER
+    coordinator._high_sample_time = 100
+    coordinator._pv_bridge_forecast.intervals.return_value = ()
+    coordinator._pv_bridge_forecast.pv_start.return_value = None
+    store = coordinator.consumption
+    store.history = History(UTC, [])
+    store.recording = True
+    for i in range(7):
+        now = NOW + timedelta(seconds=i * 2)
+        coordinator._high_sample_control_mode = (
+            SUN_IC_CONTROL_MODE_SETPOINT if i == 3 else SUN_IC_CONTROL_MODE_SMARTMETER
+        )
+        with (
+            patch(_CLOCK, return_value=100),
+            patch(
+                "custom_components.sax_power.coordinator.dt_util.now", return_value=now
+            ),
+        ):
+            coordinator._record_consumption(
+                _data(now) | {"switch_state": SWITCH_STATE_CONNECTED}, i != 6
+            )
+    assert store.history.rows[int(NOW.timestamp())].seconds == 6
+    assert store.history.rows[int(NOW.timestamp())].wh == pytest.approx(1000 * 6 / 3600)
+    coordinator.async_start_sun_charge.assert_not_awaited()
+    coordinator.async_write_extended_register.assert_not_awaited()

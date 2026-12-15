@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import time
+from datetime import datetime, time, timedelta
+from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -12,6 +13,7 @@ from homeassistant.components import frontend
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 from pymodbus.client import AsyncModbusTcpClient
 
 from custom_components.sax_power.const import (
@@ -266,6 +268,102 @@ async def test_charging_settings_batch_ws_confirms_latest_valid_draft_atomically
         await sender.close()
     finally:
         await hass.config_entries.async_unload(entry.entry_id)
+        await server.shutdown()
+
+
+async def test_consumption_from_existing_polls_survives_reload(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    unused_tcp_port: int,
+    tmp_path: Path,
+) -> None:
+    """REQ-CONSUMPTION-HISTORY: exercise actual entities, WS and Modbus reads."""
+    server = _modbus_server(
+        unused_tcp_port, _build_basic_registers(), _build_extended_registers()
+    )
+    await server.serve_forever(background=True)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            "host": "127.0.0.1",
+            "port": unused_tcp_port,
+            "slave_id_basic": 64,
+            "slave_id_extended": 100,
+            "scan_interval": 3600,
+        },
+    )
+    entry.add_to_hass(hass)
+    file = tmp_path / "device.sqlite"
+    client = await hass_ws_client(hass)
+    now = datetime(2026, 11, 15, 6, 30, tzinfo=dt_util.DEFAULT_TIME_ZONE)
+
+    async def request(request_id: int, **params: Any) -> dict[str, Any]:
+        action = "change" if params else "get"
+        await client.send_json(
+            {
+                "id": request_id,
+                "type": f"sax_power/dashboard/consumption/{action}",
+                "entry_id": entry.entry_id,
+                **params,
+            }
+        )
+        return await _result(client, request_id)
+
+    try:
+        with (
+            patch(
+                "custom_components.sax_power.infrastructure.consumption_store.archive_path",
+                return_value=file,
+            ),
+            patch("custom_components.sax_power.archive_path", return_value=file),
+            patch.object(dt_util, "now", return_value=now) as clock,
+        ):
+            assert await hass.config_entries.async_setup(entry.entry_id)
+            await hass.async_block_till_done()
+            coordinator = hass.data[DOMAIN][entry.entry_id][DATA_COORDINATOR]
+            assert not coordinator._timed_charge_enabled
+            with (
+                patch.object(coordinator.client, "write_register") as write,
+                patch.object(
+                    coordinator.client,
+                    "read_holding_registers",
+                    wraps=coordinator.client.read_holding_registers,
+                ) as read,
+            ):
+                initial = await request(1)
+                assert initial["can_edit"] and not initial["recording"]
+                await request(
+                    2, action="recording", enabled=True, revision=initial["revision"]
+                )
+                read.assert_not_called()
+                for elapsed in (0, 2, 4):
+                    clock.return_value = now + timedelta(seconds=elapsed)
+                    coordinator._high_last_read = None
+                    await coordinator.async_refresh()
+                count = read.call_count
+                report = await request(3)
+                assert report["rows"][0][:4] == [
+                    int(now.timestamp()),
+                    4,
+                    pytest.approx(1200 * 4 / 3600),
+                    "battery",
+                ]
+                await request(
+                    4, action="recording", enabled=False, revision=report["revision"]
+                )
+                assert read.call_count == count
+                write.assert_not_called()
+            assert await hass.config_entries.async_reload(entry.entry_id)
+            await hass.async_block_till_done()
+            restored = await request(5)
+            assert not restored["recording"] and restored["rows"] == report["rows"]
+            await hass.config_entries.async_remove(entry.entry_id)
+            await hass.async_block_till_done()
+            assert not file.exists()
+    finally:
+        await client.close()
+        if hass.config_entries.async_get_entry(entry.entry_id):
+            await hass.config_entries.async_unload(entry.entry_id)
         await server.shutdown()
 
 

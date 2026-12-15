@@ -123,12 +123,13 @@ in `hacs.json` angegebene HA-Mindestversion. Der Panel-Adapter erhält
 ordnet die Entity-Anbindung dem Config Entry zu. Die fünf navigierbaren Views
 unter `frontend/src/views/` bilden das einzige mitgelieferte Dashboard **SAX Power**.
 Das Panel wird automatisch eingerichtet. Die [Prüfübersicht](docs/vue-dashboard-parity.md)
-verknüpft die sechs Seiten mit ihren Datenquellen, Tests und Screenshots.
+verknüpft die sieben Seiten mit ihren Datenquellen, Tests und Screenshots.
 
 | View | Anforderungen | Aufgabe |
 | --- | --- | --- |
 | `GeneralView.vue` | `REQ-VUE-GENERAL` | Speicherkarte mit Ladegrenze, drei Direktlinks und aufklappbare Gerätedetails. |
 | `ElectricityTariffView.vue` | `REQ-VUE-ELECTRICITY-TARIFF` | Laden zeigt die bestätigte Netzladung und Laderegeln. Tarif bündelt Preis, Tarifwahl, Preisverlauf und Tarifvergleich. |
+| `ConsumptionView.vue` | `REQ-CONSUMPTION-HISTORY` | Aufzeichnung, saisonale Vorschau, Prognosegüte, Verlauf und Export. |
 | `TariffComparisonView.vue` | `REQ-VUE-TARIFF-COMPARISON` | Lokaler Jahreskostenvergleich mit manuellen Angeboten, Verbrauchsanteilen und einmaligem Bonus. |
 | `GridServingView.vue` | `REQ-VUE-CHARGING` | Ladepause, dynamisch benannte PV-Prognose, Schwelle, Status und Monate. |
 | `SavingsView.vue` | `REQ-VUE-SAVINGS` | Ein ausgewählter Recorder-Wert, Amortisation und freie Auswertung. |
@@ -188,12 +189,12 @@ Abruffehler. Der Anzeigecache ist unabhängig von den weiterhin strikt geprüfte
 Prognosen der Ladeplanung (siehe `REQ-VUE-ELECTRICITY-TARIFF`).
 
 In `tabs.ts` stehen die vier Hauptbereiche Übersicht, Laden, Tarif und Bilanz
-sowie die Unterseiten Ladepause und Tarifvergleich. Direktlinks, Zurück und
+sowie die Unterseiten Verbrauchsprognose, Ladepause und Tarifvergleich. Direktlinks, Zurück und
 die aktive Markierung richten sich nach dem Pfad. `Panel.ce.vue` hält beim
 direkten Wechsel zwischen `laden` und `stromtarif` dieselbe Instanz von
 `ElectricityTariffView.vue` offen. Damit bleiben Entwürfe und Bestätigungen
 erhalten. Laden fordert keine Tagespreiskurve an.
-`StatusCard.vue` gibt den vier Ansichten Laden, Ladepause, Tarif und Bilanz
+`StatusCard.vue` gibt Laden, Verbrauchsprognose, Ladepause, Tarif und Bilanz
 die gemeinsame Reihenfolge aus Status, ergänzenden Werten und Bedienung.
 Die Panelüberschrift bleibt als Fokusziel für die Tastatur erhalten.
 Die alten Pfade `dynamisches-laden` und `ladeautomatik` werden ohne Schreibaktion
@@ -926,8 +927,9 @@ Final-Write-Listener über einen neu geladenen Store weitergeführt.
 `tests/test_price_cycle_write_failures.py` prüft dafür echte Dateifehler,
 Restbudget nach Neustart und konkurrierende Planänderungen.
 
-`ChargePlan.vue` zeigt im zeitvariablen Tarif zusätzlich die aktuelle
-Entladeprognose aus `discharge_forecast`, unabhängig vom Status des Bridge-Plans.
+`ChargePlan.vue` übernimmt bei `seasonal_forecast` die Reichweite des
+saisonalen Plans aus `bridge_charge_plan.discharge_at`. Ansonsten zeigt die
+Ansicht im zeitvariablen Tarif die aktuelle Entladeprognose aus `discharge_forecast`.
 Verfügbarer Sensor, explizite Zeitzone, 1–15 Minuten gültige Beobachtung und
 positive mittlere Entladeleistung sind Voraussetzung. Verbindungsverlust oder
 ungültige Daten entfernen diese Prognose; frühere Bridge-Attribute dienen nicht
@@ -1163,6 +1165,53 @@ möglicherweise langsamen Store-Schreibvorgang gestoppt. Die Regressionen in
 `tests/test_fixed_time_persistence_response.py` halten dafür die Speicherung
 gezielt zurück und prüfen den bestätigten SmartMeter-Modus.
 
+### Saisonale Verbrauchsprognose (REQ-CONSUMPTION-HISTORY)
+
+`SaxPowerCoordinator` verarbeitet pro neuer HIGH-Revision die vorhandenen
+Leistungswerte. `application/bridge_inputs.py` unterscheidet freie Entladung
+und bereinigten Netzbezug bei leerem Speicher. Gesperrte oder ungültige
+Messungen unterbrechen die Beobachtung. `domain/consumption.py` integriert
+die vorherige Leistung bis zur nächsten frischen Messung und teilt das
+Intervall an UTC-Viertelstundengrenzen. Ein Neustart beginnt eine neue
+Messfolge. Es gibt keine Rückfüllung aus dem Recorder.
+
+`infrastructure/consumption_store.py` speichert Schalter und Intervalle je
+Config Entry in einer lokalen SQLite-Datei unter `.storage`. Der Dateiname
+enthält den Hash der Entry-ID. Der Executor lädt beim Einrichten, schreibt
+geänderte Intervalle minütlich sowie beim Entladen und entfernt Daten
+außerhalb der letzten 24 Kalendermonate. Das Entfernen des Eintrags löscht
+die zugehörige Datei. Einstellungen und bestätigtes Löschen verwenden eine
+eigene Sperre und eine Revision. Erst der Transaktionsabschluss bestätigt
+den neuen Stand. Die Gerätesperre bleibt frei. Bei einem Speicherfehler
+verwendet ein neuer Plan die Kurzzeitschätzung.
+
+Der Index gruppiert Messungen nach lokaler Uhrzeit in der HA-Zeitzone.
+Die Auswahl verwendet Werktage von Montag bis Freitag oder das Wochenende
+und für jedes Vergleichsjahr bis zu 21 Kalendertage beiderseits des
+Zieldatums. Der 29. Februar bezieht sich in anderen Jahren auf den
+28. Februar. Wiederholte Stunden werden pro Tag zeitgewichtet zusammengefasst.
+Mindestens drei abgeschlossene Vergleichstage mit je mindestens 720 gültigen
+Sekunden liefern den Median in W. Der Index hält das Ergebnis je Zielzeit
+bis zum nächsten Viertelstundenwechsel vor.
+
+Die saisonale Planung benötigt diese Leistung lückenlos ab der aktuellen
+Viertelstunde bis einschließlich der zwei PV-deckenden Intervalle.
+`LoadProfile` liefert kumulierte Wh und die Zeit bis zum Erreichen einer
+Energiemenge. Damit berechnet die Domain Entladung bis zum Ladestart,
+vermiedene Entladung während der Ladung und verbleibenden Bedarf zeitanteilig.
+Ein bestätigter Auftrag behält sein Profil. Liegt ein verschobener PV-Start
+außerhalb dieses Profils, dient der mit dem Auftrag bestätigte Kurzzeitwert
+nur der erneuten Prüfung auf ein gültiges Intervallpaar. Die ursprünglichen
+Zeit- und Energiegrenzen bleiben bestehen.
+
+`dashboard_consumption.py` prüft Lese- und Steuerrechte am jeweiligen Gerät.
+`useConsumption.ts` verwirft veraltete Antworten bei Verbindungs- oder
+Gerätewechsel. `consumption.ts` erzeugt aus derselben Momentaufnahme die
+Ansicht, den Inhalt der Druckseite und die CSV-Werte. Pro Viertelstunde
+bleibt die letzte vor Beginn gespeicherte Schätzung erhalten. Der Vergleich
+beider Methoden verwendet nur gemeinsame Messzeiten abgeschlossener Intervalle.
+Die Auswahl von Mittag zu Mittag berücksichtigt die lokalen Zeitumstellungen.
+
 ### Verbrauchsabhängige Netzladung bis PV-Start (REQ-BRIDGE-CHARGE)
 
 `domain/bridge_charge.py` berechnet ausschließlich aus Zeitpunkt, PV-Start,
@@ -1249,7 +1298,8 @@ zugeordnet. Der geprüfte Service `pv_forecast.get_forecast` liefert die
 15-Minuten-Prognose der Gesamtanlage mit `mean_ac_power_kw`. Der Adapter
 validiert diese Zeitreihe und bestimmt den ersten ausreichend langen Zeitraum:
 Die prognostizierte mittlere PV-Leistung muss in mindestens zwei
-aufeinanderfolgenden Intervallen den gemessenen Entladedurchschnitt erreichen,
+aufeinanderfolgenden Intervallen positiv sein und die jeweils erwartete
+Leistung aus Kurzzeitschätzung oder saisonalem Profil erreichen,
 also den Verbrauch mindestens 30 Minuten lang decken. Erfolgreiche Ergebnisse
 werden nach 60 Sekunden erneut abgefragt und sind bis 75 Sekunden nach
 Annahme nutzbar. Die Annahme verlangt höchstens 60 Sekunden alte `as_of`-

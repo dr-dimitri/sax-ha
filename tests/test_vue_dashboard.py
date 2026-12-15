@@ -356,6 +356,8 @@ async def test_integration_setup_and_unload_manage_optional_panel(
     """Ein Frontendfehler lässt Setup, Bootstrap und regulären Unload funktionsfähig."""
     coordinator = MagicMock(spec=SaxPowerCoordinator)
     coordinator.options = dict(vue_entry.options)
+    coordinator.consumption = MagicMock()
+    coordinator.consumption.async_load = AsyncMock()
     coordinator.price_planner = MagicMock()
     coordinator.price_planner.async_load_cycle_state = AsyncMock()
     coordinator.pv_forecast_reading = MagicMock()

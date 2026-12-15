@@ -225,7 +225,7 @@ const note = computed(() => {
         {{ displayPower(path.watts, hass) }}.
       </span>
     </div>
-    <small v-if="note" class="energy-note">{{ note }}</small>
+    <small class="energy-note">{{ note }}</small>
   </div>
 </template>
 
@@ -280,11 +280,17 @@ const note = computed(() => {
   font-size: 0.72em;
 }
 .energy-note {
+  /* REQ-VUE-ENERGY-FLOW: a change in the balance must not move the diagram. */
   display: block;
+  min-block-size: 1lh;
   text-align: center;
   font-size: 13px;
-  margin-top: 6px;
+  margin-top: 4px;
   color: var(--sax-muted);
+  text-wrap: balance;
+}
+.energy-note:empty {
+  visibility: hidden;
 }
 .energy-description {
   position: absolute;
@@ -330,6 +336,9 @@ const note = computed(() => {
   }
 }
 @container (max-width:380px) {
+  .energy-flow--expanded .energy-note {
+    min-block-size: 2lh;
+  }
   .energy-reading {
     width: 39%;
     right: -2%;

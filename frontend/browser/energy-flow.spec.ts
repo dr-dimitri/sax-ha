@@ -13,6 +13,79 @@ async function readings(panel: Locator, values: Record<string, string>) {
   }, values);
 }
 
+async function overviewLayout(panel: Locator) {
+  return panel
+    .locator(".storage-summary,.energy-diagram,.battery-level")
+    .evaluateAll((elements) =>
+      elements.map((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    );
+}
+
+for (const expanded of [true, false]) {
+  const layout = expanded ? "expanded" : "compact";
+  test(`power updates preserve the ${layout} overview layout`, async ({
+    page,
+  }, info) => {
+    await page.goto("/sax-power-vue/allgemein" + (expanded ? "" : "?no-pv"));
+    if (info.project.name.endsWith("en")) {
+      await page.locator("#language").click();
+      await page.locator("#theme").click();
+    }
+    const panel = page.locator("sax-power-vue-panel");
+    await expect(panel.locator(".battery-level")).toBeVisible();
+    const widths = info.project.name.startsWith("mobile")
+      ? [390, 320]
+      : [1440, 1058];
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 1000 });
+      await readings(panel, {
+        demo_charge_power: "1820",
+        demo_discharge_power: "0",
+        demo_smartmeter_power: "2750",
+        solar_east: "0",
+        solar_west: "0",
+        garage: "0",
+      });
+      await expect(panel.locator("[data-flow='grid-battery']")).toHaveCount(1);
+      await expect(panel.locator(".energy-note")).toBeHidden();
+      const initial = await overviewLayout(panel);
+      if (expanded) {
+        await readings(panel, { solar_east: "1400", garage: "1.1" });
+        await expect(panel.locator(".energy-note")).toContainText(
+          /Rechnerische Verteilung|Estimated distribution/,
+        );
+        expect(await overviewLayout(panel)).toEqual(initial);
+      }
+      await readings(panel, {
+        demo_charge_power: "0",
+        demo_smartmeter_power: "0",
+        solar_east: "0",
+        garage: "0",
+      });
+      await expect(panel.locator(".energy-route")).toHaveCount(0);
+      await expect(panel.locator(".energy-home")).toContainText("0 W");
+      expect(await overviewLayout(panel)).toEqual(initial);
+      await readings(panel, {
+        demo_discharge_power: "900",
+        demo_smartmeter_power: "-200",
+      });
+      await expect(panel.locator("[data-flow='battery-grid']")).toHaveCount(1);
+      await expect(panel.locator(".energy-home")).toContainText("700 W");
+      expect(await overviewLayout(panel)).toEqual(initial);
+      await readings(panel, { demo_discharge_power: "unavailable" });
+      await expect(panel.locator(".energy-home")).toContainText("–");
+      await expect(panel.locator(".energy-note")).toContainText(
+        /unvollständig|Incomplete/,
+      );
+      expect(await overviewLayout(panel)).toEqual(initial);
+    }
+    await expect(page.locator("#actions")).toHaveText("Keine Aktion");
+  });
+}
+
 test("all battery images share live routes, with net EV supply and reduced motion", async ({
   page,
 }, info) => {
@@ -60,6 +133,8 @@ test("the overview validates sources above the closed device details and preserv
   const panel = page.locator("sax-power-vue-panel");
   await expect(panel.locator("[data-flow='grid-battery']")).toHaveCount(1);
   await expect(panel.locator(".energy-pv,.energy-ev")).toHaveCount(0);
+  const diagram = panel.locator(".energy-diagram");
+  const compactHeight = await diagram.evaluate((el) => el.clientHeight);
   const settings = panel.locator(".general-view > .energy-settings");
   await expect(settings.locator("+ .device-details:not([open])")).toBeVisible();
   await expect(settings.getByRole("button")).toHaveCount(1);
@@ -87,10 +162,14 @@ test("the overview validates sources above the closed device details and preserv
   await panel.locator(".energy-save").click();
   await expect(panel.locator(".energy-save")).toBeDisabled();
   await expect(panel.locator(".energy-settings [role=status]")).toBeVisible();
+  expect(await diagram.evaluate((el) => el.clientHeight)).toBe(compactHeight);
   await page.locator("#release-action").click();
   await expect(panel.locator(".energy-ev")).toContainText("1,10 kW");
   await expect(panel.locator(".energy-pv")).toContainText("5,48 kW");
   await expect(panel.locator(".energy-home")).toContainText("7,51 kW");
+  expect(await diagram.evaluate((el) => el.clientHeight)).toBeGreaterThan(
+    compactHeight,
+  );
   await expect(panel.locator(".setup-start")).toBeVisible();
   await expect(panel.locator(".device-details")).not.toHaveAttribute("open");
   await panel.locator(".energy-edit").click();

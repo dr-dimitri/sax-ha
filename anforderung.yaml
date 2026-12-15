@@ -3486,7 +3486,11 @@ requirement_vue_energy_flow:
     Symbole für Netz, Haus, PV und Wallbox. PV und Wallbox erscheinen nur
     bei konfigurierten Sensoren. Aktive Wege tragen einen Richtungspfeil und
     bewegte Punkte. Bei reduzierter Bewegung bleiben die Pfeile stehen.
-    Die Wege sind zusätzlich als Text verfügbar.
+    Die Wege sind zusätzlich als Text verfügbar. Bei gleicher Panelbreite
+    bleiben Größe und Position von Speicherkarte, Grafik und Speicherbild
+    bei wechselnden Leistungen, Stillstand, Schätzhinweisen und Messlücken
+    unverändert. Die erweiterte Anordnung gilt genau dann, wenn mindestens
+    eine PV-Messung oder Wallbox in der bestätigten Konfiguration vorhanden ist.
 
     Administratoren sehen direkt über den Gerätedetails eine eigene Karte
     Energieflüsse. Über Bearbeiten wählen sie pro Config Entry entweder
@@ -3527,7 +3531,10 @@ requirement_vue_energy_flow:
        PV-Ladung, Netzladung, Fahrzeugabgabe, gemischte Salden und Ausfälle."
     - "frontend/browser/energy-flow.spec.ts prüft den separaten Assistenten,
        die Bearbeitung bei geschlossenen Gerätedetails,
-       Barrierefreiheit, Gerätesymbole und aktuelle Messwerte im Bundle."
+       Barrierefreiheit, Gerätesymbole und aktuelle Messwerte im Bundle.
+       Der Test vergleicht die Abmessungen und Positionen bei Leistungswechseln
+       mit und ohne Zusatzgeräte sowie den Wechsel zur erweiterten Anordnung
+       nach bestätigter Speicherung."
 
 # ==============================================================================
 # ANFORDERUNG: ALLGEMEINE VUE-GERÄTEÜBERSICHT

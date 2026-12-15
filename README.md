@@ -158,9 +158,14 @@ in kWh sind dafür ungeeignet.
 
 ![Zwei Wechselrichter und eine bidirektionale Wallbox in der Karte Energieflüsse](docs/images/vue-messquellen-desktop-light-de.png)
 
-Die Übersicht zeigt nur eingerichtete Zusatzgeräte. Bei mehreren Wallboxen
-siehst du die Nettoleistung. Lädt ein Auto mit 1,1 kW und liefert ein anderes
-3,6 kW zurück, stehen zusammen **2,5 kW** aus den Fahrzeugen zur Verfügung.
+Die Übersicht zeigt nur eingerichtete Zusatzgeräte. Sobald du die erste
+PV-Messung oder Wallbox speicherst, erweitert sich die Grafik. Bei gleicher
+Fensterbreite bleiben Speicher und Symbole an ihrem Platz, auch wenn sich
+die Leistung ändert oder Messwerte fehlen.
+
+Bei mehreren Wallboxen siehst du die Nettoleistung. Lädt ein Auto mit
+1,1 kW und liefert ein anderes 3,6 kW zurück, stehen zusammen **2,5 kW**
+aus den Fahrzeugen zur Verfügung.
 Die Einstellungen ändern nur die Anzeige. SAX steuert die Wallboxen nicht.
 
 **Pfeile und Punkte** zeigen die Richtung. Gelb steht für Solarstrom,

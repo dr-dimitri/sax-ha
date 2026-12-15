@@ -146,7 +146,12 @@ Die Tagesbilanz übernimmt `periods.day.change` aus `useSavingsStatistics`.
 Fehlt die Statistik, erscheint kein geschätzter Betrag.
 
 In `EnergyFlow.vue` teilen sich alle drei Speicherbilder die Symbole aus
-`EnergySymbols.vue`. `energy-flow.ts` rechnet die aktuellen HA-Leistungen in
+`EnergySymbols.vue`. Nur die gespeicherten PV- und Wallboxquellen bestimmen,
+ob die Grafik die kompakte oder die erweiterte Anordnung verwendet.
+`EnergyFlow.vue` reserviert Platz für den Bilanzhinweis und `OverviewCards.vue`
+für die Leistungsanzeige. So bleiben Grafik und Speicherkarte bei gleicher
+Panelbreite auch bei wechselnder Flussrichtung und Messlücken stabil.
+`energy-flow.ts` rechnet die aktuellen HA-Leistungen in
 Watt um. Positive Netzleistung ist Bezug, positive Wallboxleistung nach
 Vorzeichenkorrektur ist Ladung. Der Hausverbrauch ergibt sich aus
 PV-Leistung plus Netzleistung plus Speicherentladung abzüglich

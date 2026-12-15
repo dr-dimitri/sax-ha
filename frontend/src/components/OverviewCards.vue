@@ -407,7 +407,7 @@ const href = (path: PagePath) =>
   justify-content: space-between;
   flex: 1;
   position: relative;
-  padding: 18px var(--inset);
+  padding: 8px var(--inset);
   gap: 12px;
 }
 .storage-main::before {
@@ -426,7 +426,7 @@ const href = (path: PagePath) =>
   display: flex;
   flex-direction: column;
   align-items: start;
-  gap: 10px;
+  gap: 5px;
 }
 .storage-soc {
   max-width: 100%;
@@ -479,6 +479,9 @@ const href = (path: PagePath) =>
   gap: 7px;
 }
 .storage-flow {
+  /* REQ-VUE-ENERGY-FLOW: each separate reading can wrap in the side column. */
+  min-block-size: 4lh;
+  line-height: 1.25;
   overflow-wrap: anywhere;
   max-width: 100%;
   color: var(--sax-green);
@@ -490,7 +493,6 @@ const href = (path: PagePath) =>
   width: 17px;
 }
 .storage-limit {
-  margin-top: 7px;
   max-width: 100%;
 }
 .storage-limit summary,
@@ -522,7 +524,7 @@ const href = (path: PagePath) =>
   margin-top: 12px;
 }
 .storage-main:has(.storage-limit[open]) {
-  padding-right: var(--inset);
+  padding: 18px var(--inset);
 }
 .storage-main:has(.storage-limit[open]) .storage-info {
   width: 100%;
@@ -559,7 +561,7 @@ const href = (path: PagePath) =>
   display: none;
 }
 .storage-facts {
-  margin-top: 12px;
+  margin-top: 17px;
 }
 .storage-facts span,
 .overview-value span {
@@ -625,7 +627,7 @@ const href = (path: PagePath) =>
     gap: 12px;
   }
   .storage-main {
-    padding: 18px var(--inset);
+    padding-top: 18px;
     flex-direction: column;
     align-items: stretch;
   }
@@ -636,7 +638,7 @@ const href = (path: PagePath) =>
   }
   .storage-info {
     width: 100%;
-    gap: 7px;
+    gap: 2px 7px;
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: center;
@@ -651,6 +653,7 @@ const href = (path: PagePath) =>
     padding-right: 4px;
   }
   .storage-flow {
+    min-block-size: 2lh;
     grid-row: 2;
     grid-column: 1/-1;
   }

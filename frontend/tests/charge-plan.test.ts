@@ -935,6 +935,25 @@ describe("REQ-BRIDGE-CHARGE: completion during a data gap", () => {
 });
 
 describe("consumption-based charging plan", () => {
+  it.each(["de", "en-GB"])(
+    "keeps the seasonal plan and its depletion time together (%s)",
+    async (language) => {
+      const fixture = await mount(language);
+      await fixture.forecast("2026-09-14T00:30:00Z");
+      await fixture.update("planned", { ...planned, seasonal_forecast: true });
+      expect(fixture.root.textContent).toContain(
+        language === "de"
+          ? "Saisonales Verbrauchsprofil"
+          : "Seasonal consumption profile",
+      );
+      expect(fixture.root.textContent).toContain("23:30");
+      expect(fixture.root.textContent).not.toContain("800 W");
+      await fixture.update("planned", planned);
+      expect(fixture.root.textContent).toContain("800 W");
+      expect(fixture.root.textContent).toContain("02:30");
+    },
+  );
+
   it("explains consumption, depletion, charging and PV start in the HA timezone across midnight", async () => {
     const { root, callService, callWS } = await mount();
     expect(root.querySelector(".charge-plan h2")?.textContent).toBe(

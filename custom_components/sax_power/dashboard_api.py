@@ -13,6 +13,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import translation
 
 from .const import DOMAIN
+from .dashboard_consumption import async_register_consumption
 from .dashboard_grid_serving import async_register_dashboard_grid_serving
 from .dashboard_statistics import async_register_dashboard_statistics
 from .dashboard_tariff import async_register_dashboard_tariff
@@ -39,6 +40,7 @@ def async_register_dashboard_api(hass: HomeAssistant) -> None:
     if SUBSCRIBE_COMMAND not in hass.data.get(websocket_api.DOMAIN, {}):
         websocket_api.async_register_command(hass, websocket_subscribe_dashboard)
     async_register_dashboard_statistics(hass)
+    async_register_consumption(hass)
     async_register_dashboard_tariff(hass)
     async_register_dashboard_tariff_comparison(hass)
     async_register_dashboard_grid_serving(hass)

@@ -59,11 +59,11 @@ Preis- und Prognosesensoren sowie die Wirtschaftlichkeit.
 | Bereich | Was du dort tun kannst |
 | --- | --- |
 | **Übersicht** | Ladezustand prüfen, [Ladegrenze](#ladegrenze) ändern und **Gerätedetails** öffnen |
-| **Laden** | [Netzladung einrichten](#ladefunktionen), Ladeplan prüfen und [Ladepause festlegen](#netzdienliches-laden) |
+| **Laden** | [Netzladung einrichten](#ladefunktionen), [Verbrauch auswerten](#verbrauchsprognose) und [Ladepause festlegen](#netzdienliches-laden) |
 | **Tarif** | [Preise hinterlegen](#stromtarif) und [Angebote vergleichen](#tarifvergleich) |
 | **Bilanz** | [Ersparnis und Amortisation](#bilanz) für verschiedene Zeiträume ansehen |
 
-Auf **Laden**, **Ladepause**, **Tarif** und **Bilanz** siehst du zuerst den
+Auf **Laden**, **Verbrauchsprognose**, **Ladepause**, **Tarif** und **Bilanz** siehst du zuerst den
 aktuellen Stand. Auf breiten Bildschirmen findest du rechts daneben die
 passenden Einstellungen oder Details, auf dem Smartphone direkt darunter.
 
@@ -265,11 +265,12 @@ Nach dem Speichern siehst du den aktiven Wirkungsgrad und den Hinweis
 ### Bis zum Solarstrom
 
 Wähle **Bis zum Solarstrom** und unter **PV-Prognose für den Solarstart**
-eine Leistungsprognose aus `pv_forecast`. Die Planung schätzt aus dem
-Verbrauch der letzten 1 bis 15 Minuten, wie viel Energie bis zum PV-Start
-fehlt. Dafür muss die prognostizierte PV-Leistung den Verbrauch mindestens
-30 Minuten lang decken. Ohne passende Prognose oder gültige Messwerte
-wartet die Automatik.
+eine Leistungsprognose aus `pv_forecast`. Standardmäßig schätzt die Planung
+den Bedarf aus dem Verbrauch der letzten 1 bis 15 Minuten. Optional kannst
+du ein [saisonales Verbrauchsprofil](#verbrauchsprognose) verwenden.
+Der Solarstart ist der Beginn der ersten beiden aufeinanderfolgenden
+Viertelstunden, in denen die erwartete PV-Leistung den jeweiligen Bedarf
+deckt. Ohne passende PV-Prognose oder aktuelle Messwerte wartet die Automatik.
 
 - **Maximales Netzladeziel** begrenzt die errechnete Ladung.
 - **Mindestlademenge** erlaubt 0 kWh für den reinen Bedarf oder mindestens 0,5 kWh.
@@ -292,7 +293,57 @@ PV-Start ein passendes Fenster, wird keine teurere Zeit gewählt. Reicht die
 Ladung nicht aus, zeigt die Karte die erwartete Lücke. **Ladung läuft**
 erscheint erst, wenn der Speicher tatsächlich lädt.
 
-![Gespeicherte Bedarfsplanung mit Ladefenster von 01:00 bis 02:00 Uhr, Reichweite, erwartetem Solarstart und Laderegeln](docs/images/vue-laden-desktop-light-de.png)
+![Plan von 01:00 bis 02:00 Uhr mit Reichweite, Solarstart und Zugang zur Verbrauchsprognose unter den Laderegeln](docs/images/vue-laden-desktop-light-de.png)
+
+### Verbrauchsprognose
+
+Öffne **Laden → Verbrauchsprognose**. Beide Schalter sind anfangs aus.
+
+1. Mit **Verbrauch aufzeichnen** sammelt Home Assistant pro Speicher
+   Viertelstundenwerte. Das funktioniert auch bei geschlossenem Dashboard
+   und ausgeschalteter Netzladeautomatik.
+2. Unter **Vergleichstage** siehst du für die nächste Viertelstunde, welche
+   Tage passen und warum andere ausscheiden. Unter **Prognosegüte** kannst
+   du die saisonale Schätzung mit der Kurzzeitschätzung vergleichen.
+3. Aktiviere **Für Ladeplanung verwenden**, wenn neue Pläne bei **Bis zum
+   Solarstrom** das Profil nutzen sollen. Fehlen passende Daten für den
+   benötigten Zeitraum, bleibt es bei der Kurzzeitschätzung. Bereits
+   bestätigte Ladevorgänge behalten ihre Grenzen.
+
+**Welche Tage zählen?** Für den 15. November um 06:30 Uhr zählen nur
+Viertelstunden ab 06:30 Uhr im Umkreis von 21 Kalendertagen um den
+15. November, auch aus Vorjahren. Septemberwerte bleiben außen vor.
+Montag bis Freitag und Wochenenden werden getrennt ausgewertet. Für jede
+Viertelstunde braucht es mindestens drei passende Tage mit je mindestens
+12 Minuten Messzeit. Der Median begrenzt den Einfluss einzelner Spitzen.
+Bei 600 W ergibt sich für 15 Minuten ein Bedarf von 0,15 kWh.
+
+![Verbrauchsprognose mit 2,49 kWh Bedarf bis 07:15 Uhr, sechs Vergleichstagen, Messlücke und gestrichelter Prognose](docs/images/vue-verbrauchsprognose-desktop-light-de.png)
+
+Der Speicher erfasst den **Restbedarf nach direktem Solarverbrauch**. Bei
+leerem Speicher zählt der um die Batterieladung bereinigte Netzbezug.
+Unklare Zeiten, etwa während einer Entladesperre, bleiben als Lücken
+sichtbar. Echte Nullwerte zählen mit.
+
+Wähle eine Nacht, 7 oder 30 Nächte oder einen eigenen **Zeitraum**. Eine
+Nacht reicht von 12 Uhr am Vortag bis 12 Uhr am gewählten Datum in der
+Zeitzone von Home Assistant. Die Auswahl ändert den Ladeplan nicht.
+Die Abweichung ist die Prognose abzüglich des Messwerts für dieselbe
+Messzeit. Ein positiver Wert bedeutet eine Überschätzung. Die Prognosegüte
+vergleicht beide Verfahren nur dort, wo vor Beginn der Viertelstunde
+beide Schätzungen vorlagen und danach Messwerte erfasst wurden.
+
+- **Als PDF exportieren** öffnet die Druckansicht. Wähle im Druckdialog
+  „Als PDF sichern“. Öffne vorher **Werte als Tabelle**, um sie mit auszudrucken.
+- **CSV herunterladen** liefert je Viertelstunde Zeiten mit UTC-Versatz,
+  Prognosen, Messwert, Abweichung, gültige Minuten, Quelle und Datenqualität.
+  Beide Exporte entstehen lokal für den gewählten Zeitraum.
+
+Schaltest du **Verbrauch aufzeichnen** aus, endet auch die Nutzung für neue
+Pläne. Die Daten bleiben bis zu 24 Monate lokal einsehbar und exportierbar.
+Pausen werden nicht nachgetragen. **Historie löschen** entfernt nach
+Bestätigung alle Messwerte und gespeicherten Schätzungen dieses Speichers.
+Die Schalter bleiben dabei unverändert.
 
 ### Dynamisch laden
 

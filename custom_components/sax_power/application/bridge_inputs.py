@@ -6,6 +6,7 @@ import math
 from collections.abc import Mapping, Set
 from datetime import UTC, datetime, timedelta
 from datetime import time as dt_time
+from typing import Any
 
 from ..const import (
     BRIDGE_CHARGE_MIN_ENERGY_STEP_KWH,
@@ -43,6 +44,33 @@ def empty_battery_consumption_power(storage: object, meter: object) -> float | N
     # Charging has a negative sign, so the battery's own grid import
     # cancels out. Export contributes no uncovered demand.
     return max(0.0, meter + storage)
+
+
+def residual_demand(data: Mapping[str, Any], *, free: bool) -> tuple[float, str] | None:
+    """REQ-CONSUMPTION-HISTORY: only infer loads that SAX actually observes."""
+    if not free:
+        return None
+    storage = data.get("storage_power_active")
+    meter = data.get("smartmeter_power")
+    soc = data.get("soc")
+    if (
+        any(
+            isinstance(v, bool)
+            or not isinstance(v, int | float)
+            or not math.isfinite(v)
+            for v in (storage, meter, soc)
+        )
+        or not 0 <= soc <= 100
+    ):
+        return None
+    if soc == 0:
+        watts = empty_battery_consumption_power(storage, meter)
+        return (watts, "meter") if watts is not None else None
+    # Neither a charging battery nor a stationary battery with unmet grid
+    # demand proves that the household consumed zero.
+    if storage < 0 or (storage == 0 and meter > 0):
+        return None
+    return storage, "battery"
 
 
 def require_bridge_charge_min_energy_kwh(value: object) -> float:

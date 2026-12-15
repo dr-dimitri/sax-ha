@@ -377,6 +377,7 @@ test("compact device views retain readable controls and entities across availabl
   for (const tab of pages) {
     if (
       tab.path === "stromtarif" ||
+      tab.path === "verbrauchsprognose" ||
       tab.path === "tarifvergleich" ||
       tab.path === "laden"
     )
@@ -789,7 +790,7 @@ test("storage requires confirmation in both directions and cancellation keeps th
   }
 });
 
-test("one dashboard with four main tabs and two subpages, local assets and responsive screenshots", async ({
+test("one dashboard with four main tabs and three subpages, local assets and responsive screenshots", async ({
   page,
 }, testInfo) => {
   const panel = page.locator("sax-power-vue-panel");
@@ -852,8 +853,11 @@ test("one dashboard with four main tabs and two subpages, local assets and respo
       await expect(panel.locator(".device-details input")).toBeHidden();
     } else if (tab.path === "laden") {
       await expect(panel.locator(".electricity-charging")).toBeVisible();
+      await expect(panel.locator(".electricity-consumption")).toBeVisible();
       await expect(panel.locator(".electricity-pause")).toBeVisible();
       await expect(panel.locator(".electricity-price-card")).toHaveCount(0);
+    } else if (tab.path === "verbrauchsprognose") {
+      await expect(panel.locator(".consumption-settings input")).toHaveCount(2);
     } else if (tab.path === "ersparnis") {
       await expect(panel.locator(".status-card .status-metric")).toBeVisible();
     } else if (tab.path === "tarifvergleich") {

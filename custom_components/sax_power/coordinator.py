@@ -28,6 +28,7 @@ from .application.bridge_inputs import (
     empty_battery_consumption_power,
     require_bridge_charge_min_energy_kwh,
     require_bridge_charge_soc_buffer,
+    residual_demand,
 )
 from .application.bridge_session import BridgeChargeSession
 from .application.calibration import (
@@ -154,7 +155,9 @@ from .const import (
     SUN_IC_CONTROL_MODE_SETPOINT,
     SUN_IC_CONTROL_MODE_SMARTMETER,
     SUN_IC_MIN_WRITE_INTERVAL,
+    SWITCH_STATE_CONNECTED,
     SWITCH_STATE_LABELS,
+    SWITCH_STATE_ON,
     SWITCH_STATE_UNKNOWN_LABEL,
     UNKNOWN_LABEL,
 )
@@ -163,6 +166,7 @@ from .domain.charge_progress import (
     estimate_charge_progress,
     estimate_discharge_remaining_seconds,
 )
+from .domain.consumption import LoadProfile
 from .domain.discharge_forecast import MAX_OBSERVATION_MINUTES, DischargeForecast
 from .domain.economics_accounting import (
     EconomicsDelta,
@@ -220,6 +224,7 @@ from .domain.validation import clamp_int as _clamp_int
 from .domain.validation import round_half_up
 from .economics import SaxTariffProvider
 from .infrastructure.calibration_store import CalibrationStateStore
+from .infrastructure.consumption_store import ConsumptionStore
 from .infrastructure.control_store import (
     ControlConfig,
     ControlConfigLoadStatus,
@@ -486,6 +491,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # aktuelle Stand steht.
         self.options: Mapping[str, Any] = dict(options or {})
         self._bridge_session = BridgeChargeSession()
+        self.consumption = ConsumptionStore(hass, entry_id)
         self._bridge_charge_deadline: datetime | None = None
         self._tariff_charge_deadline: datetime | None = None
         self._price_charge_deadline: datetime | None = None
@@ -854,6 +860,8 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # Zeitabdeckung ausschließen.
             self._energy_last_ts = None
             self._invalidate_grid_energy_sample()
+            self.consumption.history.interrupt()
+            self.consumption.updated(dt_util.now())
             self._discharge_forecast.reset()
             self._empty_battery_consumption.reset()
             self._empty_battery_observation = {}
@@ -863,7 +871,10 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise
         self._accumulate_grid_energy(data)
         self._accumulate_energy(data)
+        new_sample = self._discharge_forecast_revision != self._high_sample_revision
         self._update_discharge_forecast(data)
+        if self.consumption.recording or self.consumption.history.rows:
+            self._record_consumption(data, new_sample)
         if self.bridge_charge_enabled:
             await self._pv_bridge_forecast.async_refresh()
 
@@ -1222,6 +1233,169 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._bridge_session.sync_configuration(configuration)
         return configuration
 
+    async def async_change_consumption(
+        self, revision: str, action: str, enabled: bool, confirmed: bool
+    ) -> None:
+        """REQ-CONSUMPTION-HISTORY: recording alone never commands the device."""
+        self._raise_if_shutdown()
+        previous = self.consumption.planning
+        await self.consumption.async_change(revision, action, enabled, confirmed)
+        if (
+            not self._shutdown_started
+            and self.bridge_charge_enabled
+            and (
+                previous != self.consumption.planning
+                or (previous and action == "clear")
+            )
+        ):
+            # REQ-CONSUMPTION-HISTORY: an in-flight first device ACK must not
+            # commit a superseded forecast. A confirmed charge keeps its basis.
+            session = self._bridge_session
+            if not session.started and session.completed_at is None:
+                session.reset("waiting_for_data")
+            self._async_schedule_month_control_change()
+
+    def seasonal_forecast(
+        self, now: datetime
+    ) -> tuple[LoadProfile | None, datetime | None]:
+        """Read only the existing PV cache. No forecast can replace fresh inputs."""
+        if (
+            not self.consumption.recording
+            or self.consumption.error
+            or not self.bridge_charge_enabled
+        ):
+            return None, None
+        intervals = self._pv_bridge_forecast.intervals(now)
+        if not intervals:
+            return None, None
+        return self.consumption.history.forecast(now, intervals)
+
+    def short_demand(self, data: Mapping[str, Any], now: datetime) -> float | None:
+        observation = (
+            self._empty_battery_observation
+            if data.get("soc") == 0 and self._empty_battery_observation
+            else data.get("discharge_forecast_attributes") or {}
+        )
+        if not self._timed_discharge_measurements_fresh():
+            return None
+        try:
+            observed = datetime.fromisoformat(str(observation.get("observed_at")))
+        except ValueError:
+            return None
+        watts = observation.get("average_discharge_w")
+        minutes = observation.get("observation_minutes")
+        if (
+            observed.tzinfo is None
+            or not 0 <= now.timestamp() - observed.timestamp() <= 5
+            or type(minutes) not in (int, float)
+            or not 1 <= minutes <= MAX_OBSERVATION_MINUTES
+            or isinstance(watts, bool)
+            or not isinstance(watts, int | float)
+            or not math.isfinite(watts)
+            or watts <= 0
+        ):
+            return None
+        return watts
+
+    def consumption_preview(self, now: datetime) -> dict[str, Any]:
+        """Explain the candidate without submitting it to the device policy."""
+        data = self.data or {}
+        live = self.short_demand(data, now) if not self._basic_read_failed else None
+        profile, solar = self.seasonal_forecast(now)
+        store = self.consumption
+        if not self.bridge_charge_enabled:
+            reason = "method"
+        elif live is None:
+            reason = "measurements"
+        elif not self._pv_bridge_forecast.intervals(now):
+            reason = "pv"
+        elif store.error:
+            reason = "storage"
+        elif not store.recording:
+            reason = "off"
+        elif profile is None:
+            reason = "learning"
+        elif solar is None:
+            reason = "pv"
+        else:
+            reason = "seasonal" if store.planning else "preview"
+        if profile is None and live is not None and self.bridge_charge_enabled:
+            solar = self._pv_bridge_forecast.pv_start(now, live)
+        if live is None:
+            solar = None
+        need = None
+        if solar is not None and live is not None:
+            need = (
+                profile.energy(now, solar)
+                if profile
+                else (solar.timestamp() - now.timestamp()) * live / 3600
+            ) / 1000
+        available = None
+        capacity, soc, floor = (
+            data.get(key)
+            for key in ("battery_capacity", "battery_soc", "battery_soc_min")
+        )
+        if (
+            not self._basic_read_failed
+            and self._timed_discharge_measurements_fresh()
+            and all(
+                type(v) in (float, int) and math.isfinite(v)
+                for v in (capacity, soc, floor)
+            )
+            and capacity > 0
+            and 0 <= floor <= soc <= 100
+        ):
+            available = (
+                capacity
+                * max(0, soc - max(floor, self.bridge_charge_soc_buffer))
+                / 100000
+            )
+        plan = self._bridge_session
+        return {
+            "reason": reason,
+            "solar": int(solar.timestamp()) if solar else None,
+            "need": need,
+            "available": available,
+            "grid": (
+                plan.attributes.get("charge_energy_kwh")
+                if plan.status in ("charging", "planned", "insufficient", "not_needed")
+                else None
+            ),
+            "live": live,
+            "projection": list(profile.watts) if profile and solar else [],
+        }
+
+    def _record_consumption(self, data: dict[str, Any], new_sample: bool) -> None:
+        store = self.consumption
+        now = dt_util.now()
+        if store.recording and not self._timed_discharge_measurements_fresh():
+            store.history.interrupt()
+        elif store.recording and new_sample:
+            sample = residual_demand(
+                data,
+                free=(
+                    self._high_sample_control_mode == SUN_IC_CONTROL_MODE_SMARTMETER
+                    and data.get("switch_state")
+                    in (SWITCH_STATE_CONNECTED, SWITCH_STATE_ON)
+                    and not self._cell_calibration_active
+                    and not self._sun_charge_timed_discharge
+                ),
+            )
+            if sample is None:
+                store.history.interrupt()
+            else:
+                store.history.observe(
+                    now.timestamp(), *sample, READ_BLOCK_EXT_HIGH_MAX_AGE
+                )
+            live = self.short_demand(data, now)
+            profile, solar = self.seasonal_forecast(now)
+            if profile is None and self.bridge_charge_enabled and live is not None:
+                solar = self._pv_bridge_forecast.pv_start(now, live)
+            store.history.predict(
+                now.timestamp(), live, int(solar.timestamp()) if solar else None
+            )
+        store.updated(now)
+
     def _prepare_bridge_charge(
         self, data: dict[str, Any], now: datetime
     ) -> bool | None:
@@ -1259,10 +1433,16 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ):
             session.wait_for_data(now, "consumption_missing", data=completion_data)
             return False
-        pv_start = self._pv_bridge_forecast.pv_start(
-            now,
-            average_power,
-        )
+        profile = None
+        if session.started and session.profile is not None:
+            profile = session.profile
+            pv_start = profile.solar_start(
+                now, self._pv_bridge_forecast.intervals(now), average_power
+            )
+        elif not retain_observation and self.consumption.planning:
+            profile, pv_start = self.seasonal_forecast(now)
+        if profile is None:
+            pv_start = self._pv_bridge_forecast.pv_start(now, average_power)
         if pv_start is None:
             session.wait_for_data(now, "pv_start_missing", data=completion_data)
             return False
@@ -1308,6 +1488,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             fingerprint=fingerprint,
             minimum_charge_energy_wh=round(self.bridge_charge_min_energy_kwh * 1000),
             soc_buffer=self.bridge_charge_soc_buffer,
+            profile=profile,
         )
 
     def _update_discharge_forecast(self, data: dict[str, Any]) -> None:
@@ -1327,7 +1508,9 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         elif self._discharge_forecast_revision != self._high_sample_revision:
             self._discharge_forecast_revision = self._high_sample_revision
             observed_at = dt_util.utcnow()
-            if data.get("soc") == 0 and self.bridge_charge_enabled:
+            if data.get("soc") == 0 and (
+                self.bridge_charge_enabled or self.consumption.recording
+            ):
                 self._empty_battery_consumption.update(
                     time=sample_time,
                     power=empty_battery_consumption_power(
@@ -4392,6 +4575,19 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
 
     def _bridge_charge_forecast_available(self) -> bool:
+        if self._bridge_session.plan is None:
+            return False
+        profile = self._bridge_session.profile
+        if profile is not None:
+            now = dt_util.utcnow()
+            return (
+                profile.solar_start(
+                    now,
+                    self._pv_bridge_forecast.intervals(now),
+                    self._bridge_session.attributes.get("average_discharge_w"),
+                )
+                is not None
+            )
         return (
             self._pv_bridge_forecast.pv_start(
                 dt_util.utcnow(),
@@ -7498,6 +7694,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self._month_control_task is not None:
             await self._month_control_task
         await self.price_planner.async_flush_cycle_state()
+        await self.consumption.async_shutdown()
         await self._async_flush_energy_state()
         await self._async_flush_economics_state()
         await self._async_flush_control_state()

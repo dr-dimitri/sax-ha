@@ -3,7 +3,7 @@ import { useId } from "vue";
 import DashboardIcon from "./DashboardIcon.vue";
 
 defineProps<{
-  icon: "battery" | "sun" | "tariff" | "balance";
+  icon: "battery" | "sun" | "tariff" | "balance" | "chart";
   title: string;
 }>();
 const id = useId();
@@ -244,7 +244,7 @@ const id = useId();
 .status-link > svg:last-child {
   color: var(--sax-muted);
 }
-:is(.status-card, .rule-footer) .status-switch {
+:is(.status-card, .rule-footer, .consumption-settings) .status-switch {
   padding: 0;
   margin: 0;
   display: flex;
@@ -259,7 +259,9 @@ const id = useId();
 .status-switch .entity-control__feedback:empty {
   display: none;
 }
-:is(.status-card, .rule-footer) .status-switch input[type="checkbox"] {
+:is(.status-card, .rule-footer, .consumption-settings)
+  .status-switch
+  input[type="checkbox"] {
   flex: none;
   appearance: none;
   position: relative;
@@ -273,10 +275,14 @@ const id = useId();
   background: var(--sax-muted, #556b70);
   cursor: pointer;
 }
-:is(.status-card, .rule-footer) .status-switch input:checked {
+:is(.status-card, .rule-footer, .consumption-settings)
+  .status-switch
+  input:checked {
   background: #007460;
 }
-:is(.status-card, .rule-footer) .status-switch input:disabled {
+:is(.status-card, .rule-footer, .consumption-settings)
+  .status-switch
+  input:disabled {
   opacity: 0.65;
   cursor: default;
 }

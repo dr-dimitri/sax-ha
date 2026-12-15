@@ -1,0 +1,242 @@
+.consumption-view {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+.consumption-heading,
+.consumption-info,
+.consumption-actions,
+.consumption-range,
+.consumption-settings form {
+  display: flex;
+  align-items: center;
+  gap: 8px 18px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.consumption-view > .consumption-heading {
+  margin-block: -10px -8px;
+}
+.consumption-view :is(button, input[type="date"]),
+.consumption-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 11px;
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 550;
+  background: var(--sax-surface);
+  color: var(--sax-green);
+  border: 1px solid var(--sax-border);
+  cursor: pointer;
+  gap: 7px;
+  text-decoration: none;
+}
+.consumption-view button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sax-green) 8%, var(--sax-surface));
+}
+.consumption-view button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.consumption-view .consumption-back,
+.consumption-view .consumption-refresh,
+.consumption-info button {
+  background: none;
+  border: 0;
+  padding: 4px;
+}
+.consumption-back svg {
+  transform: rotate(180deg);
+}
+.consumption-view .consumption-progress:empty {
+  display: none;
+}
+.consumption-view .consumption-progress {
+  margin: 0;
+  color: var(--sax-green);
+}
+.consumption-view .consumption-error,
+.consumption-view .consumption-delete {
+  color: var(--error-color, #b53232);
+}
+.consumption-view .consumption-settings,
+.consumption-analysis {
+  padding: clamp(16px, 2.4cqw, 26px);
+}
+.consumption-view .card-heading {
+  margin: 0;
+  min-height: 44px;
+}
+.consumption-settings .status-switch {
+  justify-content: space-between;
+  margin-top: 8px;
+  cursor: pointer;
+  font-size: 16px;
+}
+.consumption-settings p,
+.consumption-report p {
+  margin: 4px 0 12px;
+  color: var(--sax-muted);
+}
+.consumption-settings .status-switch + p {
+  margin-top: -2px;
+}
+.consumption-info {
+  border-top: 1px solid var(--sax-border);
+  padding-top: 6px;
+  align-items: flex-start;
+}
+.consumption-info details {
+  min-width: 0;
+  flex: 1;
+}
+.consumption-info details[open] {
+  flex-basis: 100%;
+}
+.consumption-view summary {
+  font-weight: 550;
+  color: var(--sax-green);
+  padding: 12px 0;
+  cursor: pointer;
+  min-height: 44px;
+}
+.consumption-info button {
+  font-weight: 400;
+  color: var(--sax-muted);
+}
+.consumption-settings dialog {
+  background: var(--sax-surface);
+  border: 1px solid var(--sax-border);
+  color: inherit;
+  border-radius: var(--sax-radius);
+  max-width: min(430px, 90%);
+  padding: 24px;
+}
+.consumption-settings dialog::backdrop {
+  background: #071d2480;
+}
+.consumption-view .consumption-periods {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.consumption-periods button {
+  border: 0;
+  color: inherit;
+}
+.consumption-view .consumption-periods button[aria-pressed="true"],
+.consumption-view .consumption-periods button[aria-pressed="true"]:hover {
+  color: white;
+  background: #007460;
+}
+.consumption-range {
+  margin: 12px 0;
+  justify-content: flex-start;
+  align-items: flex-end;
+}
+.consumption-range label {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 138px;
+  max-width: 230px;
+}
+.consumption-range input[type="date"] {
+  min-width: 0;
+  color: inherit;
+  width: 100%;
+  padding-inline: 8px;
+}
+.consumption-report h3 {
+  margin: 14px 0 4px;
+  font-size: 16px;
+  font-weight: 550;
+}
+.consumption-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  border-radius: 14px;
+  padding: 16px 20px;
+  gap: 12px;
+  background: color-mix(in srgb, var(--sax-green) 6%, var(--sax-surface));
+  font-size: 14px;
+}
+.consumption-stats dt {
+  color: var(--sax-muted);
+}
+.consumption-stats dd {
+  margin: 4px 0 0;
+  font-size: clamp(17px, 2cqw, 22px);
+  letter-spacing: -0.02em;
+  font-weight: 550;
+}
+.consumption-report > details {
+  border-top: 1px solid var(--sax-border);
+}
+.consumption-report .print-only {
+  display: none;
+}
+.consumption-scroll {
+  overflow: auto;
+  max-height: 410px;
+}
+.consumption-report table {
+  border-collapse: collapse;
+  white-space: nowrap;
+  font-size: 14px;
+  width: 100%;
+}
+.consumption-report :is(td, th) {
+  border-bottom: 1px solid var(--sax-border);
+  text-align: right;
+  padding: 8px;
+}
+.consumption-report th {
+  font-weight: 550;
+}
+.consumption-report th:first-child {
+  text-align: left;
+}
+.consumption-report thead {
+  position: sticky;
+  top: 0;
+  background: var(--sax-surface);
+  color: var(--sax-muted);
+}
+.consumption-actions {
+  margin-top: 8px;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@container sax-content (max-width: 610px) {
+  .consumption-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 14px;
+  }
+  .consumption-periods {
+    width: 100%;
+  }
+  .consumption-periods button {
+    flex: 1 auto;
+    padding-inline: 5px;
+    font-size: 14px;
+  }
+  .consumption-actions button {
+    width: 100%;
+  }
+  .consumption-settings .status-switch {
+    font-size: 15px;
+  }
+}
+@container sax-content (max-width: 380px) {
+  .consumption-view .consumption-periods {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}

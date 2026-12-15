@@ -1,0 +1,98 @@
+@page {
+  size: A4;
+  margin: 14mm;
+  @bottom-right {
+    content: counter(page) " / " counter(pages);
+    font:
+      9pt system-ui,
+      sans-serif;
+    color: #445860;
+  }
+}
+body {
+  font:
+    10pt/1.45 system-ui,
+    sans-serif;
+  color: #142f33;
+  --sax-green: #007460;
+  --forecast: #7550ce;
+  --sunrise: #ce7900;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+h1 {
+  font-size: 20pt;
+  line-height: 1.2;
+  color: var(--sax-green);
+  margin: 0;
+}
+h3 {
+  font-size: 13pt;
+  margin-top: 1em;
+}
+.consumption-legend {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.consumption-legend i {
+  display: inline-block;
+  width: 20px;
+  border-top: 3px solid var(--sax-green);
+  margin: 0 6px 3px 0;
+}
+.consumption-legend span:nth-child(2) i {
+  border-top: 3px dashed var(--forecast);
+}
+.consumption-legend span:nth-child(3) i {
+  border-color: var(--sunrise);
+}
+.consumption-plot svg {
+  display: block;
+  max-height: 60mm;
+}
+.consumption-chart,
+.consumption-stats,
+.consumption-quality,
+tr {
+  break-inside: avoid;
+}
+.consumption-stats {
+  display: flex;
+  gap: 4mm;
+  flex-wrap: wrap;
+  background: #eef9f5;
+  padding: 3mm;
+}
+.consumption-stats div {
+  flex: 1;
+  white-space: nowrap;
+}
+dd {
+  font-size: 12pt;
+  font-weight: 600;
+  margin: 0;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+th,
+td {
+  text-align: right;
+  border-bottom: 1px solid #d5e0e0;
+  padding: 1.5mm 1mm;
+  font-size: 9pt;
+}
+th:first-child {
+  text-align: left;
+}
+thead {
+  display: table-header-group;
+}
+small {
+  display: block;
+}
+.consumption-values h3 {
+  break-after: avoid;
+}

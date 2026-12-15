@@ -9,6 +9,12 @@ export const pages = [
   { path: "allgemein", de: "Übersicht", en: "Overview" },
   { path: "laden", de: "Laden", en: "Charging" },
   {
+    path: "verbrauchsprognose",
+    de: "Verbrauchsprognose",
+    en: "Consumption forecast",
+    parent: "laden",
+  },
+  {
     path: "netzdienliches-laden",
     de: "Ladepause",
     en: "Charging pause",

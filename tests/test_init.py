@@ -330,6 +330,7 @@ async def test_failed_first_refresh_closes_unpublished_resources(hass) -> None:
     client.connect = AsyncMock(return_value=True)
     client.close = MagicMock()
     coordinator = MagicMock()
+    coordinator.consumption.async_load = AsyncMock()
     coordinator.async_load_calibration_state = AsyncMock()
     coordinator.async_load_energy_state = AsyncMock()
     coordinator.async_load_economics_state = AsyncMock()

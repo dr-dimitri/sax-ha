@@ -591,7 +591,142 @@ states["sensor.demo_remaining_forecast_alternative"] = {
     unit_of_measurement: "Wh",
   },
 };
+const historySettings = {
+  revision: "0",
+  recording: query.has("consumption"),
+  planning: query.has("consumption"),
+  has_history: query.has("consumption"),
+  can_edit: !query.has("read-only"),
+  error: false,
+};
+function consumptionFixture(request) {
+  const now = Date.parse("2026-11-15T04:00:00+01:00") / 1000;
+  const solar = now + 13 * 900;
+  const days =
+    request.days ??
+    (Date.parse(request.end_date) - Date.parse(request.start_date)) / 86400000 +
+      1;
+  const endDate = request.end_date ?? "2026-11-15";
+  const nights = [],
+    rows = [];
+  const season = (i) =>
+    Math.round(
+      390 +
+        55 * Math.cos(i * 0.51) +
+        80 * Math.sin(i * 0.27) +
+        910 * Math.exp(-(((i - 28) / 6) ** 2)) +
+        520 * Math.exp(-(((i - 38) / 4) ** 2)) +
+        970 * Math.exp(-(((i - 75) / 4) ** 2)),
+    );
+  if (!(days > 0 && days < 734) || endDate > "2026-11-15")
+    throw { code: "invalid_format" };
+  for (let n = days - 1; n >= 0; n--) {
+    const end = Date.parse(endDate + "T12:00:00+01:00") / 1000 - n * 86400;
+    const start = end - 86400;
+    nights.push({
+      start,
+      end,
+      date: new Date(end * 1000).toISOString().slice(0, 10),
+    });
+    if (!historySettings.has_history) continue;
+    for (let i = 0; i < 96; i++) {
+      const stamp = start + i * 900;
+      if (stamp >= now || (i >= 42 && i <= 44 && n % 3 === 0)) continue;
+      const actual = Math.round(
+        (season(i) +
+          72 * Math.cos(i) +
+          118 * Math.sin(i * 0.39) +
+          500 * Math.exp(-(((i - 25) / 2) ** 2))) *
+          (1 + Math.sin(n) * 0.21),
+      );
+      rows.push([
+        stamp,
+        900,
+        actual / 4,
+        "battery",
+        stamp - 2,
+        season(i - 3),
+        season(i),
+        start + 77 * 900,
+      ]);
+    }
+  }
+  const active = historySettings.recording && historySettings.has_history;
+  const projection = active
+    ? Array.from({ length: 15 }, (_, i) => season(i + 64))
+    : [];
+  const preview = active
+    ? {
+        reason: historySettings.planning ? "seasonal" : "preview",
+        solar,
+        need: projection.slice(0, 13).reduce((a, b) => a + b) / 4000,
+        available: 1.04,
+        grid: 1.1,
+        live: 400,
+        projection,
+      }
+    : {
+        reason: historySettings.recording ? "learning" : "off",
+        solar: null,
+        need: null,
+        available: 1.04,
+        grid: null,
+        live: null,
+        projection,
+      };
+  return {
+    ...historySettings,
+    bounds: { min: "2024-11-15", max: "2026-11-15" },
+    now,
+    zone: "Europe/Berlin",
+    nights,
+    rows,
+    preview,
+    comparison: {
+      start: now + 900,
+      watts: active ? projection[1] : null,
+      used: historySettings.has_history
+        ? [
+            "2026-10-25",
+            "2026-10-31",
+            "2026-11-01",
+            "2026-11-07",
+            "2026-11-08",
+            "2026-11-14",
+          ]
+        : [],
+      excluded: historySettings.has_history
+        ? {
+            coverage: ["2025-11-15"],
+            weekday: ["2026-11-13"],
+            season: ["2026-09-15"],
+          }
+        : {},
+    },
+  };
+}
 async function callWS(request) {
+  if (request.type.startsWith("sax_power/dashboard/consumption/")) {
+    if (request.type.endsWith("/get")) return consumptionFixture(request);
+    panel.dataset.consumptionChanges = String(
+      Number(panel.dataset.consumptionChanges ?? 0) + 1,
+    );
+    await waitForActionRelease();
+    if (
+      rejectNext ||
+      historySettings.revision !== request.revision ||
+      !historySettings.can_edit
+    ) {
+      rejectNext = false;
+      throw { code: "failed" };
+    }
+    if (request.action === "clear" && request.confirmed)
+      historySettings.has_history = false;
+    else historySettings[request.action] = request.enabled;
+    if (!historySettings.recording) historySettings.planning = false;
+    historySettings.revision = String(Number(historySettings.revision) + 1);
+    return;
+  }
   if (request.type.startsWith("sax_power/dashboard/tariff_comparison/")) {
     const key = `sax-demo-tariff-comparison:${request.entry_id}`;
     const read = () =>

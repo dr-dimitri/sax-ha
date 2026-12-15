@@ -15,6 +15,7 @@ export default defineConfig({
     {
       name: "webkit-light-de",
       testMatch: [
+        "consumption.spec.ts",
         "tariff-comparison.spec.ts",
         "tariff-editor.spec.ts",
         "fixed-time-charging.spec.ts",
@@ -32,6 +33,7 @@ export default defineConfig({
     {
       name: "webkit-light-en",
       testMatch: [
+        "consumption.spec.ts",
         "tariff-comparison.spec.ts",
         "number-input.spec.ts",
         "fixed-time-charging.spec.ts",

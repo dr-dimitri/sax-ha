@@ -19,6 +19,7 @@ from .const import (
     CONF_BRIDGE_CHARGE_ENABLED,
     CONF_ECONOMICS_TARIFF_TYPE,
     CONF_FIXED_TIME_CHARGE_ENABLED,
+    CONF_INTERNAL_PV_FORECAST,
     CONF_PV_FORECAST_SENSOR,
     CONF_TIMED_CHARGE_ENABLED,
     DATA_COORDINATOR,
@@ -207,7 +208,9 @@ class SaxPowerBridgeChargeSwitch(SaxPowerConfigEntity, SwitchEntity):
     @property
     def _configuration_error(self) -> str | None:
         options = self._entry.options
-        if not options.get(CONF_PV_FORECAST_SENSOR):
+        if options.get(CONF_INTERNAL_PV_FORECAST) is not True and not options.get(
+            CONF_PV_FORECAST_SENSOR
+        ):
             return "bridge_pv_start_required"
         if options.get(CONF_ECONOMICS_TARIFF_TYPE) != TariffType.TIME_OF_USE.value:
             return "bridge_tariff_required"

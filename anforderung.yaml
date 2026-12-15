@@ -53,6 +53,7 @@
 # REQ-GRID-ENERGY                 done       Gesamten Netzbezug und gesamte Einspeisung als persistente kWh-Zähler erfassen
 # REQ-DISCHARGE-FORECAST          done       Entladezeitpunkt aus 1 bis 15 Minuten gemessener Entladeleistung schätzen
 # REQ-CONSUMPTION-HISTORY         done       Verbrauch saisonal auswerten, exportieren und optional bis zum Solarstart einplanen (#323)
+# REQ-PV-FORECAST                done       Interne PV-Prognose und externe Sensoren für Netzladung, Solarstart und Ladepause
 # REQ-BRIDGE-CHARGE              done       Verbrauchsabhängige Niedertarifladung zur Überbrückung bis zum PV-Start
 # REQ-DIAGNOSTICS                 done       Diagnose-Download mit Lade-/Tarifkonfiguration und Laufzeitzustand, IP redigiert
 # REQ-DYNAMIC-PRICE-CHARGE        done       Preisoptimiertes Laden aus dem Netz nach dynamischem Strompreis (+ PV-Prognose)
@@ -166,6 +167,51 @@ requirement_consumption_history:
     - "Die Aufzeichnung löst keine zusätzliche Geräteabfrage aus. Neustart, Aufbewahrung, bestätigtes Löschen, Speicherfehler, Gerätegrenzen und Lese- und Steuerrechte sind geprüft."
     - "Eine, sieben, 30 Nächte und freie Zeiträume unterstützen Deutsch und Englisch, helle und dunkle Darstellung, schmale Bildschirme sowie Tastaturbedienung."
     - "Die Druckansicht enthält Zeitraum, Stand, Kurven, Legende, Kennzahlen, Abdeckung und optional die geöffnete Tabelle. UTF-8-CSV enthält je Viertelstunde Zeitgrenzen mit UTC-Versatz, Prognosezeitpunkt, Methode, kWh-Werte, Abweichung, gültige Minuten, Quelle und Qualität. Fehlende Werte bleiben leer."
+
+# ==============================================================================
+# ANFORDERUNG: PV-PROGNOSE
+# ==============================================================================
+requirement_pv_forecast:
+  id: REQ-PV-FORECAST
+  title: "PV-Ertrag intern berechnen oder externe Sensoren verwenden"
+  status: done
+  description: >
+    Im Hauptreiter PV-Prognose (pv-prognose, PV forecast) wählen Administratoren
+    pro Config Entry zwischen interner Prognose und externen Energiesensoren.
+    Voreinstellung ist die bisherige externe Auswahl. Erst Übernehmen speichert
+    den aktiven Entwurf samt Modus. Die jeweils inaktiven Einstellungen bleiben
+    beim Quellenwechsel, bei Tarifänderungen und nach einem Neustart erhalten.
+
+    Die interne Prognose verwendet das Berechnungsmodell von pv-forecast-ha
+    für heute und morgen am HA-Standort. Der Coordinator ruft bei Aktivierung
+    und alle 30 Minuten, spätestens zum lokalen Tageswechsel, die
+    Einstrahlung auf die geneigte Fläche und
+    die Lufttemperatur bei Open-Meteo ab. Gleiche Neigungen und Ausrichtungen
+    teilen einen Abruf. Der Editor erklärt vor der Aktivierung die Übertragung
+    der Standortkoordinaten und Dachwinkel. Externe Quellen benötigen keinen
+    Wetterabruf durch SAX.
+
+    Je Dachfläche gilt die installierte Leistung in kWp mal Einstrahlung in
+    W/m² geteilt durch 1000, korrigiert um −0,35 % je Kelvin über 25 °C
+    und multipliziert mit dem Systemwirkungsgrad. Die Summe aller Dachflächen
+    wird am optionalen gemeinsamen AC-Limit begrenzt. Die Stundenmittelwerte
+    gelten jeweils für die vorangegangene Stunde. Der lokale Tageswechsel,
+    Zeitumstellungen und angebrochene Stunden werden bei der Berechnung in
+    UTC berücksichtigt.
+
+    Die Ladepause prüft den heute verbleibenden Ertrag. Smart verwendet
+    den anrechenbaren Anteil der morgigen Energie. Bis zum Solarstrom nutzt
+    die interne Leistungskurve in Viertelstunden oder die Zeitreihe der
+    externen PV-Forecast-Anlage. Neue externe Auswahlen im PV-Reiter prüfen
+    getrennt die Sensoren für diese drei Zwecke. Bei interner Prognose
+    verweisen die anderen Editoren auf die gemeinsame Quelle.
+  acceptance_criteria:
+    - "Statuskarte und Eingaben verwenden das Dashboard-Layout auf Desktop und Smartphone in Deutsch und Englisch. Die interne Ansicht zeigt Ertrag heute, Restertrag, Ertrag morgen, aktuelle Schätzung, nächste Stunde und die wählbare Tageskurve mit Stundentabelle."
+    - "Eine bis 16 eindeutig benannte Dachflächen, Leistung, Kompasswinkel, Neigung, Wirkungsgrad und optionales AC-Limit werden zusammen validiert. Ungültige Eingaben ändern keine Einstellungen."
+    - "Externe Quellen sind Energiesensoren in Wh, kWh oder MWh. Eigene SAX-Sensoren sind ausgeschlossen. Bei aktiver Solarstartregel ist extern eine zugeordnete pv_forecast-Anlage erforderlich."
+    - "Fehlende oder ungültige Stunden bleiben Lücken. Ein fehlgeschlagener Abruf oder mehr als eine Stunde alte Daten liefern keine interne Prognose. 0 kWh ist gültig. Es gibt keinen Rückgriff auf die inaktive Quelle."
+    - "Der WebSocket prüft Leserechte, Administratorrechte und Revision. Der Wechsel bestätigt die Softwareeinstellung ohne Warten auf Modbus. Der gemeinsame Worker verarbeitet den letzten Stand unter den Gerätesperren."
+    - "Fehler erhalten den Entwurf, doppelte Aufrufe sind gesperrt und laufende Änderungen sind zugänglich erkennbar. Verspätete Ergebnisse anderer Quellen bleiben wirkungslos. Beim Entladen enden Timer und Tasks."
 
 # ==============================================================================
 # ANFORDERUNG: VERBRAUCHSABHÄNGIGE NETZLADUNG BIS PV-START
@@ -283,10 +329,10 @@ requirement_bridge_charge:
     application/bridge_inputs.py adaptiert die lokalen Tarifabschnitte unter
     Beachtung der aktiven Monate auf UTC-Intervalle.
 
-    PV-Quelle ist der bereits ausgewählte CONF_PV_FORECAST_SENSOR aus der
-    Integration pv_forecast. Die separate Heute-Quelle der netzdienlichen
-    Ladepause bleibt davon unabhängig; beide Auswahlen werden beim Speichern
-    und erneuten Öffnen der Optionen erhalten. Der Konfigurationseintrag der
+    Die interne PV-Prognose nach REQ-PV-FORECAST liefert die mittlere
+    Leistung der vollständigen künftigen Viertelstunden direkt. Extern
+    identifiziert CONF_PV_FORECAST_SENSOR die Anlage aus pv_forecast.
+    Die Auswahl für die Ladepause bleibt getrennt. Der Konfigurationseintrag der
     PV-Anlage wird über die Entity Registry zugeordnet.
     Der Service pv_forecast.get_forecast liefert
     die validierte Gesamtanlagen-Zeitreihe in 15-Minuten-Intervallen mit
@@ -1944,16 +1990,16 @@ requirement_grid_serving_charge:
     werden auch aus älteren Versionen restaurierte Dezimalwerte migriert.
     0 kWh deaktiviert die Zusatzbedingung vollständig und erhält damit das
     bisherige statische Verhalten für Bestandsinstallationen. Bei einem
-    Wert > 0 verwendet die Ladepause ausschließlich den im Options Flow
-    gewählten CONF_GRID_SERVING_PV_FORECAST_SENSOR: den heute noch erwarteten
-    PV-Ertrag. SaxPricePlanner.grid_serving_forecast_kwh liest dessen Zustand;
+    Wert > 0 verwendet die Ladepause den heute noch erwarteten Ertrag aus
+    REQ-PV-FORECAST. Im externen Modus liest SaxPricePlanner.grid_serving_forecast_kwh
+    ausschließlich den Zustand von CONF_GRID_SERVING_PV_FORECAST_SENSOR.
     domain.forecast.normalize_energy_kwh normalisiert endliche Zahlen aus
     Wh/kWh/MWh auf kWh. Eine fehlende Einheit bleibt aus Kompatibilität
     als kWh interpretierbar; Wahrheitswerte, fremde Einheiten (z. B. W)
     sowie ein Überlauf bei der Umrechnung ergeben keine gültige Prognose.
     Der Vergleich nutzt den rohen normalisierten Wert ohne
     CONF_PV_FORECAST_FACTOR; dieser Faktor gehört nur zur Smart-Bedarfsrechnung
-    mit der separaten Morgen-Quelle CONF_PV_FORECAST_SENSOR.
+    mit dem morgigen Ertrag aus der internen oder externen Prognose.
     Nur forecast >= Mindestwert gibt die prognoseabhängige Ladepause frei.
     Eine fehlende Auswahl, eine nicht vorhandene Entity sowie
     unknown/unavailable/leere/nichtnumerische oder nicht endliche Zustände
@@ -1962,9 +2008,9 @@ requirement_grid_serving_charge:
 
     Migration (Issue #216): Die bisher gespeicherte Auswahl
     CONF_PV_FORECAST_SENSOR bleibt unverändert als Morgen-Quelle für Smart
-    erhalten. Sie wird nicht als Heute-Quelle übernommen. Bei Mindestwert
-    > 0 benötigt die Ladepause eine ausdrückliche Auswahl im neuen Feld;
-    im aktiven Zeitfenster meldet sie bis dahin
+    erhalten. Sie wird nicht als Heute-Quelle übernommen. Bei einem Mindestwert
+    über 0 benötigt die Ladepause im externen Modus eine ausdrückliche Auswahl.
+    Im aktiven Zeitfenster meldet sie bis dahin
     "PV-Prognose für heute auswählen". 0 kWh lässt das statische Verhalten
     unverändert. Beide Auswahlen bleiben unabhängig, auch nach Neustarts.
     Der Prognosesensor im Dashboard zeigt nur die Heute-Quelle; sein Datum
@@ -2999,7 +3045,8 @@ requirement_dynamic_price_charge:
        Strompreis-Sensors, optionales Attribut-Override, Preis-Einheit
        (automatisch/EUR/ct), optionaler PV-Prognose-Sensor für morgen und
        dessen nutzbarer Anteil in Prozent. Die Heute-Quelle der Ladepause
-       ist ein separates Feld. Keine YAML-Konfiguration. Bewusst KEIN
+       ist ein separates Feld. Bei interner Prognose entfallen beide
+       Sensorfelder und der einstellbare Anteil bleibt erhalten. Keine YAML-Konfiguration. Bewusst KEIN
        eigenes Feld für die Strategie (bis einschließlich Version mit
        CONF_PRICE_STRATEGY vorhanden, seither entfernt): Ein dort
        hinterlegter Wert hätte ohnehin nur bis zum ersten gespeicherten
@@ -3179,12 +3226,13 @@ requirement_vue_dashboard:
     SAX Power aus. Der Seitenleisten- und UI-Name trägt keinen Vue- oder
     Vorschauzusatz; der bestehende Pfad sax-power-vue bleibt kompatibel.
     Die Hauptnavigation zeigt Übersicht (allgemein, Overview), Laden
-    (laden, Charging), Tarif (stromtarif, Tariff) und Bilanz (ersparnis,
+    (laden, Charging), PV-Prognose (pv-prognose, PV forecast),
+    Tarif (stromtarif, Tariff) und Bilanz (ersparnis,
     Savings). Laden öffnet die Unterseiten Verbrauchsprognose
     (verbrauchsprognose, Consumption forecast) und Ladepause
     (netzdienliches-laden, Charging pause). Tarif verlinkt zum Tarifvergleich
     (tarifvergleich, Tariff comparison). Auf Unterseiten bleibt der
-    zugehörige Hauptbereich markiert. Alle sieben Pfade sind direkt erreichbar.
+    zugehörige Hauptbereich markiert. Alle acht Pfade sind direkt erreichbar.
     Der Tarifzugang bleibt unabhängig vom Zustand der Ladeautomatik sichtbar.
     Der gespeicherte Tariftyp bestimmt den Inhalt von Stromtarif, auch bei
     ausgeschalteter Netzladung. Die bisherigen Routen dynamisches-laden und
@@ -3195,15 +3243,16 @@ requirement_vue_dashboard:
     Die gerätebezogenen Ansichten zeigen die vorhandenen Entitäten und
     Bedienfunktionen. Die gemeinsame Datenanbindung ist in
     REQ-VUE-ENTITY-BINDING beschrieben, die Ansichten in REQ-VUE-GENERAL,
-    REQ-VUE-CHARGING, REQ-VUE-ELECTRICITY-TARIFF und REQ-VUE-SAVINGS.
+    REQ-VUE-CHARGING, REQ-PV-FORECAST, REQ-VUE-ELECTRICITY-TARIFF und REQ-VUE-SAVINGS.
     REQ-VUE-TARIFF-COMPARISON beschreibt den lokalen Tarifvergleich.
     REQ-VUE-PARITY sichert die HA-Anbindung und Auslieferung ab.
 
-    Die äußeren Karten auf allen sieben Seiten übernehmen Rahmen, Ecken,
+    Die äußeren Karten auf allen acht Seiten übernehmen Rahmen, Ecken,
     Hintergrund und Schatten der Übersicht aus dem HA-Theme. Die Ansichten
-    Laden, Verbrauchsprognose, Ladepause, Tarif und Bilanz beginnen mit einer einheitlichen
-    Statuskarte. Auf den ersten Blick stehen Ladezustand bzw. Ladefenster,
-    Pausenstatus, Bezugspreis oder Netto-Ersparnis für den gewählten Zeitraum
+    Laden, Verbrauchsprognose, Ladepause, PV-Prognose, Tarif und Bilanz
+    beginnen mit einer einheitlichen Statuskarte. Auf den ersten Blick
+    stehen Ladezustand bzw. Ladefenster,
+    Pausenstatus, PV-Ertrag, Bezugspreis oder Netto-Ersparnis für den gewählten Zeitraum
     im Vordergrund. Ergänzende Werte und die zugehörigen Regeln oder Details
     folgen. Die Bereichsüberschrift bleibt als zugängliches Fokusziel erhalten.
     Die Statuskarten verwenden wie die Speicherkarte einen farbigen Verlauf.
@@ -3280,7 +3329,7 @@ requirement_vue_dashboard:
        Batterieintegration betriebsbereit; fremde Panels werden nicht entfernt."
     - "Alte Dashboard-Options-Werte deaktivieren das Panel nicht und erzeugen
        keine zusätzliche Geräteaktion."
-    - "Die sieben Unterpfade funktionieren bei Navigation, direktem Einstieg
+    - "Die acht Unterpfade funktionieren bei Navigation, direktem Einstieg
        und Browser-Zurück; Mount/Unmount räumt Frontend-Listener auf."
     - "Ein Browsertest mit unterschiedlichen Karten- und Trennlinienfarben
        prüft Rahmen, Schatten und Symbole der Folgeseiten gegen die Übersicht
@@ -3516,29 +3565,23 @@ requirement_vue_general:
     sich direkt dort öffnen und klappt nach erfolgreichem Übernehmen ein.
     Bei ausstehender Antwort, ungültiger Eingabe oder einem Fehler bleibt
     der Entwurf sichtbar. Die Anzeige der Grenze folgt dem bestätigten
-    HA-Zustand. Die Karten für Strompreis
-    (sensor.economics_current_import_price), Speicherstatus und Bilanz heute
-    führen zu Tarif, Laden und Bilanz. Die Statuskarte nutzt denselben Platz
-    wie die anderen Direktlinks. Oben steht die gemessene Tätigkeit des
-    Speichers, darunter der Tagesausblick oder der aktuelle Grund. Nur eine
-    positive Ladeleistung bedeutet, dass der Speicher lädt. Eine bestätigte
-    Steuerung allein genügt dafür nicht. Ausschließlich bei eindeutigen Wegen
-    nennt die Karte Stromquelle oder Abnehmer. Bei fehlenden oder
-    widersprüchlichen Leistungswerten kennzeichnet sie die Unsicherheit.
-    Nur binary_sensor.grid_serving_active meldet, dass der Speicher gerade
-    Platz für Solarstrom freihält.
+    HA-Zustand.
 
-    Für den Ausblick gelten die bestätigte Ladeweise und ihr eigener
-    Lademonat. Nur zukünftige, gültige Starts des aktuellen HA-Kalendertags
-    aus sensor.bridge_charge_plan oder der dynamischen Planung erscheinen
-    als geplant. Die feste Startzeit, ein separates Zeitfenster ohne
-    Tarifsteuerung und der nächste zulässige Start bei „Alle Niedrigtarife“
-    sind bedingte Lademöglichkeiten.
-    Bei abgeschalteter Automatik, inaktiven Monaten oder fehlenden Plandaten
-    erscheint kein alter Termin. Die Freigabe für das Verschieben der
-    Solarladung ist unabhängig davon. Die Statuskarte unterscheidet
-    Netzladung und möglichen Solarertrag. Die Tagesbilanz verwendet wie
-    REQ-VUE-SAVINGS die Tagesänderung der Netto-Ersparnis aus dem Recorder. Fehlende
+    Die drei Direktlinks zeigen Strompreis (sensor.economics_current_import_price),
+    Verbrauchsprognose und Bilanz heute. Sie führen zu Tarif, Verbrauchsprognose
+    und Bilanz. Die mittlere Karte öffnet direkt den Pfad verbrauchsprognose.
+    Sie zeigt den erwarteten Bedarf in kWh bis zum nächsten Solarstart mit
+    Uhrzeit in der HA-Zeitzone. Grundlage ist dieselbe Vorschau wie in
+    REQ-CONSUMPTION-HISTORY. Fehlt die Schätzung oder die Uhrzeit, bleibt
+    der Link mit einem Strich verfügbar. Ohne die erforderlichen Leserechte
+    entfällt die Karte. Der Abruf mit preview_only liefert nur Bedarf,
+    Solarstart und Zeitzone. Er verwendet dieselbe Rechteprüfung wie der
+    Bericht und benötigt weder Verlaufsdaten noch Gerätesperre. Bei sichtbarer
+    Übersicht wird die Vorschau minütlich aktualisiert. Antworten auf
+    veraltete Anfragen werden verworfen.
+
+    Die Tagesbilanz verwendet wie REQ-VUE-SAVINGS
+    die Tagesänderung der Netto-Ersparnis aus dem Recorder. Fehlende
     Statistiken dürfen nicht als 0 Euro erscheinen. Die Karten entfallen
     einzeln, wenn die zugehörigen Metadaten fehlen. Bei deaktivierter
     Wirtschaftlichkeit verweist die Preiskarte bei fehlendem Preis auf
@@ -3556,8 +3599,11 @@ requirement_vue_general:
     Die Speicherkarte zeigt sensor.soc als Prozentwert ohne aufklappbare
     Skala. Das Speicherbild ist unter 20 Prozent rot, ab 20 gelb und ab
     50 grün. Bei unknown, unavailable und nichtnumerischen Werten entfällt
-    das Bild. Die Leistungsrichtung und der Betrag stehen unter dem
-    Speicher auf gleicher Höhe wie der Hausverbrauch. Zelltemperatur
+    das Bild. Links unter dem Ladezustand stehen die gemessene Richtung
+    (Lädt mit, Entlädt mit oder Ruhezustand) und der groß gesetzte grüne
+    Leistungswert. Auf dem Smartphone steht die Zelltemperatur bei ausreichender
+    Breite rechts daneben. Bei widersprüchlichen positiven Messungen bleiben
+    beide Werte mit Richtungspfeilen sichtbar. Zelltemperatur
     (sensor.storage_max_cell_temp), Lade- und Entladeleistung
     (sensor.charge_power, sensor.discharge_power) sowie Netzleistung
     (sensor.smartmeter_power) stehen nur in der Speicherkarte.
@@ -3601,7 +3647,7 @@ requirement_vue_general:
     beim Öffnen, Rendern oder Tabwechsel keine Schreibaktionen aus.
   acceptance_criteria:
     - "Die Übersicht zeigt Leistungsrichtung, bestätigte Ladegrenze, Strompreis,
-       Speicherstatus und Tagesbilanz vor dem Öffnen der Gerätedetails. Karten
+       Verbrauchsprognose und Tagesbilanz vor dem Öffnen der Gerätedetails. Karten
        und Navigation lösen keine Schreibaktion aus."
     - "Die oben aufgeführten Entitäten und Beschriftungen sind vollständig
        geprüft; Speicherkapazität und Energiezähler stehen zuerst, Speicherschalter zuletzt
@@ -3609,9 +3655,12 @@ requirement_vue_general:
     - "Die Speicherkapazität verwendet Registry-Name, Einheit und Live-Zustand
        der vorhandenen Entity. Änderungen, unknown, unavailable, fehlender
        Zustand und fehlende Metadaten sind auf Deutsch und Englisch geprüft."
-    - "frontend/tests/storage-status.test.ts und frontend/browser/energy-flow.spec.ts
-       prüfen Messwerte, wirksame Laderegeln und den Tageswechsel in der
-       HA-Zeitzone. Änderungen der Leistung vergrößern die Karte nicht."
+    - "frontend/tests/general.test.ts und frontend/browser/energy-flow.spec.ts
+       prüfen den Direktlink, den Bedarf mit HA-Uhrzeit, fehlende Werte und
+       die große Leistungsanzeige links. Änderungen der Leistung vergrößern
+       die Karte nicht."
+    - "tests/test_dashboard_consumption.py prüft Datenumfang, Leserechte
+       und Abruf der Vorschau bei gehaltener Gerätesperre."
     - "tests/test_modbus_framing.py prüft die Beschränkung auf die konfigurierten
        Basic- und SunSpec-Geräte. tests/test_init.py prüft die Bereinigung
        des entfallenen Sensors battery_cycles aus der Registry."
@@ -3657,7 +3706,8 @@ requirement_vue_charging:
     Quelle und aktive Monate grid_serving_month_1 bis grid_serving_month_12
     bleiben unabhängig davon zugänglich.
 
-    Innerhalb der Ladepause kann ein Administrator die getrennte PV-Quelle
+    Bei interner Prognose zeigt die Ladepause die gemeinsame Quelle an.
+    Im externen Modus kann ein Administrator hier die getrennte PV-Quelle
     grid_serving_pv_forecast_sensor explizit auswählen oder entfernen. Zulässig
     sind Energiesensoren in Wh, kWh oder MWh für den heute verbleibenden Ertrag;
     aktuelle Leistung ist keine Energieprognose. Ein eigener revisionierter
@@ -4051,8 +4101,11 @@ requirement_vue_electricity_tariff:
     während der Bearbeitung der Netzladung. Sie zeigt den Zahlenwert der
     gewählten Prognosequelle mit
     Energieeinheit statt deren Sensornamen. Der abgeleitete HA-Sensor
-    charging_pv_forecast liest die Quelle beim Einrichten und nach einem
-    Quellenwechsel sofort und fordert mit gültigem Anzeigewert im Abstand von
+    charging_pv_forecast zeigt im internen Modus den morgigen Ertrag mit
+    internal_pv=true und ohne source_entity_id. Die Aktualisierungsregeln
+    von REQ-PV-FORECAST gelten. Im externen Modus liest der Sensor die
+    Quelle beim Einrichten und nach einem Quellenwechsel sofort und
+    fordert mit gültigem Anzeigewert im Abstand von
     zehn Minuten über Home Assistant eine Aktualisierung an, auch bei geschlossenem
     Dashboard. Fehlt ein gültiger Anzeigewert, wird 30 Sekunden nach Abschluss jedes
     erfolglosen Abrufs erneut angefragt; ein Abruf darf höchstens 30 Sekunden dauern.
@@ -4180,16 +4233,17 @@ requirement_vue_electricity_tariff:
     „Aus“, wartet die Anzeige auf den aktuellen Plan. Bis dahin, bei unbekanntem
     Status und bei ausgeschalteter Preisstrategie entfallen Start und angerechnete PV-Energie.
     Im dynamischen Tarif stammt die angerechnete PV-Energie ausschließlich aus
-    price_charge_status_text.pv_prognose_kwh und nur bei passender
-    pv_prognose_sensor-Quelle zum gespeicherten Tarifprofil. 0 kWh ist erlaubt,
-    fehlende Werte erhalten keinen Ersatz. Die Ladepausen-Prognose wird dort
-    nicht mehr als Prognose des dynamischen Tarifs angezeigt.
+    price_charge_status_text.pv_prognose_kwh. Modus und Quelle müssen zum
+    Tarifprofil passen. Für die interne Prognose gilt das Kennzeichen
+    internal_pv, für die externe pv_prognose_sensor. 0 kWh ist erlaubt.
+    Fehlende Werte erhalten keinen Ersatz aus der Ladepausen-Prognose.
 
     Tarif & Preise verwendet lokale Entwürfe mit Übernehmen und Abbrechen. Bei
     Zeitvariabel enthält es Standardpreis, Einspeisevergütung und bis zu acht
     tägliche Zeitfenster nach REQ-VUE-TARIFF-EDITOR. Dynamisch erlaubt Preis-Sensor,
     optionales Attribut, tatsächliche Quelleneinheit, Einspeisevergütung sowie
-    PV-Quelle und PV-Anteil. Gespeicherte inaktive Profile bleiben in
+    PV-Anteil. Die PV-Quelle ist bei externer Prognose wählbar.
+    Gespeicherte inaktive Profile bleiben in
     dashboard_tariff_profiles erhalten; die flachen aktiven Options bleiben die
     gemeinsame Quelle für Tarifbewertung und Ladeplanung. Der PV-Anteil ist
     eine ganze Prozentzahl von 0 bis 100. Frontend und Backend prüfen diese
@@ -4399,8 +4453,9 @@ requirement_vue_electricity_tariff:
     verbrauchsbasierte Ladeplanung ohne konfigurierte PV-Quelle wird mit
     bridge_pv_start_required abgelehnt,
     ohne Profile, Preise oder Steuerflags zu ändern. Der TOU-Editor kennzeichnet
-    die Quelle als erforderlich und erklärt den Fehler in DE/EN bei erhaltenem
-    Entwurf. Die optionale dynamische PV-Quelle und archivierte TOU-Einstellungen
+    die externe Quelle bei Bedarf als erforderlich und erklärt den Fehler
+    in DE/EN bei erhaltenem Entwurf. Die interne Prognose erfüllt die
+    Quellenvoraussetzung direkt. Die optionale dynamische PV-Quelle und archivierte TOU-Einstellungen
     bleiben beim Wechsel zu Dynamisch unabhängig (Issue #244).
   acceptance_criteria:
     - "Backendtests decken Profilwechsel, aktive/inaktive Werte, Revisionskonflikte,
@@ -4639,7 +4694,7 @@ requirement_vue_parity:
   title: "Funktionsmatrix, HA-Anbindung, Browser- und isolierte Paketprüfung (Issue #203)"
   status: done
   description: >
-    docs/vue-dashboard-parity.md ordnet alle sieben Vue-Seiten und deren
+    docs/vue-dashboard-parity.md ordnet alle acht Vue-Seiten und deren
     Entitäten, Attribute, Sichtbarkeitsregeln, Statistikfunktionen und lokalen
     Tarifvergleich den zugehörigen automatisierten Prüfungen zu. README
     beschreibt automatische Einrichtung, Seitenleisteneintrag, Navigation
@@ -4689,7 +4744,7 @@ requirement_vue_parity:
     - "Die Funktionsmatrix ist vollständig und referenziert vorhandene Tests
        für alle Entity-Schlüssel, Attribute, Sichtbarkeiten und Auswertungen."
     - "Browsertests prüfen 1440x1000 und 390x844 Pixel mit DE/hell und EN/dunkel
-       und erzeugen Bilder aller sieben Seiten ohne zweiten Dashboard-Einstieg."
+       und erzeugen Bilder aller acht Seiten ohne zweiten Dashboard-Einstieg."
     - "tests/test_vue_dashboard_e2e.py prüft bidirektionale HA-Änderungen
        gegen simuliertes Modbus-TCP ohne zweite Verbindung oder doppelte Aktionen."
     - "tests/test_vue_dashboard_restart.py prüft automatische Einrichtung,

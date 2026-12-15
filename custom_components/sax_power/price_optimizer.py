@@ -36,6 +36,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_GRID_SERVING_PV_FORECAST_SENSOR,
+    CONF_INTERNAL_PV_FORECAST,
     CONF_PRICE_ATTRIBUTE,
     CONF_PRICE_SENSOR,
     CONF_PRICE_UNIT,
@@ -735,11 +736,19 @@ class SaxPricePlanner:
         return self.coordinator.options.get(CONF_PRICE_SENSOR) or None
 
     @property
+    def internal_pv_enabled(self) -> bool:
+        return self.coordinator.options.get(CONF_INTERNAL_PV_FORECAST) is True
+
+    @property
     def pv_forecast_entity_id(self) -> str | None:
+        if self.internal_pv_enabled:
+            return None
         return self.coordinator.options.get(CONF_PV_FORECAST_SENSOR) or None
 
     @property
     def grid_serving_pv_forecast_entity_id(self) -> str | None:
+        if self.internal_pv_enabled:
+            return None
         return (
             self.coordinator.options.get(CONF_GRID_SERVING_PV_FORECAST_SENSOR) or None
         )
@@ -931,21 +940,26 @@ class SaxPricePlanner:
         `sensor.energy_production_tomorrow` (Forecast.Solar) oder das
         Solcast-Pendant. Wh werden anhand der Einheit auf kWh umgerechnet.
         """
-        return self._forecast_kwh(self.pv_forecast_entity_id)
+        if self.internal_pv_enabled:
+            return self.coordinator.internal_pv.energy(remaining=False)
+        return self.forecast_sensor_kwh(self.pv_forecast_entity_id)
 
     def grid_serving_forecast_kwh(self) -> float | None:
         """REQ-GRID-SERVING-CHARGE: Nur die ausdrücklich gewählte Heute-Quelle."""
-        return self._forecast_kwh(self.grid_serving_pv_forecast_entity_id)
+        if self.internal_pv_enabled:
+            return self.coordinator.internal_pv.energy(remaining=True)
+        return self.forecast_sensor_kwh(self.grid_serving_pv_forecast_entity_id)
 
-    def _forecast_kwh(self, entity_id: str | None) -> float | None:
+    def forecast_sensor_kwh(self, entity_id: str | None) -> float | None:
         if not entity_id:
             return None
         state = self.hass.states.get(entity_id)
         if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE, ""):
             return None
-        return normalize_energy_kwh(
+        value = normalize_energy_kwh(
             state.state, state.attributes.get("unit_of_measurement")
         )
+        return value if value is not None and value >= 0 else None
 
     @property
     def _price_planning_enabled(self) -> bool:
@@ -1264,6 +1278,7 @@ class SaxPricePlanner:
             ),
             "preis_sensor": self.price_entity_id,
             "pv_prognose_sensor": self.pv_forecast_entity_id,
+            **({"internal_pv": True} if self.internal_pv_enabled else {}),
             "planungszyklus_start": (
                 None if cycle is None else cycle.anchor.isoformat()
             ),

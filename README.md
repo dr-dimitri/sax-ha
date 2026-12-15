@@ -11,11 +11,11 @@ Die Verbindung läuft **lokal über Modbus TCP**. Du richtest alles über die
 Oberfläche ein, ohne Cloud-Konto und ohne YAML.
 
 **[Mit HACS starten](#installation)** · [Einrichtung](#einrichtung) ·
-[Dashboard](#dashboard) · [Stromtarif](#stromtarif) · [Laden](#ladefunktionen) ·
+[Dashboard](#dashboard) · [PV-Prognose](#pv-prognose) · [Stromtarif](#stromtarif) · [Laden](#ladefunktionen) ·
 [Ladepause](#netzdienliches-laden) · [Bilanz](#bilanz) ·
 [Automationen](#aktionen-für-automationen) · [Hilfe](#diagnose-und-fehlersuche)
 
-![Am Abend versorgt der halb volle Speicher das Haus mit 530 W. Der Netzbezug liegt bei 0 W.](docs/images/vue-abend-glas-desktop-light-de.png)
+![Der halb volle Speicher liefert 530 W. Bis 07:00 Uhr werden voraussichtlich 4,77 kWh benötigt.](docs/images/vue-abend-glas-desktop-light-de.png)
 
 *Alle Screenshots zeigen das mitgelieferte Dashboard mit ausschließlich
 synthetischen Daten.*
@@ -26,7 +26,8 @@ Im Beispiel sind von 5,3 kWh noch **2,65 kWh** verfügbar. Zwischen
 Mitternacht und 6 Uhr kostet die Kilowattstunde 18 Cent, danach 32 Cent.
 Ab 7 Uhr deckt die Solaranlage laut Prognose den Bedarf des Hauses.
 
-**Bei durchschnittlich 530 W** reicht der Vorrat bis 3 Uhr. Mit der Regel
+**Bei durchschnittlich 530 W** braucht das Haus in diesen neun Stunden
+**4,77 kWh**. Der Vorrat reicht bis 3 Uhr. Mit der Regel
 [Bis zum Solarstrom](#bis-zum-solarstrom) plant die Automatik deshalb
 von **02:50 bis 03:45 Uhr** eine Netzladung von **1,63 kWh** zum günstigen Tarif.
 
@@ -110,37 +111,36 @@ Wechselrichter zusammen **5,48 kW**. Davon gehen 1,84 kW ins Haus,
 1,82 kW in den Speicher und 1,40 kW zur Wallbox. Die übrigen 420 W
 fließen ins Netz.
 
-![Der Speicher lädt mit 1,82 kW Solarstrom. Die automatische Netzladung ist aus.](docs/images/vue-allgemein-desktop-light-de.png)
+![Links zeigt die Übersicht 1,82 kW Ladeleistung. Die Pfeile zeigen, wohin der Solarstrom fließt.](docs/images/vue-allgemein-desktop-light-de.png)
 
-**Was macht der Speicher gerade?** Unter dem Speicherbild stehen Richtung
-und Leistung. Die mittlere Statuskarte zeigt, ob der Speicher lädt, das Haus
-versorgt oder gerade keinen Strom aufnimmt. Bei mehreren möglichen Quellen
-steht dort einfach **Speicher lädt**.
+**Was macht der Speicher gerade?** Links unter dem Ladezustand siehst du
+**Lädt mit** oder **Entlädt mit** und die aktuelle Leistung. Wenn der Speicher
+weder lädt noch entlädt, steht dort **Ruhezustand**.
 
-**Wird heute noch geladen?** [Im Beispiel versorgt der Speicher gerade
-das Haus und soll um 01:00 Uhr aus dem Netz laden](docs/images/vue-ladeausblick-desktop-light-de.png).
-Bei einem bedingten Start steht dort **möglich**. Fehlen Daten für den
-Plan, bleibt die Netzladung offen. Ist die Netzladung [für diesen Monat
-ausgeschaltet](docs/images/vue-abend-glas-desktop-light-de.png), entfällt
-die Uhrzeit. Mit Solarstrom kann der Speicher weiterhin laden. Tippe auf die
-Karte, um **Laden** zu öffnen.
+**Wie viel Strom brauchen wir noch bis zum Morgen?** Die Kachel
+**Verbrauchsprognose** zeigt den erwarteten Bedarf bis zu dem Zeitpunkt,
+an dem die PV-Anlage wieder genug Strom liefert. [Im Beispiel sind es
+2,49 kWh bis 07:15 Uhr](docs/images/vue-verbrauchsbedarf-desktop-light-de.png).
+Fehlt eine Schätzung, steht dort ein Strich. Tippe auf die Kachel, um die
+[Verbrauchsprognose](#verbrauchsprognose) zu öffnen.
 
 | Deine Frage | Hier geht es weiter |
 | --- | --- |
 | Wie binde ich Wechselrichter und Wallboxen ein? | **Übersicht** → [Energieflüsse](#energieflüsse) |
 | Wie voll darf der Speicher werden? | **Übersicht** → [Ladegrenze](#ladegrenze) |
 | Wann soll der Speicher aus dem Netz laden? | **Laden** → [Laderegel auswählen](#welche-ladeweise-passt-zu-mir) |
-| Wie viel Strom braucht das Haus nachts? | **Laden** → [Verbrauchsprognose](#verbrauchsprognose) |
+| Wie viel Strom braucht das Haus nachts? | **Übersicht** → [Verbrauchsprognose](#verbrauchsprognose) |
 | Wie halte ich Platz für die Mittagssonne frei? | **Laden** → [Ladepause](#netzdienliches-laden) |
+| Wie viel Solarstrom kann ich heute und morgen erwarten? | [PV-Prognose](#pv-prognose) |
 | Welche Stunden sind günstig? | **Tarif** → [Preisverlauf](#stromtarif) |
 | Welches Angebot passt zu meinem Verbrauch? | **Tarif** → [Tarifvergleich](#tarifvergleich) |
 | Was hat der Speicher diesen Monat gebracht? | **Bilanz** → [Ersparnis und Amortisation](#bilanz) |
 
 ### Auf dem Smartphone
 
-Tippe in der Übersicht auf **Strompreis**, den **Speicherstatus** oder **Bilanz heute**,
+Tippe auf **Strompreis**, **Verbrauchsprognose** oder **Bilanz heute**,
 um direkt zur passenden Ansicht zu springen. Auf dem Smartphone stehen die
-Einstellungen unter dem aktuellen Status, auf breiten Bildschirmen daneben.
+drei Kacheln unter der Speicherkarte, auf breiten Bildschirmen rechts daneben.
 Hier siehst du die englische Oberfläche im dunklen Design.
 
 <p align="center">
@@ -241,6 +241,68 @@ Netzbezug den Speicher wieder für den Hausverbrauch frei.
 letzten Vollladung kann die Zellkalibrierung die Grenzen vorübergehend auf 100 %
 anheben. Sie nutzt die nächste reguläre Lademöglichkeit. Deine Werte bleiben
 gespeichert. Termin und Status stehen in den [Gerätedetails](docs/images/vue-geraetedetails-desktop-light-de.png).
+
+## PV-Prognose
+
+**Wie viel Solarstrom kommt heute noch vom Dach?** Im Beispiel erwartet
+SAX Power für den ganzen Tag 30,02 kWh. Davon stehen ab 11:30 Uhr noch
+22,30 kWh aus. Die höchste Leistung wird zwischen 13 und 14 Uhr erwartet.
+
+![Interne PV-Prognose mit Ertrag heute und morgen, Stundenverlauf und einem Süddach mit 6,4 kWp](docs/images/vue-pv-prognose-desktop-light-de.png)
+
+Im Reiter **PV-Prognose** wählen Administratoren die **Prognosequelle**.
+Deine bisherigen Sensoren bleiben nach dem Update aktiv. Erst **Übernehmen**
+wechselt die Quelle für alle Ladefunktionen. Beim Zurückwechseln findest du
+die zuletzt gespeicherten Dachflächen oder Sensoren wieder.
+
+### Interne Prognose
+
+1. Wähle **Interne Prognose**. Prüfe, ob in Home Assistant der Standort
+   deiner Anlage und die richtige Zeitzone hinterlegt sind.
+2. Trage für jede Dachfläche einen eigenen Namen, die Modulleistung in kWp,
+   Ausrichtung und Neigung ein. Süden entspricht 180°, Westen 270°.
+   Bei 10 % Verlusten lässt du den **Systemwirkungsgrad** auf 90 %.
+3. Ergänze weitere Ausrichtungen mit **Dachfläche hinzufügen**. Falls
+   ein Wechselrichter die Gesamtleistung begrenzt, trage sein **gemeinsames
+   AC-Limit** in kW ein. Andernfalls bleibt das Feld leer.
+4. Wähle **Übernehmen**. Unter **PV-Leistung** kannst du zwischen **Heute**
+   und **Morgen** wechseln und die **Stundenwerte** aufklappen. Die Leistung
+   in kW ist ein geschätzter Stundenmittelwert. Die Energie in kWh ergibt
+   sich aus der Leistung und der Dauer des jeweiligen Zeitraums.
+
+SAX Power berechnet die Prognose nach dem Modell von
+[pv-forecast-ha](https://github.com/dr-dimitri/pv-forecast-ha). Dafür brauchst
+du keine zusätzliche Integration. Erst mit aktivierter interner Prognose
+übermittelt SAX Power die Koordinaten aus Home Assistant sowie Neigung und
+Ausrichtung der Dachflächen an [Open-Meteo](https://open-meteo.com/).
+Der Wetterabruf erfolgt beim Aktivieren und danach alle 30 Minuten.
+Um Mitternacht ergänzt SAX den neuen Folgetag.
+Dachnamen, Verbrauch und Speicherwerte bleiben lokal. Wetterdaten stehen
+unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+### Externer Sensor
+
+Wähle **Externer Sensor** und belege nur die Felder für die genutzten
+Funktionen. Die Auswahl bietet Energiesensoren in Wh, kWh oder MWh.
+Ein Messwert der aktuellen Leistung in Watt eignet sich dafür nicht.
+
+| Funktion | Welche Prognose gehört hierher? |
+| --- | --- |
+| [Ladepause](#netzdienliches-laden) | Der heute noch erwartete Ertrag ab jetzt, ohne bereits erzeugte Energie. |
+| [Dynamische Netzladung](#nach-bedarf) | Der gesamte erwartete Ertrag von morgen. Den anrechenbaren Anteil stellst du in der Laderegel ein. |
+| [Bis zum Solarstrom](#bis-zum-solarstrom) | Ein Prognosesensor der gewünschten Anlage aus `pv_forecast`. SAX verwendet deren Leistungszeitreihe, um den Solarstart zu bestimmen. |
+
+Ist **Bis zum Solarstrom** aktiv, braucht der Wechsel zu einer externen
+Quelle eine passende Anlage. Bei fehlenden Prognosedaten bleibt der
+betroffene Wert offen. SAX setzt dafür weder 0 kWh noch einen Wert der
+anderen Quelle ein.
+
+<details>
+<summary>Auswahl externer Sensoren ansehen</summary>
+
+![Externe Prognosesensoren mit 24,30 kWh Restertrag heute und 12,40 kWh für morgen](docs/images/vue-pv-extern-desktop-light-de.png)
+
+</details>
 
 ## Stromtarif
 
@@ -427,9 +489,11 @@ Nach dem Speichern siehst du den aktiven Wirkungsgrad und den Hinweis
 ### Bis zum Solarstrom
 
 Für den [Ladeplan aus dem Nachtbeispiel](#eine-nacht-mit-sax-power) brauchst
-du einen **zeitvariablen Tarif** und eine PV-Prognose. Wähle unter
-**Laden → Laderegeln → Bearbeiten** die Karte **Bis zum Solarstrom** und unter
-**PV-Prognose für den Solarstart** eine Leistungsprognose aus `pv_forecast`.
+du einen **zeitvariablen Tarif** und eine [PV-Prognose](#pv-prognose).
+Wähle unter **Laden → Laderegeln → Bearbeiten** die Karte **Bis zum Solarstrom**.
+Bei interner Prognose steht die Leistungskurve direkt zur Verfügung.
+Im externen Modus kannst du die Anlage aus `pv_forecast` auch hier unter
+**PV-Prognose für den Solarstart** auswählen.
 
 Die Automatik schätzt den Bedarf aus dem Verbrauch der letzten 1 bis
 15 Minuten. Optional kannst du ein
@@ -475,7 +539,8 @@ der durchgezogenen Messkurve, um zu sehen, wie gut die Schätzung bisher passt.
 
 ![Verbrauchsprognose mit 2,49 kWh Bedarf bis 07:15 Uhr, sechs Vergleichstagen, Messlücke und gestrichelter Prognose](docs/images/vue-verbrauchsprognose-desktop-light-de.png)
 
-Öffne **Laden → Verbrauchsprognose**. Beide Schalter sind anfangs aus.
+Öffne **Verbrauchsprognose** über die **Übersicht** oder unter **Laden**.
+Beide Schalter sind anfangs aus.
 
 1. Mit **Verbrauch aufzeichnen** sammelt Home Assistant pro Speicher
    Viertelstundenwerte. Das funktioniert auch bei geschlossenem Dashboard
@@ -543,9 +608,10 @@ bei eingeschalteter Netzautomatik aus.
 
 ### Nach Bedarf
 
-Unter **Weitere Einstellungen** kannst du für **Nach Bedarf** den
-**PV-Ertrag morgen** in kWh oder Wh auswählen. Die Automatik zieht den
-anrechenbaren Anteil vom Ladebedarf ab. Bei 12,4 kWh Prognose und 70 %
+**Nach Bedarf** verwendet den morgigen Ertrag aus der [PV-Prognose](#pv-prognose).
+Unter **Weitere Einstellungen** kannst du den anrechenbaren Anteil festlegen
+und bei externer Prognose den Sensor **PV-Ertrag morgen** ändern.
+Die Automatik zieht den anrechenbaren Anteil vom Ladebedarf ab. Bei 12,4 kWh Prognose und 70 %
 sind das rund 8,7 kWh. Fehlen wichtige Speicherwerte, nutzt sie die
 eingestellte Anzahl der günstigsten Stunden.
 
@@ -584,8 +650,9 @@ siehst du die gespeicherten Zeiten.
 
 </details>
 
-Soll die Pause nur an sonnigen Tagen gelten, wähle unter **Prognosequelle**
-einen Sensor für den **heute noch erwarteten Ertrag**. Unter
+Soll die Pause nur an sonnigen Tagen gelten, richte die [PV-Prognose](#pv-prognose)
+für den **heute noch erwarteten Ertrag** ein. Bei externer Prognose kannst du
+den Sensor auch direkt in der Ladepause unter **Prognosequelle** ändern. Unter
 **Pausenregel → Bearbeiten** setzt du die **Mindest PV-Prognose**
 in kWh. Fällt die Prognose unter den Mindestwert oder fehlt sie, darf der
 Speicher schon vor dem Ende der Pause laden. Mit 0 kWh entfällt die

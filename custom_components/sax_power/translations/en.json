@@ -629,7 +629,7 @@
       "message": "A balance restart is only possible while economics is enabled and already initialized."
     },
     "bridge_pv_start_required": {
-      "message": "Select a PV forecast source in the integration options before enabling charging planning."
+      "message": "In the PV forecast tab, choose the internal forecast or select an energy sensor from a PV Forecast installation for solar start planning."
     },
     "bridge_tariff_required": {
       "message": "Configure a time-of-use tariff in the integration options before enabling charging planning."
@@ -807,15 +807,15 @@
           "price_sensor": "Sensor providing the current energy price. Price-optimized charging uses its price forecast for Relative and Smart. For economics, this sensor is required only for the Dynamic tariff. Fixed price uses the price entered on the next page; Time of use uses the daily tariff profile edited in the dashboard. A dynamic forecast and a recurring daily profile are separate price sources.",
           "price_attribute": "Only needed if auto-detection fails - e.g. “raw_today”, “data” or “forecast”.",
           "price_unit": "Unit supplied by the source sensor. Automatic detects it from the sensor. The SAX dashboard displays energy prices in ct/kWh.",
-          "pv_forecast_sensor": "For Smart, select an energy sensor with the total PV yield expected tomorrow. Consumption-based charging planning uses the same selection to identify a PV Forecast installation and retrieve its forecast time series. Existing selections are retained after updates. The charging pause uses its own sensor for the remaining yield today.",
-          "pv_forecast_factor": "Only for Smart: the usable share of tomorrow’s forecast, accounting for household consumption, weather uncertainty and losses. The grid-serving minimum compares the unmodified remaining yield today from its separate source.",
+          "pv_forecast_sensor": "For external forecasts, select tomorrow’s yield for Smart or a PV Forecast energy sensor for solar start planning. The PV forecast tab lets you configure each tariff’s source or enable the internal forecast.",
+          "pv_forecast_factor": "Smart deducts this share of tomorrow’s yield from demand. The charging pause uses the full remaining yield for today.",
           "economics_tariff_type": "Optional. Selects the import price for the economics evaluation. Fixed price uses one energy price for the entire day. Time of use uses a standard price and up to eight daily price windows. Edit these prices and the feed-in tariff in ct/kWh in the dashboard under Electricity tariff → Tariff & prices. Its cheapest daily periods also determine the allowed times for fixed-SOC and consumption-based grid charging. Dynamic uses the electricity price sensor selected above, including its attribute and unit settings.",
           "economics_investment_cost_eur": "One-off purchase cost of the storage system in euros - battery, installation and accessories as invoiced. It is the basis for ROI, amortization progress and the remaining-to-payback amount, offset against the running signed net result. Optional and independent of the tariff model: switching tariffs does not clear this value. Leave empty to disable all amortization sensors; the rest of the economics balance keeps running.",
           "economics_prior_result_eur": "Optional. Amount the system already earned before this integration was set up - for storage systems that have been running for a while. Without it the amortization progress would sit at 0 % even though part of the investment has long been paid back. The amount only affects ROI, amortization progress and the remaining amount; net savings keep showing only what the integration measured itself, so the history chart does not report an artificial daily gain. Leave empty or 0 for no prior result.",
-          "bridge_charge_enabled": "Uses only the cheapest saved tariff periods. Select a PV Forecast energy sensor as the shared PV source; its forecast determines when PV covers measured consumption for at least 30 minutes. Grid charging and the active month must be enabled. Demand replaces the minimum SOC trigger; maximum SOC remains a limit. Discharging resumes after charging.",
+          "bridge_charge_enabled": "The internal forecast or the time series from PV Forecast determines when solar production covers measured consumption for at least 30 minutes. Planning uses the cheapest tariff periods when grid charging and the current month are enabled. Demand replaces the minimum SOC trigger. Maximum SOC remains a limit. Discharging resumes after charging.",
           "bridge_charge_min_energy_kwh": "Set 0 kWh to charge according to demand without a minimum. A positive minimum can range from 0.5 to 100 kWh in steps of 0.1 kWh.",
           "bridge_charge_soc_buffer": "Battery level to retain until solar production starts. If SOC is forecast to fall below this level, charging is planned during low-tariff hours.",
-          "grid_serving_pv_forecast_sensor": "Energy sensor with the PV yield still expected today, excluding energy already generated. Required for a grid-serving pause with a minimum forecast above 0 kWh. Without a selected source, that pause does not apply; 0 kWh disables the forecast condition. Choose this source explicitly after an update."
+          "grid_serving_pv_forecast_sensor": "For external forecasts, select the energy sensor for the remaining yield today. The internal forecast calculates this value directly. A minimum above 0 kWh requires sufficient forecast energy for the pause. Setting 0 kWh disables this condition."
         }
       },
       "economics_fixed": {
@@ -844,7 +844,7 @@
     "error": {
       "economics_price_sensor_required": "The dynamic tariff needs the electricity price sensor selected above. Pick a sensor or choose another tariff model.",
       "economics_price_required": "Required: please enter an energy price in ct/kWh (gross price including all levies).",
-      "bridge_pv_start_required": "Select a PV Forecast energy sensor as the shared PV forecast source.",
+      "bridge_pv_start_required": "In the PV forecast tab, choose the internal forecast or select an energy sensor from a PV Forecast installation for solar start planning.",
       "bridge_tariff_required": "Consumption-based planning requires a saved time-of-use tariff.",
       "economics_price_invalid": "Please enter a finite energy price within the permitted range in ct/kWh."
     }

@@ -198,7 +198,7 @@ describe("Home Assistant panel", () => {
     "keeps one electricity tariff tab available independently of switch states (%s/%s)",
     async (timed, dynamic) => {
       const { element, callService } = await mountTariffs(timed, dynamic);
-      expect(shadow(element).querySelectorAll("nav a")).toHaveLength(4);
+      expect(shadow(element).querySelectorAll("nav a")).toHaveLength(5);
       expect(
         shadow(element).querySelector('nav a[href$="/ladeautomatik"]'),
       ).toBeNull();
@@ -249,7 +249,7 @@ describe("Home Assistant panel", () => {
     );
     listeners.get("disconnected")?.();
     await flush();
-    expect(shadow(element).querySelectorAll("nav a")).toHaveLength(4);
+    expect(shadow(element).querySelectorAll("nav a")).toHaveLength(5);
     expect(callService).not.toHaveBeenCalled();
   });
 
@@ -311,18 +311,18 @@ describe("Home Assistant panel", () => {
     expect(shadow(element).querySelector('[role="alert"]')?.textContent).toBe(
       "Die SAX Power Entitäten konnten nicht geladen werden.",
     );
-    expect(shadow(element).querySelectorAll("nav a")).toHaveLength(4);
+    expect(shadow(element).querySelectorAll("nav a")).toHaveLength(5);
     element.remove();
     await flush();
     expect(connection.removeEventListener).toHaveBeenCalledTimes(3);
   });
 
-  it("mounts four main sections and the general view with isolated styles", async () => {
+  it("mounts five main sections and the general view with isolated styles", async () => {
     const element = await mount();
     const root = shadow(element);
 
     expect(customElements.get("sax-power-vue-panel")).toBe(SaxPowerVuePanel);
-    expect(root.querySelectorAll("nav a")).toHaveLength(4);
+    expect(root.querySelectorAll("nav a")).toHaveLength(5);
     expect(
       [...root.querySelectorAll("nav a")].map((link) =>
         link.getAttribute("href"),
@@ -330,6 +330,7 @@ describe("Home Assistant panel", () => {
     ).toEqual([
       "/sax-power-vue/allgemein",
       "/sax-power-vue/laden",
+      "/sax-power-vue/pv-prognose",
       "/sax-power-vue/stromtarif",
       "/sax-power-vue/ersparnis",
     ]);
@@ -337,7 +338,7 @@ describe("Home Assistant panel", () => {
       [...root.querySelectorAll("nav a")].map((link) =>
         link.textContent?.trim(),
       ),
-    ).toEqual(["Übersicht", "Laden", "Tarif", "Bilanz"]);
+    ).toEqual(["Übersicht", "Laden", "PV-Prognose", "Tarif", "Bilanz"]);
     expect(selectedLink(element)?.textContent?.trim()).toBe("Übersicht");
     expect(root.querySelector(".placeholder")).toBeNull();
     expect(root.querySelector('[role="status"]')).not.toBeNull();
@@ -447,7 +448,7 @@ describe("Home Assistant panel", () => {
       [...shadow(element).querySelectorAll("nav a")].map((link) =>
         link.textContent?.trim(),
       ),
-    ).toEqual(["Overview", "Charging", "Tariff", "Savings"]);
+    ).toEqual(["Overview", "Charging", "PV forecast", "Tariff", "Savings"]);
     expect(
       shadow(element).querySelector(".dashboard")?.getAttribute("lang"),
     ).toBe("en");

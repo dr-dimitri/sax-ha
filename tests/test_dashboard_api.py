@@ -20,6 +20,10 @@ from custom_components.sax_power.dashboard_api import (
     SUBSCRIBE_COMMAND,
     async_register_dashboard_api,
 )
+from custom_components.sax_power.dashboard_pv import (
+    websocket_get_pv,
+    websocket_save_pv,
+)
 from tests.ha import (
     MockConfigEntry,
     MockHAClientWebSocket,
@@ -424,8 +428,9 @@ async def test_registration_is_idempotent(hass: HomeAssistant) -> None:
     ) as register:
         async_register_dashboard_api(hass)
         async_register_dashboard_api(hass)
-    assert register.call_count == 13
-    assert len({call.args[1] for call in register.call_args_list}) == 13
+    commands = {call.args[1] for call in register.call_args_list}
+    assert {websocket_get_pv, websocket_save_pv} <= commands
+    assert register.call_count == len(commands) == 15
 
 
 async def test_initial_metadata_includes_changes_during_translation_loading(

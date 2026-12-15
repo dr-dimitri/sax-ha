@@ -25,6 +25,8 @@ from custom_components.sax_power.const import (
     DATA_COORDINATOR,
     DOMAIN,
 )
+from custom_components.sax_power.dashboard_pv import GET, SAVE
+from custom_components.sax_power.domain.pv_forecast import HOUR, Forecast
 from custom_components.sax_power.vue_dashboard import VUE_DASHBOARD_URL_PATH
 from tests.ha import (
     MockConfigEntry,
@@ -79,6 +81,9 @@ async def test_charging_settings_batch_ws_confirms_latest_valid_draft_atomically
     await server.serve_forever(background=True)
     entry = MockConfigEntry(
         domain=DOMAIN,
+        # A regular 2-second SunSpec poll also runs the control policy.
+        # Count only evaluations triggered by this batch, even on a busy host.
+        pref_disable_polling=True,
         data={
             "host": "127.0.0.1",
             "port": unused_tcp_port,
@@ -987,6 +992,87 @@ async def test_dashboard_window_service_confirms_both_renamed_entities_atomicall
             set_window.assert_awaited_once()
         await sender.close()
         await observer.close()
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)
+        await server.shutdown()
+
+
+async def test_internal_pv_survives_reload_without_extra_device_reads(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, unused_tcp_port: int
+) -> None:
+    """REQ-PV-FORECAST: a real HA reload reuses both the mode and plant."""
+
+    server = _modbus_server(
+        unused_tcp_port, _build_basic_registers(), _build_extended_registers()
+    )
+    await server.serve_forever(background=True)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        # Isolate device reads caused by the PV editor from scheduled polls.
+        pref_disable_polling=True,
+        data={
+            "host": "127.0.0.1",
+            "port": unused_tcp_port,
+            "slave_id_basic": 64,
+            "slave_id_extended": 100,
+            "scan_interval": 3600,
+        },
+    )
+    entry.add_to_hass(hass)
+    plant = {
+        "roofs": [
+            {"name": "West", "kwp": 5, "tilt": 35, "azimuth": 270, "efficiency": 90}
+        ],
+        "inverter_kw": 4,
+    }
+    today = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    forecast = Forecast(today - HOUR * 24, (1.0,) * 96, today.tzinfo)
+    try:
+        with patch(
+            "custom_components.sax_power.infrastructure.internal_pv.async_fetch_forecast",
+            return_value=forecast,
+        ) as fetch:
+            assert await hass.config_entries.async_setup(entry.entry_id)
+            await hass.async_block_till_done()
+            sender = await hass_ws_client(hass)
+            coordinator = hass.data[DOMAIN][entry.entry_id][DATA_COORDINATOR]
+            with patch.object(coordinator.client, "read_holding_registers") as reads:
+                await sender.send_json(
+                    {"id": 1, "type": GET, "entry_id": entry.entry_id}
+                )
+                current = await _result(sender, 1)
+                assert not current["internal"]
+                fetch.assert_not_awaited()
+                async with coordinator._charge_control_lock:
+                    await sender.send_json(
+                        {
+                            "id": 2,
+                            "type": SAVE,
+                            "entry_id": entry.entry_id,
+                            "revision": current["revision"],
+                            "internal": True,
+                            "plant": plant,
+                        }
+                    )
+                    result = await asyncio.wait_for(_result(sender, 2), 0.5)
+                    assert result["internal"] and result["plant"] == plant
+                await hass.async_block_till_done(wait_background_tasks=True)
+                reads.assert_not_called()
+            fetch.assert_awaited_once()
+            assert await hass.config_entries.async_reload(entry.entry_id)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert fetch.await_count == 2
+            assert not coordinator.internal_pv._timer
+            await sender.send_json({"id": 3, "type": GET, "entry_id": entry.entry_id})
+            current = await _result(sender, 3)
+            assert current["internal"] and current["plant"] == plant
+            entity = er.async_get(hass).async_get_entity_id(
+                "sensor", DOMAIN, f"{entry.entry_id}_charging_pv_forecast"
+            )
+            state = hass.states.get(entity)
+            assert float(state.state) == current["forecast"]["tomorrow"]
+            assert state.attributes["internal_pv"]
+            await sender.close()
     finally:
         await hass.config_entries.async_unload(entry.entry_id)
         await server.shutdown()

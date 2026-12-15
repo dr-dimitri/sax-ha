@@ -102,6 +102,10 @@ const error = computed(() =>
     : null,
 );
 const sourceName = computed(() => {
+  if (confirmed.value?.internal_pv)
+    return dashboard?.language.value === "de"
+      ? "Interne PV-Prognose · Restertrag heute"
+      : "Internal PV forecast · Remaining today";
   const source = confirmed.value?.pv_sensor;
   if (!source) return text.value.none;
   const name = props.hass?.states[source]?.attributes.friendly_name;
@@ -238,9 +242,11 @@ watch(
   { immediate: true },
 );
 watch(
-  () =>
-    dashboard?.entity("sensor", "grid_serving_forecast")?.state?.attributes
-      .source_entity_id,
+  () => {
+    const attrs = dashboard?.entity("sensor", "grid_serving_forecast")?.state
+      ?.attributes;
+    return attrs?.internal_pv ?? attrs?.source_entity_id;
+  },
   (source, previous) => {
     if (source !== previous && dashboard?.ready.value) refresh();
   },
@@ -277,10 +283,19 @@ defineExpose({
       </button>
     </div>
     <p v-if="editing" :id="`${id}-hint`">{{ text.hint }}</p>
-    <p v-if="confirmed && !confirmed.pv_sensor && !editing">
+    <p v-if="confirmed?.internal_pv">
+      {{
+        dashboard?.language.value === "de"
+          ? "Die Quelle kannst du im Reiter „PV-Prognose“ wechseln."
+          : "Change the source in the PV forecast tab."
+      }}
+    </p>
+    <p v-else-if="confirmed && !confirmed.pv_sensor && !editing">
       {{ text.missing }}
     </p>
-    <p v-if="confirmed && !confirmed.can_edit">{{ text.readonly }}</p>
+    <p v-if="confirmed && !confirmed.internal_pv && !confirmed.can_edit">
+      {{ text.readonly }}
+    </p>
     <p v-if="pending" role="status">
       {{ pending === "loading" ? text.loading : text.saving }}
     </p>

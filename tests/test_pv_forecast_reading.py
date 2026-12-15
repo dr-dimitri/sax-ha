@@ -436,6 +436,7 @@ async def test_missing_yield_is_unknown_and_zero_survives_modbus_failure(
     await hass.async_block_till_done(wait_background_tasks=True)
     coordinator = MagicMock()
     coordinator.pv_forecast_reading = reader
+    coordinator.price_planner.internal_pv_enabled = False
     coordinator.price_planner.pv_forecast_entity_id = SOURCE
     coordinator.last_update_success = False
     description = next(

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { HomeAssistant } from "../types";
+import type { HomeAssistant, HassEntity } from "../types";
 const props = defineProps<{
   hass?: HomeAssistant;
   modelValue: string | null;
   label: string;
   disabled?: boolean;
+  filter?: (state: HassEntity) => boolean;
   name?: string;
   invalid?: boolean;
   describedBy?: string;
@@ -13,7 +14,11 @@ const props = defineProps<{
 const emit = defineEmits<{ "update:modelValue": [value: string | null] }>();
 const choices = computed(() => {
   const result = Object.values(props.hass?.states ?? {})
-    .filter((state) => state.entity_id.startsWith("sensor."))
+    .filter(
+      (state) =>
+        state.entity_id.startsWith("sensor.") &&
+        (!props.filter || props.filter(state)),
+    )
     .map((state) => ({
       id: state.entity_id,
       name:

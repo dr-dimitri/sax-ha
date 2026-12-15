@@ -722,3 +722,22 @@ async def test_spring_dst_request_stays_inside_the_two_local_forecast_days(
     window = source.calls[0]["window"]
     assert window["start"] == "2026-03-28T23:00:00+00:00"
     assert window["end"] == "2026-03-29T22:00:00+00:00"
+
+
+async def test_round_trip_via_internal_source_discards_in_flight_response(
+    pv_source: tuple[_Source, PvBridgeForecast],
+) -> None:
+    source, adapter = pv_source
+    source.block = asyncio.Event()
+    request = asyncio.create_task(adapter.async_refresh(NOW))
+    await source.entered.wait()
+    source.selected = None
+    adapter.sync_source()
+    source.selected = source.entity_id
+    adapter.sync_source()
+    source.block.set()
+    await request
+    assert not adapter.intervals(NOW)
+    await adapter.async_refresh(NOW)
+    assert len(source.calls) == 2
+    assert adapter.pv_start(NOW, 1000) == PV_START

@@ -1,11 +1,76 @@
 import { computed, inject, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import type { ConsumptionData } from "./consumption";
-import { SAX_DASHBOARD_KEY } from "./ha";
+import { SAX_DASHBOARD_KEY, type SaxDashboard } from "./ha";
 import type { HomeAssistant } from "./types";
 
 export type Selection =
   { days: 1 | 7 | 30 } | { start_date: string; end_date: string };
 export type Action = "recording" | "planning" | "clear";
+
+function sourceIds(dashboard?: SaxDashboard) {
+  const ids = [
+    "smartmeter_power",
+    "charge_power",
+    "discharge_power",
+    "soc",
+    "battery_capacity",
+    "bridge_charge_plan",
+  ].map((key) => dashboard?.entity("sensor", key)?.metadata.entity_id);
+  return ids.every(Boolean) ? ids.join("|") : undefined;
+}
+
+type Preview = Pick<ConsumptionData["preview"], "need" | "solar"> & {
+  zone: string;
+};
+
+export function useConsumptionPreview(props: {
+  hass?: HomeAssistant;
+  entryId?: string;
+}) {
+  const dashboard = inject(SAX_DASHBOARD_KEY)!;
+  const sources = computed(() => sourceIds(dashboard));
+  const preview = shallowRef<Preview>();
+  watch(
+    [
+      sources,
+      dashboard.ready,
+      () => props.hass?.connection,
+      () => props.entryId,
+    ],
+    ([ids, ready, , entry_id], _, cleanup) => {
+      preview.value = undefined;
+      if (!ids || !ready || !entry_id) return;
+      let active = true;
+      let pending = false;
+      async function refresh() {
+        if (pending || document.hidden) return;
+        pending = true;
+        try {
+          const result = await props.hass?.callWS?.<Preview>({
+            type: "sax_power/dashboard/consumption/get",
+            entry_id,
+            preview_only: true,
+          });
+          if (active) preview.value = result;
+        } catch {
+          if (active) preview.value = undefined;
+        } finally {
+          pending = false;
+        }
+      }
+      void refresh();
+      const timer = window.setInterval(refresh, 60000);
+      document.addEventListener("visibilitychange", refresh);
+      cleanup(() => {
+        active = false;
+        window.clearInterval(timer);
+        document.removeEventListener("visibilitychange", refresh);
+      });
+    },
+    { immediate: true },
+  );
+  return { sources, preview };
+}
 
 export function useConsumption(props: {
   hass: HomeAssistant;
@@ -78,17 +143,7 @@ export function useConsumption(props: {
       ready,
       () => props.hass.connection,
       () => props.entryId,
-      () =>
-        [
-          "smartmeter_power",
-          "charge_power",
-          "discharge_power",
-          "soc",
-          "battery_capacity",
-          "bridge_charge_plan",
-        ]
-          .map((key) => dashboard?.entity("sensor", key)?.metadata.entity_id)
-          .join("|"),
+      () => sourceIds(dashboard),
       () =>
         dashboard?.entity("switch", "bridge_charge_enabled")?.metadata
           .can_control,

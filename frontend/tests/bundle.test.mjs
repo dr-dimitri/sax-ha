@@ -38,7 +38,7 @@ test("production module runs independently in a browser context", async () => {
     const root = element.shadowRoot;
     assert.equal(root.querySelector(".header").textContent.trim(), "SAX Power");
     assert.equal(root.querySelector("h1").textContent.trim(), "Bilanz");
-    assert.equal(root.querySelectorAll("nav a").length, 4);
+    assert.equal(root.querySelectorAll("nav a").length, 5);
     assert.match(
       [...root.querySelectorAll("style")]
         .map((style) => style.textContent)
@@ -124,8 +124,8 @@ test("production module runs independently in a browser context", async () => {
       .map((style) => style.textContent)
       .join("\n");
     for (const selector of [
-      ".energy-battery",
-      ".storage-status__text",
+      ".overview-output",
+      ".forecast-time",
       ".general-view__rows",
       ".entity-control__input",
     ]) {

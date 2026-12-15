@@ -285,7 +285,7 @@ test("charging choices explain their effects and preserve the confirmed method w
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
   await edit.click();
   await expect(settings.getByRole("alert")).toContainText(
-    english ? "Prices & times" : "Preise & Zeiten",
+    english ? "PV forecast tab" : "Reiter „PV-Prognose“",
   );
   await expect(panel).not.toHaveAttribute("data-tariff-configure-requests");
   await expect(summary).toContainText(english ? "Fixed target" : "Festes Ziel");

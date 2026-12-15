@@ -44,6 +44,7 @@ const general = [
   "discharge_power",
   "smartmeter_power",
   "battery_capacity",
+  "bridge_charge_plan",
   "energy_charged",
   "energy_discharged",
   "sun_version_master",
@@ -77,10 +78,7 @@ for (const [domain, items] of Object.entries(languages.de.entity)) {
       !general.includes(key) &&
       !economics.includes(key) &&
       key !== "charging_pv_forecast" &&
-      !(
-        dischargeForecast &&
-        ["bridge_charge_plan", "discharge_forecast"].includes(key)
-      ) &&
+      !(dischargeForecast && key === "discharge_forecast") &&
       !["timed_charge_", "grid_serving_", "price_charge_"].some((prefix) =>
         key.startsWith(prefix),
       )
@@ -206,7 +204,10 @@ function example({ domain, key, entity_id }) {
   )
     attributes.unit_of_measurement = "kWh";
   if (key === "charging_pv_forecast") {
-    attributes.source_entity_id = "sensor.pv_forecast";
+    if (query.has("pv-internal")) {
+      attributes.internal_pv = true;
+      state = "20.41";
+    } else attributes.source_entity_id = "sensor.pv_forecast";
     attributes.reading_status = "available";
   }
   if (key === "grid_serving_forecast_threshold")
@@ -221,6 +222,10 @@ function example({ domain, key, entity_id }) {
     attributes.unit_of_measurement = "ct/kWh";
   if (key === "grid_serving_forecast")
     attributes.friendly_name = "PV-Prognose 13.9.";
+  if (key === "grid_serving_forecast" && query.has("pv-internal")) {
+    attributes.internal_pv = true;
+    state = "22.30";
+  }
   if (key === "economics_roi") attributes.prior_result_eur = 1499.75;
   if (key === "economics_status")
     attributes.economics_started_at = "2026-01-01T00:00:00Z";
@@ -312,7 +317,7 @@ for (const [id, name, value, unit] of [
 }
 if (query.has("setup") || query.has("no-pv"))
   states["sensor.demo_smartmeter_power"].state = "2750";
-if (query.has("solar-source")) {
+if (query.has("solar-source") || query.has("pv-internal")) {
   states["sensor.pv_forecast"] = {
     entity_id: "sensor.pv_forecast",
     state: "12.4",
@@ -513,6 +518,7 @@ function tariffResult() {
     })),
   };
   return {
+    internal_pv: internalPv,
     ...(activeTariff === "time_of_use"
       ? {
           storage_charging: { ...storageCharging },
@@ -606,6 +612,70 @@ function tariffSeries(day) {
     revision: String(tariffRevision),
   };
 }
+let internalPv = query.has("pv-internal");
+let plant = internalPv
+  ? {
+      roofs: [
+        { name: "Süd", kwp: 6.4, tilt: 32, azimuth: 180, efficiency: 90 },
+      ],
+      inverter_kw: 5,
+    }
+  : null;
+let pvRevision = 1;
+function pvFixture() {
+  const start = Date.parse("2026-09-13T00:00:00+02:00");
+  const stamp = (i) => new Date(start + i * 3600000).toISOString();
+  const power = [
+    0, 0, 0, 0, 0, 0, 0.06, 0.36, 0.92, 1.84, 2.77, 3.54, 4.16, 4.62, 4.29,
+    3.34, 2.38, 1.22, 0.44, 0.08, 0, 0, 0, 0,
+  ];
+  const hours = [...power, ...power.map((kw) => kw * 0.68)].map((kw, i) => ({
+    start: stamp(i),
+    kw,
+  }));
+  const energy = (start, end) =>
+    hours.slice(start, end).reduce((sum, h) => sum + h.kw, 0);
+  const external = {
+    tomorrow: tariffProfiles.dynamic.pv_sensor,
+    remaining: gridServingSource,
+    bridge: tariffProfiles.time_of_use.pv_sensor,
+  };
+  const get = (id) =>
+    states[id]
+      ? Number(states[id].state) /
+        (states[id].attributes.unit_of_measurement === "Wh" ? 1000 : 1)
+      : null;
+  return {
+    revision: String(pvRevision),
+    internal: internalPv,
+    can_edit: !query.has("pv-readonly"),
+    plant,
+    external,
+    bridge_sources: ["sensor.pv_forecast"],
+    bridge_required: bridgePlan,
+    time_zone: "Europe/Berlin",
+    ...(internalPv
+      ? {
+          status: "available",
+          fetched_at: stamp(11.5),
+          forecast: {
+            today: energy(0, 24),
+            tomorrow: energy(24, 48),
+            remaining: energy(12, 24) + power[11] / 2,
+            now_kw: power[11],
+            next_hour: (power[11] + power[12]) / 2,
+            days: [stamp(0), stamp(24), stamp(48)],
+            hours,
+          },
+        }
+      : {
+          forecast: {
+            tomorrow: get(external.tomorrow),
+            remaining: get(external.remaining),
+          },
+        }),
+  };
+}
 let gridServingSource = "sensor.demo_remaining_forecast";
 let gridServingSourceRevision = 1;
 states[gridServingSource] = {
@@ -635,10 +705,12 @@ const historySettings = {
 function consumptionFixture(request) {
   const now = Date.parse("2026-11-15T04:00:00+01:00") / 1000;
   const solar = now + 13 * 900;
-  const days =
-    request.days ??
-    (Date.parse(request.end_date) - Date.parse(request.start_date)) / 86400000 +
-      1;
+  const days = request.preview_only
+    ? 0
+    : (request.days ??
+      (Date.parse(request.end_date) - Date.parse(request.start_date)) /
+        86400000 +
+        1);
   const endDate = request.end_date ?? "2026-11-15";
   const nights = [],
     rows = [];
@@ -651,7 +723,10 @@ function consumptionFixture(request) {
         520 * Math.exp(-(((i - 38) / 4) ** 2)) +
         970 * Math.exp(-(((i - 75) / 4) ** 2)),
     );
-  if (!(days > 0 && days < 734) || endDate > "2026-11-15")
+  if (
+    !request.preview_only &&
+    (!(days > 0 && days < 734) || endDate > "2026-11-15")
+  )
     throw { code: "invalid_format" };
   for (let n = days - 1; n >= 0; n--) {
     const end = Date.parse(endDate + "T12:00:00+01:00") / 1000 - n * 86400;
@@ -707,6 +782,8 @@ function consumptionFixture(request) {
         live: null,
         projection,
       };
+  if (request.preview_only)
+    return { zone: "Europe/Berlin", need: preview.need, solar: preview.solar };
   return {
     ...historySettings,
     bounds: { min: "2024-11-15", max: "2026-11-15" },
@@ -804,6 +881,36 @@ async function callWS(request) {
     sessionStorage.setItem(key, JSON.stringify(result));
     return result;
   }
+  if (request.type.startsWith("sax_power/dashboard/pv_forecast/")) {
+    if (request.type.endsWith("/save")) {
+      writes++;
+      actions.textContent = `${writes}: pv_forecast ${JSON.stringify(request)}`;
+      await waitForActionRelease();
+      if (rejectNext) {
+        rejectNext = false;
+        throw { code: "failed" };
+      }
+      if (request.revision !== String(pvRevision)) throw { code: "conflict" };
+      internalPv = request.internal;
+      if (internalPv) plant = request.plant;
+      else {
+        gridServingSource = request.external.remaining;
+        tariffProfiles.time_of_use.pv_sensor = request.external.bridge;
+        tariffProfiles.dynamic.pv_sensor = request.external.tomorrow;
+      }
+      pvRevision++;
+      tariffRevision++;
+      gridServingSourceRevision++;
+      const forecast = states["sensor.demo_charging_pv_forecast"];
+      forecast.attributes.internal_pv = internalPv;
+      forecast.attributes.source_entity_id = internalPv
+        ? null
+        : tariffProfiles[activeTariff]?.pv_sensor;
+      forecast.state = String(pvFixture().forecast.tomorrow ?? "unknown");
+      update();
+    }
+    return structuredClone(pvFixture());
+  }
   if (request.type.startsWith("sax_power/dashboard/grid_serving/")) {
     if (request.type.endsWith("/save")) {
       await waitForActionRelease();
@@ -822,9 +929,10 @@ async function callWS(request) {
       update();
     }
     return {
-      pv_sensor: gridServingSource,
+      pv_sensor: internalPv ? null : gridServingSource,
       revision: String(gridServingSourceRevision),
-      can_edit: true,
+      internal_pv: internalPv,
+      can_edit: !internalPv,
     };
   }
   if (request.type === "sax_power/dashboard/tariff/series")

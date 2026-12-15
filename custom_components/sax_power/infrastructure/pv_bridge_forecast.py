@@ -18,6 +18,8 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from ..domain.pv_forecast import Intervals
+
 _LOGGER = logging.getLogger(__name__)
 _STEP = timedelta(minutes=15)
 _REFRESH_INTERVAL = timedelta(seconds=60)
@@ -173,10 +175,14 @@ class PvBridgeForecast:
     """Resolve the chosen energy sensor to its PV plant and cache safe windows."""
 
     def __init__(
-        self, hass: HomeAssistant, source_entity_id: Callable[[], str | None]
+        self,
+        hass: HomeAssistant,
+        source_entity_id: Callable[[], str | None],
+        internal: Callable[[datetime], Intervals | None] | None = None,
     ) -> None:
         self._hass = hass
         self._source_entity_id = source_entity_id
+        self._internal = internal
         self._source: tuple[str, str, str] | None = None
         self._last_attempt: datetime | None = None
         self._retry_pending = False
@@ -212,7 +218,8 @@ class PvBridgeForecast:
             return None
         return entity_id, entry.entry_id, timezone
 
-    def _sync_source(self) -> tuple[str, str, str] | None:
+    def sync_source(self) -> tuple[str, str, str] | None:
+        """Forget the external window even on a short detour via internal PV."""
         source = self._current_source()
         if source != self._source:
             self._source = source
@@ -239,7 +246,7 @@ class PvBridgeForecast:
             if instant is None:
                 self._snapshot = None
                 return
-            source = self._sync_source()
+            source = self.sync_source()
             if source is None or not self._hass.services.has_service(
                 "pv_forecast", "get_forecast"
             ):
@@ -287,7 +294,7 @@ class PvBridgeForecast:
                         blocking=True,
                         return_response=True,
                     )
-                if self._sync_source() == source:
+                if self.sync_source() == source and self._last_attempt is instant:
                     self._snapshot = _parse_snapshot(
                         response,
                         now=instant if now is not None else dt_util.utcnow(),
@@ -300,7 +307,9 @@ class PvBridgeForecast:
             except HomeAssistantError, TimeoutError:
                 # REQ-BRIDGE-CHARGE: a transient read failure cannot extend the
                 # accepted snapshot's deadline or hide a source change.
-                self._retry_pending = self._sync_source() == source
+                self._retry_pending = (
+                    self.sync_source() == source and self._last_attempt is instant
+                )
             except _RejectedForecast as err:
                 self._reject_snapshot(str(err))
             except OverflowError, TypeError, ValueError:
@@ -308,7 +317,9 @@ class PvBridgeForecast:
 
     def intervals(self, now: datetime) -> tuple[tuple[datetime, datetime, float], ...]:
         """Only expose the validated, still usable PV snapshot to both methods."""
-        self._sync_source()
+        self.sync_source()
+        if self._internal and (intervals := self._internal(now)) is not None:
+            return intervals
         instant = _timestamp(now)
         snapshot = self._snapshot
         if (

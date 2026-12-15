@@ -120,15 +120,16 @@ frontend/             Vue-/TypeScript-Quellen, Build, Komponenten-/Browser-Tests
 Home Assistants `panel_custom` unter `/sax-power-vue` ein. Grundlage ist die
 in `hacs.json` angegebene HA-Mindestversion. Der Panel-Adapter erhält
 `hass`, `narrow`, `panel` und `route` vom HA-Frontend; `panel.config.entry_id`
-ordnet die Entity-Anbindung dem Config Entry zu. Die fünf navigierbaren Views
+ordnet die Entity-Anbindung dem Config Entry zu. Die sieben Views
 unter `frontend/src/views/` bilden das einzige mitgelieferte Dashboard **SAX Power**.
 Das Panel wird automatisch eingerichtet. Die [Prüfübersicht](docs/vue-dashboard-parity.md)
-verknüpft die sieben Seiten mit ihren Datenquellen, Tests und Screenshots.
+verknüpft die acht Seiten mit ihren Datenquellen, Tests und Screenshots.
 
 | View | Anforderungen | Aufgabe |
 | --- | --- | --- |
 | `GeneralView.vue` | `REQ-VUE-GENERAL`, `REQ-VUE-ENERGY-FLOW` | Speicherkarte mit Energieflüssen, Ladegrenze, Direktlinks, Gerätedetails und Einrichtungsassistent. |
 | `ElectricityTariffView.vue` | `REQ-VUE-ELECTRICITY-TARIFF` | Laden zeigt die bestätigte Netzladung und Laderegeln. Tarif bündelt Preis, Tarifwahl, Preisverlauf und Tarifvergleich. |
+| `PvForecastView.vue` | `REQ-PV-FORECAST` | Gemeinsame Quellenwahl, Dachflächen, Tageserträge und stündliche PV-Leistung. |
 | `ConsumptionView.vue` | `REQ-CONSUMPTION-HISTORY` | Aufzeichnung, saisonale Vorschau, Prognosegüte, Verlauf und Export. |
 | `TariffComparisonView.vue` | `REQ-VUE-TARIFF-COMPARISON` | Lokaler Jahreskostenvergleich mit manuellen Angeboten, Verbrauchsanteilen und einmaligem Bonus. |
 | `GridServingView.vue` | `REQ-VUE-CHARGING` | Ladepause, dynamisch benannte PV-Prognose, Schwelle, Status und Monate. |
@@ -140,26 +141,25 @@ normalisierten Netzleistung. Die Ladegrenze nutzt `EntityControl` mit dem
 bestätigten Wert von `number.max_soc`. Nach einem erfolgreichen Aufruf von
 `number.set_value` klappt `OverviewCards.vue` die Eingabe über das Ereignis
 `applied` wieder ein. Der angezeigte Wert kommt weiterhin aus dem HA-Zustand.
-Der Preis stammt vom Bezugspreissensor. `storage-status.ts` verbindet die
-gemessene Leistungsrichtung mit dem Tagesausblick im Link zu **Laden**.
-Die Karte verwendet dieselbe Leistungsbilanz wie die Grafik. Nur eindeutige
-Wege erlauben eine Aussage zu Quelle oder Ziel. Gerätebestätigungen
-ersetzen keine Messung. Das Attribut `manual_grid_charge_active` am
-Ladeplan kennzeichnet einen bestätigten manuellen Ladesollwert.
-Für die Vorschau zählen der aktive Tarif, die bestätigte Ladeweise und
-bei zeitvariablen Regeln und festen Startzeiten der aktuelle Lademonat.
-Die Monatswahl für das Freihalten von Platz für Solarstrom gilt unabhängig.
-Nur `binary_sensor.grid_serving_active` bestätigt diesen Eingriff.
-Die Karte vergleicht Zeitstempel mit dem HA-Kalendertag und aktualisiert
-sich auch ohne Zustandswechsel zur nächsten Minute.
+Links unter dem Ladezustand zeigt `OverviewCards.vue` die gemessene Leistung
+und die Richtung aus `batteryPower`. Melden beide Sensoren gleichzeitig
+positive Werte, bleiben die Einzelmessungen mit Richtungspfeilen sichtbar.
+
+Der Preis stammt vom Bezugspreissensor. Der Direktlink **Verbrauchsprognose**
+verwendet `useConsumptionPreview`. Der bestehende WebSocket-Befehl
+`sax_power/dashboard/consumption/get` liefert mit `preview_only: true` nach
+derselben Rechteprüfung nur Bedarf, Solarstart und Zeitzone aus der
+Verbrauchsvorschau. Der Abruf liest keine Verlaufszeilen und wartet auf
+keine Gerätesperre. Die sichtbare Übersicht aktualisiert den Wert einmal pro
+Minute und beim Zurückkehren in den Browser. Bei einem Wechsel des Eintrags,
+der Quellen oder der Verbindung verwirft sie ausstehende Antworten.
 Die Tagesbilanz übernimmt `periods.day.change` aus `useSavingsStatistics`.
 Fehlt die Statistik, erscheint kein geschätzter Betrag.
 
 In `EnergyFlow.vue` teilen sich alle drei Speicherbilder die Symbole aus
 `EnergySymbols.vue`. Nur die gespeicherten PV- und Wallboxquellen bestimmen,
 ob die Grafik die kompakte oder die erweiterte Anordnung verwendet.
-`EnergyFlow.vue` reserviert Platz für den Bilanzhinweis und zeigt die
-Leistung unter dem Speicherbild auf einer Höhe mit Netz und Haus.
+`EnergyFlow.vue` reserviert Platz für den Bilanzhinweis.
 So bleiben Grafik und Speicherkarte bei gleicher
 Panelbreite auch bei wechselnder Flussrichtung und Messlücken stabil.
 `energy-flow.ts` rechnet die aktuellen HA-Leistungen in
@@ -210,9 +210,52 @@ Der Diagnosedownload enthält denselben skalierten Wh-Wert bereits unter
 bleiben `null`. Die Kapazitätsfälle in `tests/test_diagnostics_configuration.py`
 belegen den Export ohne zusätzliche Geräteabfragen.
 
+Der Reiter **PV-Prognose** liest über `sax_power/dashboard/pv_forecast/get`
+die bestätigte Auswahl und die aktuellen Erträge. `dashboard_pv.py` prüft
+bei Lesern die Rechte auf beide SAX-Prognoseentitäten und die aktiven
+externen Quellen. Nur Administratoren erhalten die Dachparameter und
+Sensorlisten und können über `.../save` eine Quelle ändern. Die Revision
+umfasst Modus, Anlage, externe Auswahlen, Tarifart und Solarstartregel.
+Der Server prüft den vollständigen Entwurf vor dem Speichern der Options.
+`internal_pv_forecast` wählt den Anbieter, `pv_plant` enthält die Dachflächen
+und das gemeinsame AC-Limit. Das jeweils andere Profil bleibt gespeichert.
+Der Coordinator bestätigt die Softwareänderung sofort und lässt den
+vorhandenen Worker die Ladeentscheidung unter den Gerätesperren abgleichen.
+
+`infrastructure/internal_pv.py` verwaltet am Coordinator den optionalen
+Wetterabruf. Bei interner Prognose gehen HA-Koordinaten und Dachwinkel an
+Open-Meteo. Je Winkelpaar läuft ein Abruf mit der gemeinsamen HA-Session,
+höchstens vier gleichzeitig. Nach Abschluss folgt der nächste nach 30 Minuten
+oder zum nächsten lokalen Tageswechsel, falls dieser früher eintritt.
+Bei Wechsel oder Shutdown werden Aufgaben und Timer beendet. Die Revision
+schützt vor verspäteten Antworten. Ein Abruffehler oder ein Alter über
+einer Stunde sperrt die Daten. Eine WebSocket-Abfrage startet weder einen
+Wetterabruf noch eine Geräteabfrage.
+
+`domain/pv_forecast.py` berechnet die Leistung nach dem Modell von
+[pv-forecast-ha](https://github.com/dr-dimitri/pv-forecast-ha). Das Ende
+jeder UTC-Stunde bezeichnet die mittlere Einstrahlung auf die Dachfläche
+während dieser Stunde. Pro Dach fließen kWp, Temperaturkorrektur
+(−0,35 %/K ab 25 °C) und Wirkungsgrad ein. Das optionale AC-Limit gilt für
+die Summe. `Forecast.energy` schneidet die Randstunden an den realen
+Zeitgrenzen zu. Fehlende Stunden sperren den betroffenen Zeitraum.
+`SaxPricePlanner` verwendet den morgigen Ertrag für Smart und den heutigen
+Restertrag für die Ladepause. `PvBridgeForecast` erhält die vollständigen
+künftigen Viertelstunden als mittlere Leistung in W. Die Sensoren
+`charging_pv_forecast` und `grid_serving_forecast` kennzeichnen diesen Modus
+mit `internal_pv` und leerer `source_entity_id`.
+
+Die Berechnung und die Quellenwechsel prüfen [Backendtests](tests/test_internal_pv.py),
+[Gerätebestätigungen](tests/test_dashboard_grid_serving_source.py) und
+[HA-Neustart des Eintrags](tests/test_vue_dashboard_e2e.py).
+[Komponententests](frontend/tests/pv-forecast.test.ts) und
+[Browsertests](frontend/browser/pv-forecast.spec.ts) decken Entwürfe,
+Datenlücken, Bedienung und die Übergabe an Laderegeln und Ladepause ab.
+
 Die PV-Zeile im dauerhaft sichtbaren Planungsbereich der Netzladung
 verwendet den Metadaten-Schlüssel
-`sensor.charging_pv_forecast`. `infrastructure/pv_forecast_reading.py` fordert die
+`sensor.charging_pv_forecast`. Im externen Modus fordert
+`infrastructure/pv_forecast_reading.py` die
 gewählte Quelle beim Einrichten/Quellenwechsel sofort über `async_update_entity`
 an. Ohne gültigen Anzeigewert folgt 30 Sekunden nach Abschluss eines erfolglosen
 Versuchs ein neuer; mit gültigem Wert beträgt der Abstand zehn Minuten.
@@ -232,13 +275,13 @@ Die Zeile heißt **PV-Ertragsprognose** und unterscheidet Warten, Ertragswert un
 Abruffehler. Der Anzeigecache ist unabhängig von den weiterhin strikt geprüften
 Prognosen der Ladeplanung (siehe `REQ-VUE-ELECTRICITY-TARIFF`).
 
-In `tabs.ts` stehen die vier Hauptbereiche Übersicht, Laden, Tarif und Bilanz
+In `tabs.ts` stehen die fünf Hauptbereiche Übersicht, Laden, PV-Prognose, Tarif und Bilanz
 sowie die Unterseiten Verbrauchsprognose, Ladepause und Tarifvergleich. Direktlinks, Zurück und
 die aktive Markierung richten sich nach dem Pfad. `Panel.ce.vue` hält beim
 direkten Wechsel zwischen `laden` und `stromtarif` dieselbe Instanz von
 `ElectricityTariffView.vue` offen. Damit bleiben Entwürfe und Bestätigungen
 erhalten. Laden fordert keine Tagespreiskurve an.
-`StatusCard.vue` gibt Laden, Verbrauchsprognose, Ladepause, Tarif und Bilanz
+`StatusCard.vue` gibt Laden, Verbrauchsprognose, Ladepause, PV-Prognose, Tarif und Bilanz
 die gemeinsame Reihenfolge aus Status, ergänzenden Werten und Bedienung.
 Die Panelüberschrift bleibt als Fokusziel für die Tastatur erhalten.
 Die alten Pfade `dynamisches-laden` und `ladeautomatik` werden ohne Schreibaktion
@@ -695,9 +738,12 @@ HA-Entitäten für die visuelle Prüfung. Produktive Views lesen ausschließlich
 den gemeinsamen Kontext; Demowerte werden nicht in das ausgelieferte Panel
 übernommen.
 
-Die gemeinsame Tarifansicht und Ladepause werden mit `npm run preview:browser`
+Tarifansicht, Ladepause und PV-Prognose werden mit `npm run preview:browser`
 unter `http://127.0.0.1:5190` am Produktionsbundle mit simuliertem HA geprüft.
 Die Fixture bietet DE/EN, Themewechsel, Verbindungsabbruch und Schreibfehler.
+`/sax-power-vue/pv-prognose?pv-internal` zeigt die interne Prognose mit
+synthetischen Wetterdaten. `?solar-source` bietet externe Beispielsensoren.
+Mit `&pv-readonly` lässt sich die reine Leseansicht prüfen.
 `/savings-preview.html` stellt die Ersparnisansicht mit simulierten
 HA-/Recorder-Antworten bereit. Diese Entwicklungsvorschauen werden nicht ins
 Integrationspaket übernommen. CI führt die gesamte Python-Testsuite mit
@@ -1008,12 +1054,15 @@ neue Verbrauchsdaten gesammelt werden.
 Der Planungsbereich einschließlich PV-Zeile ist ständig sichtbar und hat
 keine Aufklappfunktion, auch beim dynamischen Tarif.
 Dynamisch zeigt `ElectricityTariffView.vue` die tatsächlich angerechnete
-`pv_prognose_kwh` aus `price_charge_status_text` nur bei passender
-`pv_prognose_sensor` zum gespeicherten Tarifprofil. Die netzdienliche Prognose
+`pv_prognose_kwh` aus `price_charge_status_text` nur bei passendem
+`pv_prognose_sensor` zum gespeicherten Tarifprofil oder übereinstimmendem
+Kennzeichen `internal_pv`. Die netzdienliche Prognose
 ist dafür keine Quelle.
 
 `dashboard_grid_serving.py` bietet `sax_power/dashboard/grid_serving/get` und
 `.../save` für die getrennte Option `grid_serving_pv_forecast_sensor` an.
+Im internen Modus ist die Quelle hier nur lesbar. Ein Wechsel erfolgt in
+der PV-Prognose. Im externen Modus gilt der separate Schreibpfad.
 Quelle und eigene Revision werden synchron geprüft und gespeichert;
 Administratorrechte und eine passende Energiesensoreinheit sind erforderlich.
 Der bestehende Options-Listener übernimmt die Änderung ohne Warten auf den
@@ -1334,7 +1383,8 @@ Optionsänderung. Beim Rückwechsel auf andere Tarifarten prüft
 Überschneidungsregeln erneut; ein inzwischen mit der Ladepause überlappendes
 Legacy-Netzladefenster wird wie beim Start geleert.
 
-Die PV-Quelle ist der bereits konfigurierte `CONF_PV_FORECAST_SENSOR`. Über die
+Die interne PV-Prognose liefert die Zeitreihe direkt aus dem Coordinator.
+Im externen Modus dient `CONF_PV_FORECAST_SENSOR` als Zuordnung. Über die
 Entity Registry wird dessen `config_entry_id` der Integration `pv_forecast`
 zugeordnet. Der geprüfte Service `pv_forecast.get_forecast` liefert die
 15-Minuten-Prognose der Gesamtanlage mit `mean_ac_power_kw`. Der Adapter
@@ -1342,7 +1392,7 @@ validiert diese Zeitreihe und bestimmt den ersten ausreichend langen Zeitraum:
 Die prognostizierte mittlere PV-Leistung muss in mindestens zwei
 aufeinanderfolgenden Intervallen positiv sein und die jeweils erwartete
 Leistung aus Kurzzeitschätzung oder saisonalem Profil erreichen,
-also den Verbrauch mindestens 30 Minuten lang decken. Erfolgreiche Ergebnisse
+also den Verbrauch mindestens 30 Minuten lang decken. Externe Serviceergebnisse
 werden nach 60 Sekunden erneut abgefragt und sind bis 75 Sekunden nach
 Annahme nutzbar. Die Annahme verlangt höchstens 60 Sekunden alte `as_of`-
 Bewertungen und höchstens 58:45 Minuten alte Wetterdaten (`fetched_at`).

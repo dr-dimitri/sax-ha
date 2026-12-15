@@ -28,6 +28,7 @@ const entities: readonly (readonly [EntityDomain, string])[] = [
   ["sensor", "discharge_power"],
   ["sensor", "smartmeter_power"],
   ["sensor", "battery_capacity"],
+  ["sensor", "bridge_charge_plan"],
   ["sensor", "energy_charged"],
   ["sensor", "energy_discharged"],
   ["sensor", "sun_version_master"],
@@ -47,6 +48,7 @@ const names: Record<string, string> = {
   discharge_power: "Entladeleistung",
   smartmeter_power: "Netzleistung",
   battery_capacity: "Speicherkapazität",
+  bridge_charge_plan: "Ladeplan",
   energy_charged: "Energie geladen",
   energy_discharged: "Energie entladen",
   sun_version_master: "Firmware Master",
@@ -69,6 +71,7 @@ async function mount(
     keys?: string[];
     language?: string;
     deferMetadata?: boolean;
+    callWS?: HomeAssistant["callWS"];
     values?: Record<string, string>;
   } = {},
 ) {
@@ -145,6 +148,7 @@ async function mount(
     connection,
     states,
     callService,
+    callWS: options.callWS,
     config: { time_zone: "Europe/Berlin" },
     locale: { time_format: "twenty_four" },
   });
@@ -307,6 +311,49 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
     expect(callService).not.toHaveBeenCalled();
   });
 
+  it("refreshes only the forecast, discards late replies and hides it without source access", async () => {
+    vi.useFakeTimers();
+    try {
+      let resolve!: (value: unknown) => void;
+      const callWS = vi
+        .fn()
+        .mockResolvedValueOnce({
+          zone: "Europe/Berlin",
+          need: 0,
+          solar: 1794723300,
+        })
+        .mockRejectedValueOnce(new Error("Unavailable"))
+        .mockImplementationOnce(
+          () =>
+            new Promise((done) => {
+              resolve = done;
+            }),
+        );
+      const { root, update, emit, metadata } = await mount({ callWS });
+      const link = () => root.querySelector("a[href$='/verbrauchsprognose']");
+      expect(callWS).toHaveBeenCalledExactlyOnceWith({
+        type: "sax_power/dashboard/consumption/get",
+        entry_id: "entry-1",
+        preview_only: true,
+      });
+      expect(link()?.textContent).toContain("0,00 kWh");
+      await update("soc", "51");
+      expect(callWS).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(link()?.textContent).toBe("Verbrauchsprognose–");
+      await vi.advanceTimersByTimeAsync(120000);
+      expect(callWS).toHaveBeenCalledTimes(3);
+      await emit(metadata.filter((item) => item.key !== "battery_capacity"));
+      resolve({ zone: "Europe/Berlin", need: 2.49, solar: 1794723300 });
+      await flush();
+      expect(link()).toBeNull();
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(callWS).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps live summaries readable before opening the controls and handles power direction", async () => {
     const { root, update, callService } = await mount({
       values: {
@@ -318,9 +365,9 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
       },
     });
     expect(root.querySelector(".storage-level")?.textContent).toBe("63,5 %");
-    expect(root.querySelector(".energy-battery")?.textContent).toBe(
-      "Lädt mit1,82 kW",
-    );
+    expect(
+      root.querySelector(".storage-info .overview-output")?.textContent,
+    ).toBe("Lädt mit1,82 kW");
     expect(root.querySelector(".energy-grid")?.textContent).toContain(
       "Einspeisung420 W",
     );
@@ -347,9 +394,9 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
     );
     await update("charge_power", "0");
     await update("discharge_power", "780");
-    expect(root.querySelector(".energy-battery")?.textContent).toBe(
-      "Entlädt mit780 W",
-    );
+    expect(
+      root.querySelector(".storage-info .overview-output")?.textContent,
+    ).toBe("Entlädt mit780 W");
     await update("soc", "19");
     expect(root.querySelector(".battery-level--low")).not.toBeNull();
     await update("soc", "20");
@@ -610,9 +657,9 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
     const { root, emit } = await mount({ keys: ["soc", "charge_power"] });
     expect(root.querySelector(".entity-gauge")).toBeNull();
     expect(root.querySelector(".device-details")).toBeNull();
-    expect(root.querySelector(".energy-battery")?.textContent).toBe(
-      "Lädt mit42 W",
-    );
+    expect(
+      root.querySelector(".storage-info .overview-output")?.textContent,
+    ).toBe("Lädt mit42 W");
     expect(root.querySelector("input")).toBeNull();
     expect(root.querySelector(".general-view__card--device")).toBeNull();
     await emit([]);
@@ -715,8 +762,8 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
       ),
     ).toEqual(["Battery and energy", "System and operation"]);
     expect(root.textContent).toContain("Confirmed value");
-    expect(root.querySelector(".storage-status strong")?.textContent).toBe(
-      "Status unknown",
+    expect(root.querySelector(".overview-value")?.textContent).toBe(
+      "Consumption forecast–",
     );
     await emit([]);
     expect(root.textContent).toBe("No entities are available for this view.");

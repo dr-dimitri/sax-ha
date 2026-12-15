@@ -33,6 +33,8 @@ from tests.ha import MockConfigEntry, MockUser, WebSocketGenerator
 
 from .test_dashboard_tariff_response import _control_clock, _prepare, _toggle
 from .test_dashboard_tariff_response import _get as _get_tariff
+from .test_internal_pv import MODULE, PLANT
+from .test_internal_pv import _request as _pv_request
 from .test_month_switch_response import coordinator as coordinator
 
 
@@ -383,6 +385,34 @@ async def test_source_changes_during_start_and_periodic_ack_keep_sequence_intact
             assert response["success"]
             assert entry.options[CONF_GRID_SERVING_PV_FORECAST_SENSOR] == "sensor.other"
             await asyncio.wait_for(applied.wait(), 0.2)
+            # REQ-PV-FORECAST: neither mode changes nor an unsuccessful weather
+            # request may interrupt a pending start or periodic setpoint.
+            with patch(f"{MODULE}.async_fetch_forecast", side_effect=TimeoutError):
+                source = (await _pv_request(client, entry))["result"]
+                internal = await asyncio.wait_for(
+                    _pv_request(
+                        client,
+                        entry,
+                        revision=source["revision"],
+                        internal=True,
+                        plant=PLANT,
+                    ),
+                    0.3,
+                )
+                assert internal["success"]
+                await asyncio.gather(*coordinator.internal_pv._tasks)
+                assert coordinator.price_planner.grid_serving_forecast_kwh() is None
+                external = await asyncio.wait_for(
+                    _pv_request(
+                        client,
+                        entry,
+                        revision=internal["result"]["revision"],
+                        internal=False,
+                        external=source["external"],
+                    ),
+                    0.3,
+                )
+                assert external["success"]
             assert not cancelled
         finally:
             finish.set()

@@ -13,7 +13,11 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
-from .const import CONF_GRID_SERVING_PV_FORECAST_SENSOR, DOMAIN
+from .const import (
+    CONF_GRID_SERVING_PV_FORECAST_SENSOR,
+    CONF_INTERNAL_PV_FORECAST,
+    DOMAIN,
+)
 
 GET_COMMAND = "sax_power/dashboard/grid_serving/get"
 SAVE_COMMAND = "sax_power/dashboard/grid_serving/save"
@@ -24,6 +28,7 @@ class _Source(TypedDict):
     pv_sensor: str | None
     revision: str
     can_edit: bool
+    internal_pv: bool
 
 
 @callback
@@ -38,10 +43,14 @@ def async_register_dashboard_grid_serving(hass: HomeAssistant) -> None:
 
 
 def _source(entry: ConfigEntry) -> str | None:
+    if entry.options.get(CONF_INTERNAL_PV_FORECAST) is True:
+        return None
     return entry.options.get(CONF_GRID_SERVING_PV_FORECAST_SENSOR) or None
 
 
 def _revision(entry: ConfigEntry) -> str:
+    if entry.options.get(CONF_INTERNAL_PV_FORECAST) is True:
+        return "internal"
     return hashlib.sha256((_source(entry) or "").encode()).hexdigest()
 
 
@@ -79,7 +88,10 @@ def _result(entry: ConfigEntry, connection: websocket_api.ActiveConnection) -> _
     return {
         "pv_sensor": _source(entry),
         "revision": _revision(entry),
-        "can_edit": connection.user.is_active and connection.user.is_admin,
+        "internal_pv": entry.options.get(CONF_INTERNAL_PV_FORECAST) is True,
+        "can_edit": connection.user.is_active
+        and connection.user.is_admin
+        and entry.options.get(CONF_INTERNAL_PV_FORECAST) is not True,
     }
 
 
@@ -113,41 +125,41 @@ def websocket_save_source(
     if not connection.user.is_admin:
         connection.send_error(msg["id"], "forbidden", "Administrator access required")
         return
-    if msg["revision"] != _revision(entry):
+    if (
+        msg["revision"] != _revision(entry)
+        or entry.options.get(CONF_INTERNAL_PV_FORECAST) is True
+    ):
         connection.send_error(msg["id"], "conflict", "The forecast source has changed")
         return
     source = msg["pv_sensor"] or None
-    if source is not None:
-        if not re.fullmatch(r"sensor\.[a-z0-9_]+", source):
-            connection.send_error(msg["id"], "invalid_sensor", "Select a sensor entity")
-            return
-        state = hass.states.get(source)
-        registered = er.async_get(hass).async_get(source)
-        if state is None and registered is None:
-            connection.send_error(msg["id"], "invalid_sensor", "The sensor is missing")
-            return
-        if (
-            registered is not None
-            and registered.platform == DOMAIN
-            and registered.unique_id == f"{entry.entry_id}_grid_serving_forecast"
-        ):
-            connection.send_error(
-                msg["id"], "invalid_sensor", "Select the original forecast source"
-            )
-            return
-        unit = (
-            state.attributes.get("unit_of_measurement")
-            if state is not None
-            else registered.unit_of_measurement
-        )
-        if str(unit or "").strip().lower() not in ("wh", "kwh", "mwh"):
-            connection.send_error(
-                msg["id"], "invalid_unit", "Select an energy sensor in Wh, kWh or MWh"
-            )
-            return
+    if source and (error := forecast_sensor_error(hass, source)):
+        connection.send_error(msg["id"], error, "Select a valid energy sensor")
+        return
     # REQ-VUE-ENTITY-BINDING: No await between revision check and persistence.
     # The existing options listener coalesces device work without delaying this ACK.
     options = {**entry.options, CONF_GRID_SERVING_PV_FORECAST_SENSOR: source}
     if dict(entry.options) != options:
         hass.config_entries.async_update_entry(entry, options=options)
     connection.send_result(msg["id"], _result(entry, connection))
+
+
+def forecast_sensor_error(hass: HomeAssistant, source: str) -> str | None:
+    """REQ-PV-FORECAST: derived SAX readings cannot supply their own input."""
+    if not re.fullmatch(r"sensor\.[a-z0-9_]+", source):
+        return "invalid_sensor"
+    state = hass.states.get(source)
+    registered = er.async_get(hass).async_get(source)
+    if (
+        state is None
+        and registered is None
+        or (registered and (registered.disabled or registered.platform == DOMAIN))
+    ):
+        return "invalid_sensor"
+    unit = (
+        state.attributes.get("unit_of_measurement")
+        if state is not None
+        else registered.unit_of_measurement
+    )
+    if str(unit or "").strip().lower() not in ("wh", "kwh", "mwh"):
+        return "invalid_unit"
+    return None

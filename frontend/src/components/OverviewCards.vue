@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, inject, ref, watch } from "vue";
 import { SAX_DASHBOARD_KEY, type DashboardEntity } from "../ha";
 import {
   finiteValue,
   formatSavingsNumber,
   useSavingsStatistics,
 } from "../savings";
-import { storageClock, storageStatus } from "../storage-status";
+import { formatters } from "../consumption";
+import { useConsumptionPreview } from "../useConsumption";
 import type { HomeAssistant } from "../types";
 import { useBatteryStyle } from "../batteryStyle";
 import EnergyFlow from "./EnergyFlow.vue";
@@ -166,26 +167,34 @@ const readings = computed(() =>
     })),
 );
 
-// REQ-VUE-GENERAL: expire today's plan even when HA sends no new readings.
-const timeZone = computed(() => props.hass?.config?.time_zone);
-const local = computed(() => storageClock(timeZone.value));
-const now = ref(Date.now());
-let timer: number;
-function tick() {
-  now.value = Date.now();
-  timer = window.setTimeout(tick, 60000 - (now.value % 60000));
-}
-onMounted(tick);
-onUnmounted(() => window.clearTimeout(timer));
-const storage = computed(() =>
-  storageStatus(
-    dashboard,
-    balance.value,
-    flow.value,
-    Math.max(now.value, Date.now()),
-    local.value,
-  ),
+const conflict = computed(
+  () => (charge.value ?? 0) > 0 && (discharge.value ?? 0) > 0,
 );
+const batteryLabel = computed(() => {
+  if (flow.value === null) return de.value ? "Speicher" : "Battery";
+  if (flow.value < 0) return de.value ? "Lädt mit" : "Charging at";
+  if (flow.value > 0) return de.value ? "Entlädt mit" : "Discharging at";
+  return de.value ? "Ruhezustand" : "Idle";
+});
+
+const { sources, preview } = useConsumptionPreview(props);
+const forecast = computed(() => {
+  const data = preview.value;
+  if (
+    !data ||
+    data.need === null ||
+    data.solar === null ||
+    !Number.isFinite(data.need) ||
+    !Number.isFinite(data.solar)
+  )
+    return { value: "–" };
+  const format = formatters(dashboard.language.value, data.zone);
+  const time = format.clock(data.solar);
+  return {
+    value: format.kwh(data.need),
+    until: de.value ? "bis " + time + " Uhr" : "until " + time,
+  };
+});
 
 // REQ-VUE-GENERAL: use the same Recorder calendar period as the savings page.
 const statistics = useSavingsStatistics(
@@ -209,7 +218,8 @@ const today = computed(() => {
 const shortcuts = computed(() => {
   const items: {
     path: PagePath;
-    icon: "tariff" | "savings" | ReturnType<typeof storageStatus>["icon"];
+    icon: "tariff" | "savings" | "chart";
+    until?: string;
     label: string;
     value: string;
     note?: string | null;
@@ -228,18 +238,12 @@ const shortcuts = computed(() => {
             : reading(price.value),
     });
   }
-  if (
-    charging.value ||
-    discharging.value ||
-    dashboard.entity("switch", "grid_serving_enabled") ||
-    dashboard.entity("sensor", "bridge_charge_plan") ||
-    dashboard.entity("sensor", "price_charge_status_text")
-  )
+  if (sources.value)
     items.push({
-      path: "laden",
-      icon: storage.value.icon,
-      label: storage.value.label,
-      value: storage.value.outlook,
+      path: "verbrauchsprognose",
+      icon: "chart",
+      label: de.value ? "Verbrauchsprognose" : "Consumption forecast",
+      ...forecast.value,
     });
   if (net.value)
     items.push({
@@ -294,6 +298,28 @@ const href = (path: PagePath) =>
               @applied="closeLimit"
             />
           </details>
+          <div v-if="charging || discharging" class="overview-output">
+            <template v-if="conflict">
+              <span
+                v-for="(item, index) in readings"
+                :key="index"
+                :title="item.description"
+                aria-hidden="true"
+              >
+                {{ index === 0 ? "↓" : "↑" }}
+                {{ displayPower(item.watts!, hass) }}
+              </span>
+            </template>
+            <template v-else>
+              <span>{{ batteryLabel }}</span>
+              <MetricReading
+                :value="flow === null ? '–' : displayPower(flow, hass)"
+              />
+            </template>
+            <span v-if="flow === null" class="energy-description">{{
+              readings.map((item) => item.description).join(" · ")
+            }}</span>
+          </div>
           <div class="storage-facts" v-if="temp">
             <span
               ><DashboardIcon name="temperature" />{{ text.temperature }}</span
@@ -303,8 +329,6 @@ const href = (path: PagePath) =>
         <EnergyFlow
           v-if="grid || soc || charging || discharging"
           :balance="balance"
-          :power="flow"
-          :readings="readings"
           :hass="hass"
           :grid-label="gridLabel"
           :grid-reading="grid ? power(grid) : '–'"
@@ -357,27 +381,20 @@ const href = (path: PagePath) =>
       <a
         v-for="item in shortcuts"
         class="sax-card"
-        :class="{ 'storage-status': item.path === 'laden' }"
         :key="item.path"
         :href="href(item.path)"
         @click="$emit('navigate', $event, href(item.path))"
       >
         <DashboardIcon :name="item.icon" badge />
-        <span
-          v-if="item.path === 'laden'"
-          class="storage-status__text"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          <strong>{{ item.label }}</strong>
-          <span>{{ item.value }}</span>
+        <span class="overview-value">
+          <span>{{ item.label }}</span>
+          <MetricReading :value="item.value"
+            ><span v-if="item.until" class="forecast-time">{{
+              " " + item.until
+            }}</span></MetricReading
+          >
+          <span v-if="item.note">{{ item.note }}</span>
         </span>
-        <span v-else class="overview-value"
-          ><span>{{ item.label }}</span
-          ><MetricReading :value="item.value" /><span v-if="item.note">{{
-            item.note
-          }}</span></span
-        >
         <DashboardIcon name="next" />
       </a>
     </div>
@@ -432,7 +449,7 @@ const href = (path: PagePath) =>
   display: flex;
   flex-direction: column;
   align-items: start;
-  gap: 5px;
+  gap: 6px;
 }
 .storage-soc {
   max-width: 100%;
@@ -529,8 +546,41 @@ const href = (path: PagePath) =>
 .storage-main:has(.storage-limit[open]) :is(.energy-flow, .battery-cycle) {
   display: none;
 }
+.overview-output {
+  --label-size: clamp(20px, 2.1cqi, 24px);
+  --power-size: clamp(32px, 4.7cqi, 58px);
+  --power-gap: 4px;
+  display: grid;
+  align-content: center;
+  max-width: 100%;
+  /* REQ-VUE-GENERAL: keep both rows when the readings disagree. */
+  min-height: calc(
+    1.26 * var(--label-size) + 1.08 * var(--power-size) + var(--power-gap)
+  );
+  margin: 21px 0 0;
+  gap: var(--power-gap);
+  overflow-wrap: anywhere;
+}
+.overview-output > span {
+  font-size: var(--label-size);
+  font-weight: 550;
+  letter-spacing: -0.03em;
+  line-height: 1.26;
+}
+.overview-output > strong {
+  display: block;
+  color: var(--sax-green);
+  font-size: var(--power-size);
+  letter-spacing: -0.052em;
+  line-height: 1.08;
+  font-weight: 550;
+}
+.overview-output > strong small {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
 .storage-facts {
-  margin-top: 17px;
+  margin-top: 22px;
 }
 .storage-facts span,
 .overview-value span {
@@ -548,6 +598,12 @@ const href = (path: PagePath) =>
   font-size: clamp(22px, 2.7cqi, 29px);
   font-weight: 500;
   letter-spacing: -0.035em;
+}
+.overview-value .forecast-time {
+  display: inline-block;
+  font-weight: 400;
+  margin-left: 12px;
+  white-space: nowrap;
 }
 .overview-links {
   display: grid;
@@ -590,6 +646,15 @@ const href = (path: PagePath) =>
   .overview-value strong {
     font-size: 20px;
   }
+  .overview-value .forecast-time {
+    display: block;
+    margin-left: 0;
+  }
+}
+@container sax-content (min-width:680px) and (max-width:795px) {
+  .overview-links .card-icon {
+    display: none;
+  }
 }
 @container sax-content (max-width:679px) {
   .overview {
@@ -607,9 +672,9 @@ const href = (path: PagePath) =>
   }
   .storage-info {
     width: 100%;
-    gap: 2px 7px;
+    gap: 6px 14px;
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr 1fr;
     align-items: center;
   }
   .storage-info:has(.storage-limit[open]) {
@@ -625,13 +690,32 @@ const href = (path: PagePath) =>
     grid-column: 2;
     grid-row: 1;
     margin: 24px 0 0;
+    justify-self: end;
+  }
+  .overview-output {
+    --label-size: 18px;
+    --power-size: 36px;
+    --power-gap: 3px;
+    grid-row: 2;
+    grid-column: 1;
+    margin-top: 12px;
   }
   .storage-facts {
-    margin: 0;
-    grid-column: 1/-1;
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    grid-row: 2;
+    grid-column: 2;
+    display: grid;
+    align-self: stretch;
+    align-content: center;
+    justify-self: start;
+    gap: 5px;
+    margin: 12px 0 0;
+  }
+  .storage-facts span {
+    gap: 3px;
+  }
+  .overview-value .forecast-time {
+    font-size: 13px;
+    margin-left: 9px;
   }
   .storage-level:not(.storage-level--missing) {
     font-size: clamp(36px, 11cqi, 54px);
@@ -645,7 +729,7 @@ const href = (path: PagePath) =>
     gap: 3px;
   }
   .storage-facts strong {
-    font-size: 16px;
+    font-size: 24px;
     margin: 0;
   }
   .overview-links {
@@ -671,50 +755,6 @@ const href = (path: PagePath) =>
 @container sax-content (max-width:360px) {
   .storage-facts span svg {
     display: none;
-  }
-}
-.overview-links .storage-status {
-  container: storage-status / inline-size;
-  padding-block: 8px;
-}
-.storage-status__text {
-  display: grid;
-  min-width: 0;
-  gap: 4px;
-  line-height: 1.26;
-  overflow-wrap: anywhere;
-}
-.storage-status__text strong {
-  font-size: 22px;
-  font-weight: 550;
-  letter-spacing: -0.03em;
-}
-.storage-status__text span {
-  font-size: 14px;
-  color: var(--sax-muted);
-}
-@container storage-status (max-width:346px) {
-  .storage-status__text strong {
-    font-size: 19px;
-  }
-  .storage-status__text span {
-    font-size: 13px;
-  }
-}
-@container storage-status (max-width:322px) {
-  .storage-status > .card-icon {
-    display: none;
-  }
-}
-@container storage-status (max-width:264px) {
-  .overview-links .storage-status > svg:last-child {
-    display: none;
-  }
-  .storage-status__text strong {
-    font-size: 17px;
-  }
-  .storage-status__text span {
-    font-size: 12px;
   }
 }
 </style>

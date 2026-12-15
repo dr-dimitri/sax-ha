@@ -78,7 +78,7 @@ test("all editors pair Apply on the left with Cancel on the right without wrappi
     .locator("dialog")
     .getByRole("button", { name: cancel, exact: true })
     .click();
-  await panel.locator(".overview-links a[href$='/laden']").click();
+  await panel.locator("nav a[href$='/laden']").click();
   await panel.locator("a.status-link[href$='/netzdienliches-laden']").click();
   await panel
     .locator(".grid-serving-source")

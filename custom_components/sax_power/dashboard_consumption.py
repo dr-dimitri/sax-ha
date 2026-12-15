@@ -139,6 +139,7 @@ def _encode_report(
         vol.Optional("start_date"): _DATE,
         vol.Optional("end_date"): _DATE,
         vol.Optional("days"): vol.In((1, 7, 30)),
+        vol.Optional("preview_only"): bool,
     }
 )
 @websocket_api.async_response
@@ -152,6 +153,21 @@ async def websocket_get_consumption(
         return
     coordinator, can_edit = access
     now = dt_util.now()
+    if msg.get("preview_only"):
+        # REQ-VUE-GENERAL: keep the overview independent of history size.
+        if {"days", "start_date", "end_date"}.intersection(msg):
+            connection.send_error(msg["id"], "invalid_format", "Unexpected period")
+            return
+        preview = coordinator.consumption_preview(now)
+        connection.send_result(
+            msg["id"],
+            {
+                "zone": str(now.tzinfo),
+                "need": preview["need"],
+                "solar": preview["solar"],
+            },
+        )
+        return
     try:
         nights = _periods(now, msg)
     except ValueError, OverflowError:

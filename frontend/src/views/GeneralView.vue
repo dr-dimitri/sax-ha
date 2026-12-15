@@ -118,13 +118,10 @@ const hasEntities = computed(
       "charge_power",
       "discharge_power",
       "smartmeter_power",
-      "bridge_charge_plan",
-      "price_charge_status_text",
     ].some((key) => dashboard?.entity("sensor", key)) ||
     dashboard?.entity("number", "max_soc") ||
     dashboard?.entity("sensor", "economics_current_import_price") ||
-    dashboard?.entity("sensor", "economics_net_savings") ||
-    dashboard?.entity("switch", "grid_serving_enabled"),
+    dashboard?.entity("sensor", "economics_net_savings"),
 );
 </script>
 

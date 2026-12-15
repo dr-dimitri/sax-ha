@@ -3,13 +3,14 @@ import { computed } from "vue";
 const props = defineProps<{ value: string }>();
 // REQ-VUE-GENERAL: keep the localized HA value intact, including its separator.
 const parts = computed(() =>
-  props.value.match(/^(.*\d)(\s*(?:%|€|[mkM]?W|°[CF]|ct\/kWh))$/),
+  props.value.match(/^(.*\d)(\s*(?:%|€|[mkM]?W|°[CF]|ct\/kWh|kWh))$/),
 );
 </script>
 <template>
   <strong class="metric-reading"
-    >{{ parts?.[1] ?? value }}<small v-if="parts">{{ parts[2] }}</small></strong
-  >
+    >{{ parts?.[1] ?? value }}<small v-if="parts">{{ parts[2] }}</small
+    ><slot
+  /></strong>
 </template>
 <style>
 .metric-reading small {

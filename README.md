@@ -15,7 +15,7 @@ Oberfläche ein, ohne Cloud-Konto und ohne YAML.
 [Ladepause](#netzdienliches-laden) · [Bilanz](#bilanz) ·
 [Automationen](#aktionen-für-automationen) · [Hilfe](#diagnose-und-fehlersuche)
 
-![Am Abend versorgt der halb volle Speicher das Haus mit 530 W. Der Netzbezug liegt bei 0 W.](docs/images/vue-abend-glas-desktop-light-de.png)
+![Der halb volle Speicher liefert 530 W. Bis 07:00 Uhr werden voraussichtlich 4,77 kWh benötigt.](docs/images/vue-abend-glas-desktop-light-de.png)
 
 *Alle Screenshots zeigen das mitgelieferte Dashboard mit ausschließlich
 synthetischen Daten.*
@@ -26,7 +26,8 @@ Im Beispiel sind von 5,3 kWh noch **2,65 kWh** verfügbar. Zwischen
 Mitternacht und 6 Uhr kostet die Kilowattstunde 18 Cent, danach 32 Cent.
 Ab 7 Uhr deckt die Solaranlage laut Prognose den Bedarf des Hauses.
 
-**Bei durchschnittlich 530 W** reicht der Vorrat bis 3 Uhr. Mit der Regel
+**Bei durchschnittlich 530 W** braucht das Haus in diesen neun Stunden
+**4,77 kWh**. Der Vorrat reicht bis 3 Uhr. Mit der Regel
 [Bis zum Solarstrom](#bis-zum-solarstrom) plant die Automatik deshalb
 von **02:50 bis 03:45 Uhr** eine Netzladung von **1,63 kWh** zum günstigen Tarif.
 
@@ -110,27 +111,25 @@ Wechselrichter zusammen **5,48 kW**. Davon gehen 1,84 kW ins Haus,
 1,82 kW in den Speicher und 1,40 kW zur Wallbox. Die übrigen 420 W
 fließen ins Netz.
 
-![Der Speicher lädt mit 1,82 kW Solarstrom. Die automatische Netzladung ist aus.](docs/images/vue-allgemein-desktop-light-de.png)
+![Links zeigt die Übersicht 1,82 kW Ladeleistung. Die Pfeile zeigen, wohin der Solarstrom fließt.](docs/images/vue-allgemein-desktop-light-de.png)
 
-**Was macht der Speicher gerade?** Unter dem Speicherbild stehen Richtung
-und Leistung. Die mittlere Statuskarte zeigt, ob der Speicher lädt, das Haus
-versorgt oder gerade keinen Strom aufnimmt. Bei mehreren möglichen Quellen
-steht dort einfach **Speicher lädt**.
+**Was macht der Speicher gerade?** Links unter dem Ladezustand siehst du
+**Lädt mit** oder **Entlädt mit** und die aktuelle Leistung. Wenn der Speicher
+weder lädt noch entlädt, steht dort **Ruhezustand**.
 
-**Wird heute noch geladen?** [Im Beispiel versorgt der Speicher gerade
-das Haus und soll um 01:00 Uhr aus dem Netz laden](docs/images/vue-ladeausblick-desktop-light-de.png).
-Bei einem bedingten Start steht dort **möglich**. Fehlen Daten für den
-Plan, bleibt die Netzladung offen. Ist die Netzladung [für diesen Monat
-ausgeschaltet](docs/images/vue-abend-glas-desktop-light-de.png), entfällt
-die Uhrzeit. Mit Solarstrom kann der Speicher weiterhin laden. Tippe auf die
-Karte, um **Laden** zu öffnen.
+**Wie viel Strom brauchen wir noch bis zum Morgen?** Die Kachel
+**Verbrauchsprognose** zeigt den erwarteten Bedarf bis zu dem Zeitpunkt,
+an dem die PV-Anlage wieder genug Strom liefert. [Im Beispiel sind es
+2,49 kWh bis 07:15 Uhr](docs/images/vue-verbrauchsbedarf-desktop-light-de.png).
+Fehlt eine Schätzung, steht dort ein Strich. Tippe auf die Kachel, um die
+[Verbrauchsprognose](#verbrauchsprognose) zu öffnen.
 
 | Deine Frage | Hier geht es weiter |
 | --- | --- |
 | Wie binde ich Wechselrichter und Wallboxen ein? | **Übersicht** → [Energieflüsse](#energieflüsse) |
 | Wie voll darf der Speicher werden? | **Übersicht** → [Ladegrenze](#ladegrenze) |
 | Wann soll der Speicher aus dem Netz laden? | **Laden** → [Laderegel auswählen](#welche-ladeweise-passt-zu-mir) |
-| Wie viel Strom braucht das Haus nachts? | **Laden** → [Verbrauchsprognose](#verbrauchsprognose) |
+| Wie viel Strom braucht das Haus nachts? | **Übersicht** → [Verbrauchsprognose](#verbrauchsprognose) |
 | Wie halte ich Platz für die Mittagssonne frei? | **Laden** → [Ladepause](#netzdienliches-laden) |
 | Wie viel Solarstrom kann ich heute und morgen erwarten? | [PV-Prognose](#pv-prognose) |
 | Welche Stunden sind günstig? | **Tarif** → [Preisverlauf](#stromtarif) |
@@ -139,9 +138,9 @@ Karte, um **Laden** zu öffnen.
 
 ### Auf dem Smartphone
 
-Tippe in der Übersicht auf **Strompreis**, den **Speicherstatus** oder **Bilanz heute**,
+Tippe auf **Strompreis**, **Verbrauchsprognose** oder **Bilanz heute**,
 um direkt zur passenden Ansicht zu springen. Auf dem Smartphone stehen die
-Einstellungen unter dem aktuellen Status, auf breiten Bildschirmen daneben.
+drei Kacheln unter der Speicherkarte, auf breiten Bildschirmen rechts daneben.
 Hier siehst du die englische Oberfläche im dunklen Design.
 
 <p align="center">
@@ -540,7 +539,8 @@ der durchgezogenen Messkurve, um zu sehen, wie gut die Schätzung bisher passt.
 
 ![Verbrauchsprognose mit 2,49 kWh Bedarf bis 07:15 Uhr, sechs Vergleichstagen, Messlücke und gestrichelter Prognose](docs/images/vue-verbrauchsprognose-desktop-light-de.png)
 
-Öffne **Laden → Verbrauchsprognose**. Beide Schalter sind anfangs aus.
+Öffne **Verbrauchsprognose** über die **Übersicht** oder unter **Laden**.
+Beide Schalter sind anfangs aus.
 
 1. Mit **Verbrauch aufzeichnen** sammelt Home Assistant pro Speicher
    Viertelstundenwerte. Das funktioniert auch bei geschlossenem Dashboard

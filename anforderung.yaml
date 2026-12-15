@@ -3565,29 +3565,23 @@ requirement_vue_general:
     sich direkt dort öffnen und klappt nach erfolgreichem Übernehmen ein.
     Bei ausstehender Antwort, ungültiger Eingabe oder einem Fehler bleibt
     der Entwurf sichtbar. Die Anzeige der Grenze folgt dem bestätigten
-    HA-Zustand. Die Karten für Strompreis
-    (sensor.economics_current_import_price), Speicherstatus und Bilanz heute
-    führen zu Tarif, Laden und Bilanz. Die Statuskarte nutzt denselben Platz
-    wie die anderen Direktlinks. Oben steht die gemessene Tätigkeit des
-    Speichers, darunter der Tagesausblick oder der aktuelle Grund. Nur eine
-    positive Ladeleistung bedeutet, dass der Speicher lädt. Eine bestätigte
-    Steuerung allein genügt dafür nicht. Ausschließlich bei eindeutigen Wegen
-    nennt die Karte Stromquelle oder Abnehmer. Bei fehlenden oder
-    widersprüchlichen Leistungswerten kennzeichnet sie die Unsicherheit.
-    Nur binary_sensor.grid_serving_active meldet, dass der Speicher gerade
-    Platz für Solarstrom freihält.
+    HA-Zustand.
 
-    Für den Ausblick gelten die bestätigte Ladeweise und ihr eigener
-    Lademonat. Nur zukünftige, gültige Starts des aktuellen HA-Kalendertags
-    aus sensor.bridge_charge_plan oder der dynamischen Planung erscheinen
-    als geplant. Die feste Startzeit, ein separates Zeitfenster ohne
-    Tarifsteuerung und der nächste zulässige Start bei „Alle Niedrigtarife“
-    sind bedingte Lademöglichkeiten.
-    Bei abgeschalteter Automatik, inaktiven Monaten oder fehlenden Plandaten
-    erscheint kein alter Termin. Die Freigabe für das Verschieben der
-    Solarladung ist unabhängig davon. Die Statuskarte unterscheidet
-    Netzladung und möglichen Solarertrag. Die Tagesbilanz verwendet wie
-    REQ-VUE-SAVINGS die Tagesänderung der Netto-Ersparnis aus dem Recorder. Fehlende
+    Die drei Direktlinks zeigen Strompreis (sensor.economics_current_import_price),
+    Verbrauchsprognose und Bilanz heute. Sie führen zu Tarif, Verbrauchsprognose
+    und Bilanz. Die mittlere Karte öffnet direkt den Pfad verbrauchsprognose.
+    Sie zeigt den erwarteten Bedarf in kWh bis zum nächsten Solarstart mit
+    Uhrzeit in der HA-Zeitzone. Grundlage ist dieselbe Vorschau wie in
+    REQ-CONSUMPTION-HISTORY. Fehlt die Schätzung oder die Uhrzeit, bleibt
+    der Link mit einem Strich verfügbar. Ohne die erforderlichen Leserechte
+    entfällt die Karte. Der Abruf mit preview_only liefert nur Bedarf,
+    Solarstart und Zeitzone. Er verwendet dieselbe Rechteprüfung wie der
+    Bericht und benötigt weder Verlaufsdaten noch Gerätesperre. Bei sichtbarer
+    Übersicht wird die Vorschau minütlich aktualisiert. Antworten auf
+    veraltete Anfragen werden verworfen.
+
+    Die Tagesbilanz verwendet wie REQ-VUE-SAVINGS
+    die Tagesänderung der Netto-Ersparnis aus dem Recorder. Fehlende
     Statistiken dürfen nicht als 0 Euro erscheinen. Die Karten entfallen
     einzeln, wenn die zugehörigen Metadaten fehlen. Bei deaktivierter
     Wirtschaftlichkeit verweist die Preiskarte bei fehlendem Preis auf
@@ -3605,8 +3599,11 @@ requirement_vue_general:
     Die Speicherkarte zeigt sensor.soc als Prozentwert ohne aufklappbare
     Skala. Das Speicherbild ist unter 20 Prozent rot, ab 20 gelb und ab
     50 grün. Bei unknown, unavailable und nichtnumerischen Werten entfällt
-    das Bild. Die Leistungsrichtung und der Betrag stehen unter dem
-    Speicher auf gleicher Höhe wie der Hausverbrauch. Zelltemperatur
+    das Bild. Links unter dem Ladezustand stehen die gemessene Richtung
+    (Lädt mit, Entlädt mit oder Ruhezustand) und der groß gesetzte grüne
+    Leistungswert. Auf dem Smartphone steht die Zelltemperatur bei ausreichender
+    Breite rechts daneben. Bei widersprüchlichen positiven Messungen bleiben
+    beide Werte mit Richtungspfeilen sichtbar. Zelltemperatur
     (sensor.storage_max_cell_temp), Lade- und Entladeleistung
     (sensor.charge_power, sensor.discharge_power) sowie Netzleistung
     (sensor.smartmeter_power) stehen nur in der Speicherkarte.
@@ -3650,7 +3647,7 @@ requirement_vue_general:
     beim Öffnen, Rendern oder Tabwechsel keine Schreibaktionen aus.
   acceptance_criteria:
     - "Die Übersicht zeigt Leistungsrichtung, bestätigte Ladegrenze, Strompreis,
-       Speicherstatus und Tagesbilanz vor dem Öffnen der Gerätedetails. Karten
+       Verbrauchsprognose und Tagesbilanz vor dem Öffnen der Gerätedetails. Karten
        und Navigation lösen keine Schreibaktion aus."
     - "Die oben aufgeführten Entitäten und Beschriftungen sind vollständig
        geprüft; Speicherkapazität und Energiezähler stehen zuerst, Speicherschalter zuletzt
@@ -3658,9 +3655,12 @@ requirement_vue_general:
     - "Die Speicherkapazität verwendet Registry-Name, Einheit und Live-Zustand
        der vorhandenen Entity. Änderungen, unknown, unavailable, fehlender
        Zustand und fehlende Metadaten sind auf Deutsch und Englisch geprüft."
-    - "frontend/tests/storage-status.test.ts und frontend/browser/energy-flow.spec.ts
-       prüfen Messwerte, wirksame Laderegeln und den Tageswechsel in der
-       HA-Zeitzone. Änderungen der Leistung vergrößern die Karte nicht."
+    - "frontend/tests/general.test.ts und frontend/browser/energy-flow.spec.ts
+       prüfen den Direktlink, den Bedarf mit HA-Uhrzeit, fehlende Werte und
+       die große Leistungsanzeige links. Änderungen der Leistung vergrößern
+       die Karte nicht."
+    - "tests/test_dashboard_consumption.py prüft Datenumfang, Leserechte
+       und Abruf der Vorschau bei gehaltener Gerätesperre."
     - "tests/test_modbus_framing.py prüft die Beschränkung auf die konfigurierten
        Basic- und SunSpec-Geräte. tests/test_init.py prüft die Bereinigung
        des entfallenen Sensors battery_cycles aus der Registry."

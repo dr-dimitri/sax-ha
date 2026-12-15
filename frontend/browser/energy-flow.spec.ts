@@ -50,18 +50,27 @@ for (const expanded of [true, false]) {
         garage: "0",
       });
       await expect(panel.locator("[data-flow='grid-battery']")).toHaveCount(1);
-      const power = panel.locator(".energy-battery");
+      const power = panel.locator(".storage-info .overview-output");
       await expect(power).toContainText(/Lädt mit|Charging at/);
       await expect(power).toContainText(/1[,.]82 kW/);
-      await expect(panel.locator(".storage-info")).not.toContainText(/kW/);
-      const [grid, battery, home] = await Promise.all(
-        [".energy-grid", ".energy-battery", ".energy-home"].map((selector) =>
-          panel.locator(selector).boundingBox(),
+      await expect(panel.locator(".energy-flow")).not.toContainText(
+        /Lädt mit|Charging at/,
+      );
+      const [soc, battery, diagram] = await Promise.all(
+        [".storage-soc", ".overview-output", ".energy-diagram"].map(
+          (selector) => panel.locator(selector).boundingBox(),
         ),
       );
-      expect(battery!.x).toBeGreaterThanOrEqual(grid!.x + grid!.width - 1);
-      expect(battery!.x + battery!.width).toBeLessThanOrEqual(home!.x + 1);
-      expect(Math.abs(battery!.y - home!.y)).toBeLessThan(2);
+      expect(Math.abs(battery!.x - soc!.x)).toBeLessThan(1);
+      expect(battery!.y).toBeGreaterThan(soc!.y + soc!.height);
+      if (width > 390)
+        expect(battery!.x + battery!.width).toBeLessThanOrEqual(diagram!.x);
+      else expect(battery!.y + battery!.height).toBeLessThanOrEqual(diagram!.y);
+      expect(
+        await power
+          .locator("strong")
+          .evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+      ).toBeGreaterThanOrEqual(width > 390 ? 40 : 36);
       await expect(panel.locator(".energy-note")).toBeHidden();
       const initial = await overviewLayout(panel);
       if (expanded) {
@@ -93,8 +102,8 @@ for (const expanded of [true, false]) {
       await readings(panel, { demo_charge_power: "500" });
       await expect(power).toContainText("↓ 500 W");
       await expect(power).toContainText("↑ 900 W");
-      await expect(panel.locator(".storage-status strong")).toHaveText(
-        /Ladestatus unklar|Status unknown/,
+      await expect(power.locator(".energy-description")).toContainText(
+        /500 W.*900 W/,
       );
       expect(await overviewLayout(panel)).toEqual(initial);
       await readings(panel, {
@@ -112,101 +121,69 @@ for (const expanded of [true, false]) {
   });
 }
 
-test("the overview follows the HA day and independent charging months", async ({
+test("the shortcut shows the same demand and HA solar time as the consumption page", async ({
   page,
 }, info) => {
   const en = info.project.name.endsWith("en");
-  await page.clock.install({ time: new Date("2026-09-13T21:59:30Z") });
-  await page.goto("/sax-power-vue/allgemein?bridge-plan");
+  await page.goto("/sax-power-vue/allgemein?consumption&bridge-plan&read-only");
   if (en) await page.locator("#language").click();
   const panel = page.locator("sax-power-vue-panel");
-  const status = panel.locator(".storage-status");
-  const first = status.locator("strong"),
-    second = status.locator(".storage-status__text span");
-  const planned = en
-    ? "Grid charge planned today at 01:00"
-    : "Heute 01:00 · Netzladung geplant";
-  await expect(first).toHaveText(
-    en ? "Charging from solar" : "Lädt mit Solarstrom",
+  const link = panel.locator(".overview-links a[href$='/verbrauchsprognose']");
+  await expect(link).toContainText(
+    en ? "Consumption forecast" : "Verbrauchsprognose",
   );
-  await expect(status).not.toContainText("01:00");
-  await page.clock.fastForward(60000);
-  await expect(second).toHaveText(planned);
-  async function month(key: string, value: string) {
-    await panel.evaluate(
-      (element, { key, value }) => {
-        const host = element as HTMLElement & { hass: HomeAssistant };
-        const id = "switch.demo_" + key + "_month_9";
-        const states = host.hass.states;
-        if (!states[id]) throw Error("Missing " + id);
-        host.hass = {
-          ...host.hass,
-          states: { ...states, [id]: { ...states[id], state: value } },
-        };
-      },
-      { key, value },
-    );
-  }
-  await month("grid_serving", "off");
-  await expect(second).toHaveText(planned);
-  await month("timed_charge", "off");
-  await expect(second).toHaveText(
-    en ? "Grid charging off this month" : "Netzladung diesen Monat aus",
+  const value = en ? "2.49 kWh" : "2,49 kWh";
+  await expect(link).toContainText(value);
+  await expect(link.locator(".forecast-time")).toHaveText(
+    en ? "until 07:15" : "bis 07:15 Uhr",
   );
-  await month("timed_charge", "on");
-  await expect(second).toHaveText(planned);
-  await page.clock.fastForward(3600000);
-  await expect(status).not.toContainText("01:00");
+  await link.click();
+  await expect(panel.locator(".consumption-view .status-metric")).toHaveText(
+    value,
+  );
+  await expect(panel.locator(".consumption-view .status-card")).toContainText(
+    "07:15",
+  );
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("the plan fits two lines without resizing when charging stops", async ({
+test("the forecast fits narrow screens and stays put as power changes", async ({
   page,
 }, info) => {
-  const en = info.project.name.endsWith("en");
-  await page.clock.setFixedTime(new Date("2026-09-13T22:15:00Z"));
-  await page.goto("/sax-power-vue/allgemein?bridge-plan");
-  if (en) await page.locator("#language").click();
+  await page.goto("/sax-power-vue/allgemein?consumption&bridge-plan");
+  if (info.project.name.endsWith("en")) await page.locator("#language").click();
   const panel = page.locator("sax-power-vue-panel");
-  const status = panel.locator(".storage-status");
-  const first = status.locator("strong");
-  const second = status.locator(".storage-status__text span");
-  const planned = en
-    ? "Grid charge planned today at 01:00"
-    : "Heute 01:00 · Netzladung geplant";
-  const cardLayout = () =>
-    status.evaluate((card) => {
-      const { x, y, width, height } = card.getBoundingClientRect();
-      const lines = Array.from(
-        card.querySelectorAll(".storage-status__text > *"),
-        (el) =>
-          Math.round(
-            el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
-          ),
-      );
-      return { x, y, width, height, lines };
-    });
-  await expect(second).toHaveText(planned);
+  const link = panel.locator(".overview-links a[href$='/verbrauchsprognose']");
+  await expect(link).toContainText("07:15");
   for (const width of info.project.name.startsWith("mobile")
     ? [320, 366, 390]
-    : [728, 972, 1058, 1150, 1440]) {
+    : [728, 850, 972, 1058, 1150, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
-    const size = await cardLayout();
-    expect(size.lines).toEqual([1, 1]);
-    if (width <= 390) expect(size.height).toBeLessThanOrEqual(76);
+    const size = await link.boundingBox();
+    expect(
+      await link
+        .locator(".overview-value")
+        .evaluate((el) => el.scrollWidth - el.clientWidth),
+      String(width),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    if (width <= 390) expect(size!.height).toBeLessThanOrEqual(76);
     const layout = await overviewLayout(panel);
     await readings(panel, {
       demo_charge_power: "0",
+      demo_discharge_power: "530",
+    });
+    await expect(panel.locator(".overview-output")).toContainText("530 W");
+    await expect(link).toContainText("07:15");
+    expect(await link.boundingBox()).toEqual(size);
+    expect(await overviewLayout(panel)).toEqual(layout);
+    await readings(panel, {
+      demo_charge_power: "1820",
       demo_discharge_power: "0",
     });
-    await expect(first).toHaveText(en ? "Not charging" : "Lädt gerade nicht");
-    await expect(second).toHaveText(planned);
-    expect(await cardLayout()).toEqual(size);
-    expect(await overviewLayout(panel)).toEqual(layout);
-    await readings(panel, { demo_charge_power: "1820" });
-    await expect(first).toHaveText(
-      en ? "Charging from solar" : "Lädt mit Solarstrom",
-    );
+    await expect(panel.locator(".overview-output")).toContainText(/1[,.]82 kW/);
     expect(await overviewLayout(panel)).toEqual(layout);
   }
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");

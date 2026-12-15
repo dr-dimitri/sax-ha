@@ -428,7 +428,7 @@ test("max SOC and solar forecast threshold remain usable with keyboard entry", a
     if (path === "allgemein")
       await panel.locator(".storage-limit summary").click();
     else {
-      await panel.locator(".overview-links a[href$='/laden']").click();
+      await panel.locator("nav a[href$='/laden']").click();
       await panel
         .locator("a.status-link[href$='/netzdienliches-laden']")
         .click();

@@ -125,6 +125,27 @@ async def test_history_does_not_wait_for_device(
         assert not meter.client.mock_calls
 
 
+async def test_overview_reads_only_the_consumption_forecast(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, meter: SaxPowerCoordinator
+) -> None:
+    client = await hass_ws_client(hass)
+    with patch.object(
+        meter, "consumption_preview", return_value={"need": 2.49, "solar": 1794723300}
+    ) as preview:
+        async with meter._charge_control_lock, asyncio.timeout(3):
+            data = (await _call(client, meter, preview_only=True))["result"]
+        assert data == {
+            "zone": str(preview.call_args.args[0].tzinfo),
+            "need": 2.49,
+            "solar": 1794723300,
+        }
+        for period in ({"days": 1}, {"start_date": "2026-03-01"}):
+            reply = await _call(client, meter, preview_only=True, **period)
+            assert reply["error"]["code"] == "invalid_format"
+        preview.assert_called_once()
+    assert not meter.client.mock_calls
+
+
 async def test_history_requires_source_permissions(
     hass: HomeAssistant,
     hass_ws_client: WebSocketGenerator,
@@ -142,6 +163,8 @@ async def test_history_requires_source_permissions(
     )["success"]
     hass_read_only_user.mock_policy({"entities": {}})
     assert (await _call(client, meter))["error"]["code"] == "unauthorized"
+    denied = await _call(client, meter, preview_only=True)
+    assert denied["error"]["code"] == "unauthorized"
     assert not meter.consumption.recording
 
 

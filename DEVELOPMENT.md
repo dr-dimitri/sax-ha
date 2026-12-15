@@ -141,26 +141,25 @@ normalisierten Netzleistung. Die Ladegrenze nutzt `EntityControl` mit dem
 bestätigten Wert von `number.max_soc`. Nach einem erfolgreichen Aufruf von
 `number.set_value` klappt `OverviewCards.vue` die Eingabe über das Ereignis
 `applied` wieder ein. Der angezeigte Wert kommt weiterhin aus dem HA-Zustand.
-Der Preis stammt vom Bezugspreissensor. `storage-status.ts` verbindet die
-gemessene Leistungsrichtung mit dem Tagesausblick im Link zu **Laden**.
-Die Karte verwendet dieselbe Leistungsbilanz wie die Grafik. Nur eindeutige
-Wege erlauben eine Aussage zu Quelle oder Ziel. Gerätebestätigungen
-ersetzen keine Messung. Das Attribut `manual_grid_charge_active` am
-Ladeplan kennzeichnet einen bestätigten manuellen Ladesollwert.
-Für die Vorschau zählen der aktive Tarif, die bestätigte Ladeweise und
-bei zeitvariablen Regeln und festen Startzeiten der aktuelle Lademonat.
-Die Monatswahl für das Freihalten von Platz für Solarstrom gilt unabhängig.
-Nur `binary_sensor.grid_serving_active` bestätigt diesen Eingriff.
-Die Karte vergleicht Zeitstempel mit dem HA-Kalendertag und aktualisiert
-sich auch ohne Zustandswechsel zur nächsten Minute.
+Links unter dem Ladezustand zeigt `OverviewCards.vue` die gemessene Leistung
+und die Richtung aus `batteryPower`. Melden beide Sensoren gleichzeitig
+positive Werte, bleiben die Einzelmessungen mit Richtungspfeilen sichtbar.
+
+Der Preis stammt vom Bezugspreissensor. Der Direktlink **Verbrauchsprognose**
+verwendet `useConsumptionPreview`. Der bestehende WebSocket-Befehl
+`sax_power/dashboard/consumption/get` liefert mit `preview_only: true` nach
+derselben Rechteprüfung nur Bedarf, Solarstart und Zeitzone aus der
+Verbrauchsvorschau. Der Abruf liest keine Verlaufszeilen und wartet auf
+keine Gerätesperre. Die sichtbare Übersicht aktualisiert den Wert einmal pro
+Minute und beim Zurückkehren in den Browser. Bei einem Wechsel des Eintrags,
+der Quellen oder der Verbindung verwirft sie ausstehende Antworten.
 Die Tagesbilanz übernimmt `periods.day.change` aus `useSavingsStatistics`.
 Fehlt die Statistik, erscheint kein geschätzter Betrag.
 
 In `EnergyFlow.vue` teilen sich alle drei Speicherbilder die Symbole aus
 `EnergySymbols.vue`. Nur die gespeicherten PV- und Wallboxquellen bestimmen,
 ob die Grafik die kompakte oder die erweiterte Anordnung verwendet.
-`EnergyFlow.vue` reserviert Platz für den Bilanzhinweis und zeigt die
-Leistung unter dem Speicherbild auf einer Höhe mit Netz und Haus.
+`EnergyFlow.vue` reserviert Platz für den Bilanzhinweis.
 So bleiben Grafik und Speicherkarte bei gleicher
 Panelbreite auch bei wechselnder Flussrichtung und Messlücken stabil.
 `energy-flow.ts` rechnet die aktuellen HA-Leistungen in

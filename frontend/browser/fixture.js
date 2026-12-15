@@ -44,6 +44,7 @@ const general = [
   "discharge_power",
   "smartmeter_power",
   "battery_capacity",
+  "bridge_charge_plan",
   "energy_charged",
   "energy_discharged",
   "sun_version_master",
@@ -77,10 +78,7 @@ for (const [domain, items] of Object.entries(languages.de.entity)) {
       !general.includes(key) &&
       !economics.includes(key) &&
       key !== "charging_pv_forecast" &&
-      !(
-        dischargeForecast &&
-        ["bridge_charge_plan", "discharge_forecast"].includes(key)
-      ) &&
+      !(dischargeForecast && key === "discharge_forecast") &&
       !["timed_charge_", "grid_serving_", "price_charge_"].some((prefix) =>
         key.startsWith(prefix),
       )
@@ -707,10 +705,12 @@ const historySettings = {
 function consumptionFixture(request) {
   const now = Date.parse("2026-11-15T04:00:00+01:00") / 1000;
   const solar = now + 13 * 900;
-  const days =
-    request.days ??
-    (Date.parse(request.end_date) - Date.parse(request.start_date)) / 86400000 +
-      1;
+  const days = request.preview_only
+    ? 0
+    : (request.days ??
+      (Date.parse(request.end_date) - Date.parse(request.start_date)) /
+        86400000 +
+        1);
   const endDate = request.end_date ?? "2026-11-15";
   const nights = [],
     rows = [];
@@ -723,7 +723,10 @@ function consumptionFixture(request) {
         520 * Math.exp(-(((i - 38) / 4) ** 2)) +
         970 * Math.exp(-(((i - 75) / 4) ** 2)),
     );
-  if (!(days > 0 && days < 734) || endDate > "2026-11-15")
+  if (
+    !request.preview_only &&
+    (!(days > 0 && days < 734) || endDate > "2026-11-15")
+  )
     throw { code: "invalid_format" };
   for (let n = days - 1; n >= 0; n--) {
     const end = Date.parse(endDate + "T12:00:00+01:00") / 1000 - n * 86400;
@@ -779,6 +782,8 @@ function consumptionFixture(request) {
         live: null,
         projection,
       };
+  if (request.preview_only)
+    return { zone: "Europe/Berlin", need: preview.need, solar: preview.solar };
   return {
     ...historySettings,
     bounds: { min: "2024-11-15", max: "2026-11-15" },

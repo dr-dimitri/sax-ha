@@ -7,6 +7,17 @@ export interface Route {
   to: Endpoint;
   watts: number;
 }
+export type EnergyBalance = ReturnType<typeof energyBalance>;
+
+// REQ-VUE-GENERAL: a positive reading still gives the direction when the
+// other sensor is hidden. A complete household balance needs both readings.
+export function batteryPower(charge: number | null, discharge: number | null) {
+  if ((charge ?? 0) < 0 || (discharge ?? 0) < 0 || (charge && discharge))
+    return null;
+  if (charge) return -charge;
+  if (discharge) return discharge;
+  return charge === 0 && discharge === 0 ? 0 : null;
+}
 
 export function powerSensor(state: HassEntity): boolean {
   const { device_class, unit_of_measurement } = state.attributes;
@@ -75,13 +86,9 @@ export function energyBalance(
   discharge: number | null,
 ) {
   const battery =
-    charge === null ||
-    discharge === null ||
-    charge < 0 ||
-    discharge < 0 ||
-    (charge > 0 && discharge > 0)
+    charge === null || discharge === null
       ? null
-      : discharge - charge;
+      : batteryPower(charge, discharge);
   const pv =
     !sources || sources.pv_mode === "unmetered"
       ? null

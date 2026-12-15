@@ -162,9 +162,10 @@ test("battery images cycle, survive a reload and never operate the device", asyn
   await expect(image).toHaveAttribute("data-variant", "segments");
   await button.press("Space");
   await expect(image).toHaveAttribute("data-variant", "ring");
-  await expect(panel.locator(".storage-soc .entity-gauge")).toBeHidden();
-  await panel.locator(".storage-soc summary").click();
-  await expect(panel.getByRole("meter")).toBeVisible();
+  await expect(panel.locator(".storage-soc summary,.entity-gauge")).toHaveCount(
+    0,
+  );
+  await expect(panel.locator(".storage-level")).toBeVisible();
   await panel.locator(".device-details summary").click();
   const columns = panel.locator(".device-grid section");
   await expect(columns).toHaveCount(2);
@@ -180,7 +181,7 @@ test("battery images cycle, survive a reload and never operate the device", asyn
     expect(second!.x).toBeGreaterThan(first!.x);
   }
   await expect(
-    panel.locator(".device-grid .entity-gauge, .general-view__card--power"),
+    panel.locator(".device-grid .general-view__card--power"),
   ).toHaveCount(0);
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
@@ -195,7 +196,13 @@ test("overview links use confirmed values and keep the selected section on subpa
   await expect(links.nth(0)).toContainText(
     english ? "24.56 ct/kWh" : "24,56 ct/kWh",
   );
-  await expect(links.nth(1)).toContainText("22:00 – 06:00");
+  await expect(links.nth(1)).toContainText(
+    english ? "Charging from solar" : "Lädt mit Solarstrom",
+  );
+  await expect(links.nth(1)).toContainText(
+    english ? "Automatic grid charging off" : "Automatische Netzladung aus",
+  );
+  await expect(links.nth(1)).not.toContainText("22:00");
   await expect(links.nth(2)).toContainText(english ? "2.45 €" : "2,45 €");
   await expect(panel.locator(".battery-level")).toBeVisible();
   await expect(panel.locator(".storage-limit input")).toBeHidden();
@@ -204,7 +211,7 @@ test("overview links use confirmed values and keep the selected section on subpa
   await expect(panel.locator(".storage-limit summary")).toContainText("75 %");
   for (const [index, path, primary] of [
     [0, "stromtarif", "stromtarif"],
-    [1, "netzdienliches-laden", "laden"],
+    [1, "laden", "laden"],
     [2, "ersparnis", "ersparnis"],
   ] as const) {
     await links.nth(index).press("Enter");
@@ -219,7 +226,10 @@ test("overview links use confirmed values and keep the selected section on subpa
   }
   await page.locator("#unavailable").click();
   await expect(panel.locator(".battery-level")).toHaveCount(0);
-  for (const link of await links.all())
+  await expect(links.nth(1)).toContainText(
+    english ? "Status unknown" : "Ladestatus unklar",
+  );
+  for (const link of [links.first(), links.last()])
     await expect(link).toContainText(
       english ? "Unavailable" : "Nicht verfügbar",
     );
@@ -229,6 +239,7 @@ test("overview links use confirmed values and keep the selected section on subpa
     const states = { ...host.hass.states };
     for (const [key, state] of Object.entries({
       "binary_sensor.demo_grid_serving_active": "on",
+      "sensor.demo_charge_power": "0",
       "sensor.demo_economics_current_import_price": "-2.5",
       "time.demo_grid_serving_start": "23:42:17",
     }))
@@ -239,9 +250,9 @@ test("overview links use confirmed values and keep the selected section on subpa
     english ? "-2.50 ct/kWh" : "-2,50 ct/kWh",
   );
   await expect(links.nth(1)).toContainText(
-    english ? "Active now" : "Jetzt aktiv",
+    english ? "Saving room for solar power" : "Hält Platz für Solarstrom frei",
   );
-  await expect(links.nth(1)).toContainText("23:42:17");
+  await expect(links.nth(1)).not.toContainText("23:42:17");
   await panel.evaluate((element) => {
     const host = element as HTMLElement & { hass: HomeAssistant };
     const states = { ...host.hass.states };
@@ -320,7 +331,7 @@ test("device information shows the reported capacity and live availability", asy
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("device information shows the SAX cycle counter or labelled estimate below discharged energy", async ({
+test("device information ends with calibration following discharged energy", async ({
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
@@ -330,27 +341,8 @@ test("device information shows the SAX cycle counter or labelled estimate below 
   await expect(rows.nth(2).locator(".entity-value__name")).toHaveText(
     english ? "Total energy discharged" : "Entladene Energie (gesamt)",
   );
-  const cycles = rows.nth(3);
-  await expect(cycles.locator(".entity-value__name")).toHaveText(
-    english ? "Battery cycles" : "Ladezyklen",
-  );
-  await expect(cycles.locator(".entity-value__state")).toHaveText(
-    english ? "1,234" : "1.234",
-  );
-  await page.locator("sax-power-vue-panel").evaluate((element) => {
-    const host = element as HTMLElement & { hass: HomeAssistant };
-    const entityId = "sensor.demo_battery_cycles";
-    host.hass = {
-      ...host.hass,
-      states: {
-        ...host.hass.states,
-        [entityId]: { ...host.hass.states[entityId], state: "unknown" },
-      },
-    };
-  });
-  await expect(cycles.locator(".entity-value__state")).toHaveText(
-    english ? "235.1 (Calculated)" : "235,1 (Errechnet)",
-  );
+  await expect(rows).toHaveCount(5);
+  await expect(rows.nth(3)).toContainText(/Zellkalibrierung|calibration/i);
 });
 
 test("compact device views retain readable controls and entities across available panel widths", async ({
@@ -371,7 +363,7 @@ test("compact device views retain readable controls and entities across availabl
     ersparnis: 1600,
   };
   const contentLabels = panel.locator(
-    ".storage-soc summary > span, .entity-control__name, .entity-value__name, .savings-rows dt, .savings-periods h2, .tariff-plan h2",
+    ".storage-soc > span, .entity-control__name, .entity-value__name, .savings-rows dt, .savings-periods h2, .tariff-plan h2",
   );
 
   for (const tab of pages) {
@@ -584,7 +576,7 @@ test("compact device views retain readable controls and entities across availabl
               violations.push(`${name(first)} overlaps its value or input`);
           }
           for (const label of section.querySelectorAll(
-            ".storage-soc summary > span, .entity-gauge__range, .entity-control__name, .entity-control__value, .entity-value__name, .entity-value__state, .savings-rows dt, .savings-rows dd, .savings-dates label, .savings-table th, .savings-table td, .tariff-plan th, .tariff-plan td",
+            ".storage-soc > span, .entity-control__name, .entity-control__value, .entity-value__name, .entity-value__state, .savings-rows dt, .savings-rows dd, .savings-dates label, .savings-table th, .savings-table td, .tariff-plan th, .tariff-plan td",
           )) {
             // Mobile retains its existing smaller confirmation helper, like scale labels.
             if (isMobile && label.classList.contains("entity-control__value"))
@@ -598,13 +590,13 @@ test("compact device views retain readable controls and entities across availabl
               );
           }
           for (const label of section.querySelectorAll(
-            ".storage-soc summary > span, .entity-control__name, .entity-value__name, .savings-rows dt, .savings-periods h2, .tariff-plan h2",
+            ".storage-soc > span, .entity-control__name, .entity-value__name, .savings-rows dt, .savings-periods h2, .tariff-plan h2",
           )) {
             if (!visible(label)) violations.push(`${name(label)} is hidden`);
             const rect = label.getBoundingClientRect();
             const card =
               label.closest(
-                ".entity-gauge, .general-view__card, .charging-view__card, .status-card, .savings-card, .tariff-plan",
+                ".general-view__card, .charging-view__card, .status-card, .savings-card, .tariff-plan",
               ) ?? section;
             const bounds = card.getBoundingClientRect();
             if (rect.left < bounds.left - 1 || rect.right > bounds.right + 1)

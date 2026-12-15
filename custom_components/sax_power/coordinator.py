@@ -71,8 +71,6 @@ from .application.timed_discharge import (
 )
 from .const import (
     ALL_MONTHS,
-    BATTERY_CYCLES_POLL_INTERVAL,
-    BATTERY_CYCLES_READ_TIMEOUT,
     BRIDGE_CHARGE_MIN_ENERGY_STEP_KWH,
     BRIDGE_CHARGE_SETTING_KEYS,
     CELL_CALIBRATION_INTERVAL,
@@ -97,7 +95,6 @@ from .const import (
     ISSUE_EXTENDED_MODE_UNAVAILABLE,
     ISSUE_PRICE_CHARGE_CONFLICT,
     ISSUE_TIMED_CHARGE_CONFLICT,
-    LEGACY_BATTERY_CYCLES_SLAVE_ID,
     MAX_BRIDGE_CHARGE_MIN_ENERGY_KWH,
     MAX_GRID_SERVING_FORECAST_THRESHOLD_KWH,
     MAX_IC_POWER_SETPOINT_PCT,
@@ -142,7 +139,6 @@ from .const import (
     READ_BLOCK_EXT_LOW_RETRY_INTERVAL,
     READ_BLOCK_EXT_START,
     READ_BLOCK_START,
-    REG_LEGACY_BATTERY_CYCLES,
     REG_SETPOINT_COSPHI,
     REG_SETPOINT_POWER,
     REG_SOC,
@@ -193,7 +189,6 @@ from .domain.registers import (
     SUNSSF_MAX,
     SUNSSF_MIN,
     decode_sunssf,
-    decode_uint16,
     to_signed16,
     to_unsigned16,
 )
@@ -701,8 +696,6 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._low_block_last_read: float | None = None
         self._low_block_retry_at: float | None = None
         self._battery_scale_factors: BatteryScaleFactors | None = None
-        self._battery_cycles: int | None = None
-        self._battery_cycles_next_read: float | None = None
         # Energy-Dashboard-Kompatibilität (REQ-ENERGY-DASHBOARD): Der
         # Coordinator hält die abgeleiteten Zähler unabhängig vom sichtbaren
         # RestoreEntity-Zustand in einem versionierten Store. None bedeutet
@@ -904,36 +897,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             await self._async_update_cell_calibration(data["soc"])
         self._publish_charge_state(data)
         self._async_check_self_diagnostics()
-        data["battery_cycles"] = await self._async_read_battery_cycles()
         return data
-
-    async def _async_read_battery_cycles(self) -> int | None:
-        """Read the optional device counter (REQ-BATTERY-CYCLES)."""
-        now = monotonic()
-        if (
-            self._battery_cycles_next_read is not None
-            and now < self._battery_cycles_next_read
-        ):
-            return self._battery_cycles
-
-        self._battery_cycles_next_read = now + BATTERY_CYCLES_POLL_INTERVAL
-        self._battery_cycles = None
-        # Some gateways ignore this unit entirely. Bound the total wait on
-        # the shared connection so its normal retry budget cannot delay control.
-        try:
-            async with asyncio.timeout(BATTERY_CYCLES_READ_TIMEOUT):
-                result = await self.client.read_holding_registers(
-                    address=REG_LEGACY_BATTERY_CYCLES,
-                    count=1,
-                    device_id=LEGACY_BATTERY_CYCLES_SLAVE_ID,
-                )
-        except (TimeoutError, ModbusException) as err:
-            _LOGGER.debug("Zykluszähler nicht lesbar: %s", err)
-            return None
-
-        if not result.isError() and len(result.registers) == 1:
-            self._battery_cycles = decode_uint16(result.registers[0])
-        return self._battery_cycles
 
     def _publish_charge_state(self, data: dict[str, Any]) -> None:
         """Übernimmt die Zustände der drei Lade-Automatiken in
@@ -956,6 +920,16 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         attributes = dict(
             self._bridge_session.attributes, enabled=self.bridge_charge_enabled
         )
+        # REQ-VUE-GENERAL: Ein gespeicherter manueller Auftrag kann an der
+        # Ladegrenze gesperrt sein. Nur den quittierten Sollwert kennzeichnen.
+        if (
+            self.grid_charge_active
+            and self.sun_charge_active
+            and self._sun_charge_power < 0
+            and self._sun_charge_power == self._grid_charge_power
+            and self._sun_charge_commanded_mode == SUN_IC_CONTROL_MODE_SETPOINT
+        ):
+            attributes["manual_grid_charge_active"] = True
         data["bridge_charge_plan_attributes"] = attributes
         if self.bridge_charge_enabled:
             attributes.update(

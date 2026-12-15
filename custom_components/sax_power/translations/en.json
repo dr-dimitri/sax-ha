@@ -106,9 +106,6 @@
       "energy_discharged": {
         "name": "Total energy discharged"
       },
-      "battery_cycles": {
-        "name": "Battery cycles"
-      },
       "smartmeter_power": {
         "name": "Grid power"
       },

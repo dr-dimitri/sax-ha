@@ -39,7 +39,6 @@
 # REQ-EXTENDED-MODE-RESILIENCE    done       Nicht erreichbarer SunSpec-Modus-Block darf nicht alle Sensoren lahmlegen
 # REQ-REAL-HARDWARE-TESTS         done       Testfälle lesen echte Werte von einem physischen SAX Speicher
 # REQ-SUNSPEC-MODE-CORRECTION     done       SunSpec-Modus-Registerkarte (Slave-ID 100) für Speicher-/Netz-/Akkumesswerte
-# REQ-BATTERY-CYCLES             done       Optionalen Ladezykluszähler direkt aus dem Speicher lesen
 # REQ-SUNSPEC-DATATYPES           done       SunSpec-Datentypen (int16/uint16/enum16/bitfield16/sunssf) und ihre Not-Implemented-Sentinels korrekt decodieren
 # REQ-TIMED-SOC-CHARGE            done       Zeitgesteuertes Laden auf Ziel-SOC + geräteunabhängige Max-SOC-Sperre + PV-Überschuss-Hysterese
 # REQ-TIME-OF-USE-CHARGE-SOURCE   done       Tarifpreisfenster für tarifgebundene Netzladung im zeitvariablen Tarif (#237)
@@ -2576,44 +2575,6 @@ requirement_high_interval_registers:
        nach dem Schreiben sofort den neuen Wert."
 
 # ==============================================================================
-# ANFORDERUNG: LADEZYKLEN
-# ==============================================================================
-requirement_battery_cycles:
-  id: REQ-BATTERY-CYCLES
-  title: "Ladezyklen direkt aus dem SAX-Speicher lesen"
-  status: done
-  description: >
-    Der Sensor battery_cycles zeigt den vom Speicher gemeldeten Zählerstand.
-    Der Coordinator fragt das optionale Holding-Register an Drahtadresse
-    40116 (FC03, Unit-ID 40, uint16 ohne Skalierung) nach den regulären
-    Mess- und Steueraufgaben höchstens einmal pro Stunde ab. Die Leseprobe auf
-    der bestehenden Verbindung hat insgesamt eine Sekunde Zeit. Liefert sie
-    keine gültige Antwort oder den Sentinel 0xFFFF, wird der Sensor als
-    unbekannt angezeigt. Null ist ein gültiger Zählerstand. Die regulären
-    Basic- und SunSpec-Messwerte und die Ladefunktion bleiben verfügbar.
-    Die Gerätekarte im Bereich Allgemein zeigt die Ladezyklen direkt unter
-    der entladenen Energie (REQ-VUE-GENERAL). Fehlt ein gültiger Gerätezähler,
-    teilt das Dashboard die vom Energiezähler erfasste geladene Gesamtenergie
-    durch die vom Gerät gemeldete Gesamtkapazität. Beide Größen werden dafür
-    in dieselbe Energieeinheit umgerechnet. Die Anzeige zeigt die geschätzten
-    Vollzyklen mit einer Dezimalstelle und dem Zusatz „(Errechnet)“ bzw.
-    „(Calculated)“. Dafür müssen beide Eingangswerte verfügbar und numerisch,
-    die geladene Energie mindestens null und die Kapazität größer als null sein.
-    Die Schätzung umfasst den Zeitraum des Energiezählers. sensor.battery_cycles
-    liefert ausschließlich den vom Speicher gelesenen Gerätezähler.
-  acceptance_criteria:
-    - "tests/test_integration_live.py prüft die Drahtadresse
-       und den Zustand der HA-Entität bei vorhandener oder fehlender Unit-ID 40."
-    - "tests/test_coordinator.py prüft den Stundenabstand, die Erholung nach
-       Fehlern sowie Null und den Sentinel."
-    - "tests/test_modbus_framing.py prüft die gemeinsame TCP-Verbindung bei
-       verspäteter Antwort auf die Zyklusabfrage."
-    - "frontend/tests/general.test.ts und der Browser-Test prüfen die
-       Kennzeichnung der Schätzung, den Vorrang des Gerätezählers einschließlich
-       null und die Position unter der entladenen Energie. Der Frontend-Test
-       prüft außerdem umgestellte Einheiten und fehlende oder ungültige Werte."
-
-# ==============================================================================
 # ANFORDERUNG: ENERGY-DASHBOARD-KOMPATIBILITÄT
 # ==============================================================================
 requirement_energy_dashboard_compatibility:
@@ -3556,11 +3517,28 @@ requirement_vue_general:
     Bei ausstehender Antwort, ungültiger Eingabe oder einem Fehler bleibt
     der Entwurf sichtbar. Die Anzeige der Grenze folgt dem bestätigten
     HA-Zustand. Die Karten für Strompreis
-    (sensor.economics_current_import_price), Ladepause und Bilanz heute
-    führen zu den jeweiligen Seiten. Die Ladepause zeigt Aus oder das
-    bestätigte Zeitfenster. Nur binary_sensor.grid_serving_active meldet
-    eine laufende Pause. Die Tagesbilanz verwendet wie REQ-VUE-SAVINGS
-    die Tagesänderung der Netto-Ersparnis aus dem Recorder. Fehlende
+    (sensor.economics_current_import_price), Speicherstatus und Bilanz heute
+    führen zu Tarif, Laden und Bilanz. Die Statuskarte nutzt denselben Platz
+    wie die anderen Direktlinks. Oben steht die gemessene Tätigkeit des
+    Speichers, darunter der Tagesausblick oder der aktuelle Grund. Nur eine
+    positive Ladeleistung bedeutet, dass der Speicher lädt. Eine bestätigte
+    Steuerung allein genügt dafür nicht. Ausschließlich bei eindeutigen Wegen
+    nennt die Karte Stromquelle oder Abnehmer. Bei fehlenden oder
+    widersprüchlichen Leistungswerten kennzeichnet sie die Unsicherheit.
+    Nur binary_sensor.grid_serving_active meldet, dass der Speicher gerade
+    Platz für Solarstrom freihält.
+
+    Für den Ausblick gelten die bestätigte Ladeweise und ihr eigener
+    Lademonat. Nur zukünftige, gültige Starts des aktuellen HA-Kalendertags
+    aus sensor.bridge_charge_plan oder der dynamischen Planung erscheinen
+    als geplant. Die feste Startzeit, ein separates Zeitfenster ohne
+    Tarifsteuerung und der nächste zulässige Start bei „Alle Niedrigtarife“
+    sind bedingte Lademöglichkeiten.
+    Bei abgeschalteter Automatik, inaktiven Monaten oder fehlenden Plandaten
+    erscheint kein alter Termin. Die Freigabe für das Verschieben der
+    Solarladung ist unabhängig davon. Die Statuskarte unterscheidet
+    Netzladung und möglichen Solarertrag. Die Tagesbilanz verwendet wie
+    REQ-VUE-SAVINGS die Tagesänderung der Netto-Ersparnis aus dem Recorder. Fehlende
     Statistiken dürfen nicht als 0 Euro erscheinen. Die Karten entfallen
     einzeln, wenn die zugehörigen Metadaten fehlen. Bei deaktivierter
     Wirtschaftlichkeit verweist die Preiskarte bei fehlendem Preis auf
@@ -3575,10 +3553,11 @@ requirement_vue_general:
     Werte führen zum Leuchtring. Verweigert der Browser das Speichern, bleibt
     der Wechsel mit Hinweis möglich. Es gibt keine Geräteaktion.
 
-    Der Ladezustand öffnet die Skala für sensor.soc (0 bis 100 Prozent).
-    Speicherbild und Skala sind unter 20 rot, ab 20 gelb und ab 50 grün.
-    Wert und Bereich sind auch als Text verfügbar. Bei unknown, unavailable
-    und nichtnumerischen Werten entfallen Bild und Zeiger. Zelltemperatur
+    Die Speicherkarte zeigt sensor.soc als Prozentwert ohne aufklappbare
+    Skala. Das Speicherbild ist unter 20 Prozent rot, ab 20 gelb und ab
+    50 grün. Bei unknown, unavailable und nichtnumerischen Werten entfällt
+    das Bild. Die Leistungsrichtung und der Betrag stehen unter dem
+    Speicher auf gleicher Höhe wie der Hausverbrauch. Zelltemperatur
     (sensor.storage_max_cell_temp), Lade- und Entladeleistung
     (sensor.charge_power, sensor.discharge_power) sowie Netzleistung
     (sensor.smartmeter_power) stehen nur in der Speicherkarte.
@@ -3587,8 +3566,7 @@ requirement_vue_general:
     stehen die beiden Gruppen nebeneinander, sonst untereinander.
     Speicher und Energie beginnt mit sensor.battery_capacity (Speicherkapazität, vom Gerät
     gemeldete Gesamtkapazität in Wh), gefolgt von sensor.energy_charged und
-    sensor.energy_discharged und direkt darunter die Ladezyklen mit Vorrang
-    für sensor.battery_cycles (REQ-BATTERY-CYCLES). Die Kapazität stammt aus
+    sensor.energy_discharged. Die Kapazität stammt aus
     SunSpec 40097 mit Skalierungsfaktor 40110 und ist dieselbe Grundlage wie
     in Smart-Ladeplanung, verbrauchsabhängiger Netzladung und Entladeprognose.
     Sie bezeichnet die Gesamtkapazität, unabhängig von Ladezustand und
@@ -3623,7 +3601,7 @@ requirement_vue_general:
     beim Öffnen, Rendern oder Tabwechsel keine Schreibaktionen aus.
   acceptance_criteria:
     - "Die Übersicht zeigt Leistungsrichtung, bestätigte Ladegrenze, Strompreis,
-       Pausenstatus und Tagesbilanz vor dem Öffnen der Gerätedetails. Karten
+       Speicherstatus und Tagesbilanz vor dem Öffnen der Gerätedetails. Karten
        und Navigation lösen keine Schreibaktion aus."
     - "Die oben aufgeführten Entitäten und Beschriftungen sind vollständig
        geprüft; Speicherkapazität und Energiezähler stehen zuerst, Speicherschalter zuletzt
@@ -3631,7 +3609,13 @@ requirement_vue_general:
     - "Die Speicherkapazität verwendet Registry-Name, Einheit und Live-Zustand
        der vorhandenen Entity. Änderungen, unknown, unavailable, fehlender
        Zustand und fehlende Metadaten sind auf Deutsch und Englisch geprüft."
-    - "Alle drei Speicherbilder und die SOC-Skala sind an den Grenzen
+    - "frontend/tests/storage-status.test.ts und frontend/browser/energy-flow.spec.ts
+       prüfen Messwerte, wirksame Laderegeln und den Tageswechsel in der
+       HA-Zeitzone. Änderungen der Leistung vergrößern die Karte nicht."
+    - "tests/test_modbus_framing.py prüft die Beschränkung auf die konfigurierten
+       Basic- und SunSpec-Geräte. tests/test_init.py prüft die Bereinigung
+       des entfallenen Sensors battery_cycles aus der Registry."
+    - "Alle drei Speicherbilder sind an den Grenzen
        20/50 Prozent geprüft. Für fehlende Werte erscheint keine Null."
     - "Der Kreispfeil ist per Tastatur und Touch bedienbar. Geänderte
        Bundle-Version, ungültige Auswahl und gesperrter Browserspeicher
@@ -4832,9 +4816,9 @@ requirement_binary_sensors:
     REQ-EXTENDED-MODE-RESILIENCE).
 
     __init__.PLATFORMS enthält Platform.BINARY_SENSOR. Die Übersicht
-    (REQ-VUE-GENERAL) verwendet grid_serving_active für den Hinweis auf
-    eine laufende Ladepause. Die übrigen sechs Entitäten bleiben für eigene
-    Automationen verfügbar. Es gibt keine separate Statuskarte.
+    (REQ-VUE-GENERAL) verwendet grid_serving_active, timed_charge_active,
+    price_charge_active und max_soc_clamped im Speicherstatus. Die binären
+    Sensoren bleiben für eigene Automationen verfügbar.
   acceptance_criteria:
     - "tests/test_binary_sensor.py deckt jede der sieben is_on_fn-Funktionen
        ab: erwarteter Zustand bei vorhandenen Daten, None bei fehlendem

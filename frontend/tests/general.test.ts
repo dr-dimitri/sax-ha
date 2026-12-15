@@ -30,7 +30,6 @@ const entities: readonly (readonly [EntityDomain, string])[] = [
   ["sensor", "battery_capacity"],
   ["sensor", "energy_charged"],
   ["sensor", "energy_discharged"],
-  ["sensor", "battery_cycles"],
   ["sensor", "sun_version_master"],
   ["sensor", "sun_version_gateway"],
   ["sensor", "sun_serial_number"],
@@ -50,7 +49,6 @@ const names: Record<string, string> = {
   battery_capacity: "Speicherkapazität",
   energy_charged: "Energie geladen",
   energy_discharged: "Energie entladen",
-  battery_cycles: "Ladezyklen",
   sun_version_master: "Firmware Master",
   sun_version_gateway: "Firmware Gateway",
   sun_serial_number: "Seriennummer",
@@ -264,7 +262,7 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
     expect(
       [
         ...root.querySelectorAll(
-          ".storage-soc summary > span, .entity-control__name, .entity-value__name",
+          ".storage-soc > span, .entity-control__name, .entity-value__name",
         ),
       ].map((item) => item.textContent),
     ).toEqual(
@@ -274,7 +272,6 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
         "battery_capacity",
         "energy_charged",
         "energy_discharged",
-        "battery_cycles",
         "cell_calibration_active",
         "next_cell_calibration",
         "sun_serial_number",
@@ -299,7 +296,7 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
       "Speicherkapazität",
       "Energie geladen",
       "Energie entladen",
-      "Ladezyklen",
+      "Zellkalibrierung aktiv",
     ]);
     expect(deviceRows.at(-1)).toBe("Speicher");
     expect(root.querySelector(".energy-grid")?.textContent).toContain(
@@ -321,8 +318,8 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
       },
     });
     expect(root.querySelector(".storage-level")?.textContent).toBe("63,5 %");
-    expect(root.querySelector(".storage-flow")?.textContent).toBe(
-      "Lädt mit 1,82 kW",
+    expect(root.querySelector(".energy-battery")?.textContent).toBe(
+      "Lädt mit1,82 kW",
     );
     expect(root.querySelector(".energy-grid")?.textContent).toContain(
       "Einspeisung420 W",
@@ -350,8 +347,8 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
     );
     await update("charge_power", "0");
     await update("discharge_power", "780");
-    expect(root.querySelector(".storage-flow")?.textContent).toBe(
-      "Entlädt mit 780 W",
+    expect(root.querySelector(".energy-battery")?.textContent).toBe(
+      "Entlädt mit780 W",
     );
     await update("soc", "19");
     expect(root.querySelector(".battery-level--low")).not.toBeNull();
@@ -474,108 +471,20 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
     expect(callService).not.toHaveBeenCalled();
   });
 
-  it("shows the cycle counter as reported by the registered entity", async () => {
-    const { root, update, emit, metadata } = await mount({
-      keys: ["energy_discharged", "battery_cycles"],
-      values: { battery_cycles: "0" },
-    });
-    const row = root.querySelector(".entity-value:last-child")!;
-    const value = row.querySelector(".entity-value__state")!;
-    expect(row.querySelector(".entity-value__name")?.textContent).toBe(
-      "Ladezyklen",
-    );
-    expect(value.textContent).toBe("0");
-    await update("battery_cycles", "1234");
-    expect(value.textContent).toBe("1.234");
-    await update("battery_cycles", "unknown");
-    expect(value.textContent).toBe("Unbekannt");
-    await update("battery_cycles", "unavailable");
-    expect(value.textContent).toBe("Nicht verfügbar");
-    await emit(metadata.filter((item) => item.key !== "battery_cycles"));
-    expect(root.querySelectorAll(".entity-value")).toHaveLength(1);
-    expect(root.textContent).toContain("Energie entladen");
-    expect(root.textContent).not.toContain("Ladezyklen");
-  });
-
-  it("calculates cycle equivalents from charged energy until a device count arrives", async () => {
-    const { root, update, disconnect } = await mount({
+  it("omits retired counters and estimates even with both energy inputs", async () => {
+    const { root, update } = await mount({
       keys: [
         "battery_capacity",
         "energy_charged",
         "energy_discharged",
-        "battery_cycles",
+        "cell_calibration_active",
       ],
-      values: {
-        battery_capacity: "5300",
-        energy_charged: "66.25",
-        energy_discharged: "24",
-        battery_cycles: "unknown",
-      },
-    });
-    const rows = root.querySelectorAll(".entity-value");
-    const value = rows[3].querySelector(".entity-value__state")!;
-    expect(rows[2].querySelector(".entity-value__name")?.textContent).toBe(
-      "Energie entladen",
-    );
-    expect(rows[3].querySelector(".entity-value__name")?.textContent).toBe(
-      "Ladezyklen",
-    );
-    expect(value.textContent).toBe("12,5 (Errechnet)");
-    await update("battery_cycles", "0");
-    expect(value.textContent).toBe("0");
-    await update("battery_cycles", "unavailable");
-    expect(value.textContent).toBe("12,5 (Errechnet)");
-    await update("energy_charged", "74.2");
-    expect(value.textContent).toBe("14,0 (Errechnet)");
-    await update("energy_charged", "0");
-    expect(value.textContent).toBe("0,0 (Errechnet)");
-    await disconnect();
-    expect(root.textContent).not.toContain("(Errechnet)");
-  });
-
-  it("calculates cycles with user-selected energy units and no device counter entity", async () => {
-    const { root, update } = await mount({
-      language: "en",
-      keys: ["battery_capacity", "energy_charged"],
+      values: { battery_capacity: "5300", energy_charged: "1246" },
     });
     await update("battery_capacity", "5.3", "kWh");
-    await update("energy_charged", "66250", "Wh");
-    const row = root.querySelector(".entity-value:last-child")!;
-    const value = row.querySelector(".entity-value__state")!;
-    expect(row.querySelector(".entity-value__name")?.textContent).toBe(
-      "Battery cycles",
-    );
-    expect(value.textContent).toBe("12.5 (Calculated)");
-    await update("battery_capacity", "19080000", "J");
-    await update("energy_charged", "0.06625", "MWh");
-    expect(value.textContent).toBe("12.5 (Calculated)");
+    expect(root.querySelectorAll(".entity-value")).toHaveLength(4);
+    expect(root.textContent).not.toMatch(/Ladezyklen|Errechnet/);
   });
-
-  it.each([
-    ["battery_capacity", "0", "Wh"],
-    ["battery_capacity", "unavailable", "Wh"],
-    ["battery_capacity", "5", "W"],
-    ["energy_charged", "-1", "kWh"],
-    ["energy_charged", "unknown", "kWh"],
-    ["energy_charged", "NaN", "kWh"],
-  ])(
-    "keeps the cycle count unknown when %s is %s %s",
-    async (key, state, unit) => {
-      const { root, update } = await mount({
-        keys: ["battery_capacity", "energy_charged", "battery_cycles"],
-        values: {
-          battery_capacity: "5300",
-          energy_charged: "66.25",
-          battery_cycles: "unknown",
-        },
-      });
-      await update(key, state, unit);
-      expect(
-        root.querySelector(".entity-value:last-child .entity-value__state")
-          ?.textContent,
-      ).toBe("Unbekannt");
-    },
-  );
 
   it("renders and updates the device-reported capacity with registry metadata and Wh", async () => {
     const { root, update, emit, metadata, callService } = await mount({
@@ -631,32 +540,15 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
     expect(root.querySelectorAll(".entity-value")).toHaveLength(1);
   });
 
-  it("keeps only the expandable SOC scale and lists temperature once", async () => {
+  it("keeps the percentage without an expandable gauge and lists temperature once", async () => {
     const { root } = await mount({
       keys: ["soc", "storage_max_cell_temp"],
-      values: { soc: "50", storage_max_cell_temp: "32" },
+      values: { soc: "99", storage_max_cell_temp: "32" },
     });
-    const meters = root.querySelectorAll('[role="meter"]');
+    expect(root.querySelector(".storage-level")?.textContent).toBe("99 %");
     expect(
-      [...meters].map((item) => [
-        item.getAttribute("aria-valuemin"),
-        item.getAttribute("aria-valuemax"),
-        item.getAttribute("aria-valuenow"),
-        item.getAttribute("aria-valuetext"),
-      ]),
-    ).toEqual([["0", "100", "50", "50 % · Hoch"]]);
-    expect(
-      [...meters[0].querySelectorAll(".entity-gauge__segment")].map((item) => [
-        item.getAttribute("class")?.split("--")[1],
-        item.getAttribute("stroke-dasharray"),
-        item.getAttribute("stroke-dashoffset"),
-      ]),
-    ).toEqual([
-      ["red", "20 100", "0"],
-      ["yellow", "30 100", "-20"],
-      ["green", "50 100", "-50"],
-    ]);
-    expect(meters[0].getAttribute("aria-label")).toBe("Ladezustand");
+      root.querySelector(".entity-gauge, .storage-soc summary, [role=meter]"),
+    ).toBeNull();
     expect(root.querySelector(".storage-facts")?.textContent).toContain(
       "32 °C",
     );
@@ -664,41 +556,32 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
   });
 
   it.each([
-    [0, "Niedrig"],
-    [19.9, "Niedrig"],
-    [20, "Mittel"],
-    [49.9, "Mittel"],
-    [50, "Hoch"],
-    [100, "Hoch"],
-  ] as const)(
-    "positions the SOC needle and describes the range for %s percent",
-    async (value, range) => {
-      const { root } = await mount({
-        keys: ["soc"],
-        values: { soc: String(value) },
-      });
-      expect(
-        root.querySelector('[role="meter"]')?.getAttribute("aria-valuenow"),
-      ).toBe(String(value));
-      expect(
-        root.querySelector(".entity-gauge__needle")?.getAttribute("transform"),
-      ).toBe(`rotate(${(value / 100) * 180 - 90} 120 110)`);
-      expect(root.querySelector(".entity-gauge__range")?.textContent).toBe(
-        range,
-      );
-      expect(
-        root.querySelector('[role="meter"]')?.getAttribute("aria-valuetext"),
-      ).toContain(range);
-    },
-  );
+    [0, "low"],
+    [19.9, "low"],
+    [20, "medium"],
+    [49.9, "medium"],
+    [50, "high"],
+    [100, "high"],
+  ] as const)("retains battery colors at %s percent", async (value, range) => {
+    const { root } = await mount({
+      keys: ["soc"],
+      values: { soc: String(value) },
+    });
+    const image = root.querySelector(".battery-level")!;
+    expect(image.classList.contains("battery-level--low")).toBe(
+      range === "low",
+    );
+    expect(image.classList.contains("battery-level--medium")).toBe(
+      range === "medium",
+    );
+  });
 
   it.each(["unknown", "unavailable", "", "NaN", "Infinity"])(
     "shows %s without inventing a gauge reading",
     async (state) => {
       const { root } = await mount({ keys: ["soc"], values: { soc: state } });
       expect(root.querySelector('[role="meter"]')).toBeNull();
-      expect(root.querySelector(".entity-gauge__needle")).toBeNull();
-      expect(root.querySelector(".entity-gauge__range")).toBeNull();
+      expect(root.querySelector(".battery-level")).toBeNull();
       expect(root.querySelector(".storage-level")?.textContent).toBe(
         state === "unavailable" ? "Nicht verfügbar" : "Unbekannt",
       );
@@ -725,10 +608,10 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
 
   it("hides absent optional rows and whole empty cards", async () => {
     const { root, emit } = await mount({ keys: ["soc", "charge_power"] });
-    expect(root.querySelectorAll(".entity-gauge")).toHaveLength(1);
+    expect(root.querySelector(".entity-gauge")).toBeNull();
     expect(root.querySelector(".device-details")).toBeNull();
-    expect(root.querySelector(".storage-flow")?.textContent).toBe(
-      "Lädt mit 42 W",
+    expect(root.querySelector(".energy-battery")?.textContent).toBe(
+      "Lädt mit42 W",
     );
     expect(root.querySelector("input")).toBeNull();
     expect(root.querySelector(".general-view__card--device")).toBeNull();
@@ -832,11 +715,9 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
       ),
     ).toEqual(["Battery and energy", "System and operation"]);
     expect(root.textContent).toContain("Confirmed value");
-    expect(
-      [...root.querySelectorAll(".entity-gauge__range")].map(
-        (item) => item.textContent,
-      ),
-    ).toEqual(["Medium"]);
+    expect(root.querySelector(".storage-status strong")?.textContent).toBe(
+      "Status unknown",
+    );
     await emit([]);
     expect(root.textContent).toBe("No entities are available for this view.");
   });

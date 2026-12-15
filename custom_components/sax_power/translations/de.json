@@ -106,9 +106,6 @@
       "energy_discharged": {
         "name": "Entladene Energie (gesamt)"
       },
-      "battery_cycles": {
-        "name": "Ladezyklen"
-      },
       "smartmeter_power": {
         "name": "Netzleistung"
       },

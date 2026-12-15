@@ -427,10 +427,12 @@ test("max SOC and solar forecast threshold remain usable with keyboard entry", a
   ].entries()) {
     if (path === "allgemein")
       await panel.locator(".storage-limit summary").click();
-    else
+    else {
+      await panel.locator(".overview-links a[href$='/laden']").click();
       await panel
-        .locator(".overview-links a[href$='/netzdienliches-laden']")
+        .locator("a.status-link[href$='/netzdienliches-laden']")
         .click();
+    }
     if (index) await panel.locator(".pause-edit").click();
     const input = panel.getByRole("spinbutton");
     const form = panel.locator(".entity-control").filter({

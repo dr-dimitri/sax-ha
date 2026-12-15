@@ -3,8 +3,7 @@ import { computed, inject } from "vue";
 import { SAX_DASHBOARD_KEY } from "../ha";
 import {
   displayPower,
-  energyBalance,
-  watts,
+  type EnergyBalance,
   type Endpoint,
   type Route,
 } from "../energy-flow";
@@ -14,25 +13,27 @@ import MetricReading from "./MetricReading.vue";
 
 const props = defineProps<{
   hass?: HomeAssistant;
+  balance: EnergyBalance;
+  power: number | null;
+  readings: { description: string; watts: number | null }[];
   gridLabel: string;
   gridReading: string;
 }>();
 const dashboard = inject(SAX_DASHBOARD_KEY)!;
 const de = computed(() => dashboard.language.value === "de");
 const sources = computed(() => dashboard.energy.value?.sources);
-function reading(key: string) {
-  const item = dashboard.entity("sensor", key);
-  return item?.available ? watts(item.state) : null;
-}
-const balance = computed(() =>
-  energyBalance(
-    sources.value,
-    props.hass?.states ?? {},
-    reading("smartmeter_power"),
-    reading("charge_power"),
-    reading("discharge_power"),
-  ),
+const balance = computed(() => props.balance);
+const conflict = computed(
+  () =>
+    props.readings.length === 2 &&
+    props.readings.every((item) => (item.watts ?? 0) > 0),
 );
+const batteryLabel = computed(() => {
+  if (props.power === null) return de.value ? "Speicher" : "Battery";
+  if (props.power < 0) return de.value ? "Lädt mit" : "Charging at";
+  if (props.power > 0) return de.value ? "Entlädt mit" : "Discharging at";
+  return de.value ? "Ruhezustand" : "Idle";
+});
 const pv = computed(() => !!sources.value?.pv.length);
 const ev = computed(() => !!sources.value?.wallboxes.length);
 const expanded = computed(() => pv.value || ev.value);
@@ -203,6 +204,24 @@ const note = computed(() => {
           <slot />
         </g>
       </svg>
+      <div class="energy-reading energy-battery">
+        <template v-if="conflict">
+          <span
+            v-for="(item, index) in readings"
+            :key="index"
+            :title="item.description"
+            aria-hidden="true"
+          >
+            {{ index === 0 ? "↓" : "↑" }} {{ displayPower(item.watts!, hass) }}
+          </span>
+        </template>
+        <template v-else>
+          <span>{{ batteryLabel }}</span>
+          <MetricReading
+            :value="power === null ? '–' : displayPower(power, hass)"
+          />
+        </template>
+      </div>
       <div
         v-for="node in nodes"
         :key="node.key"
@@ -220,6 +239,9 @@ const note = computed(() => {
       </div>
     </div>
     <div class="energy-description">
+      <span v-if="power === null">{{
+        readings.map((item) => item.description).join(" · ")
+      }}</span>
       <span v-for="path in paths" :key="path.from + path.to"
         >{{ labels[path.from] }} → {{ labels[path.to] }}
         {{ displayPower(path.watts, hass) }}.
@@ -264,6 +286,9 @@ const note = computed(() => {
 .energy-reading--left {
   left: 0;
   right: auto;
+}
+.energy-battery {
+  left: 33.333%;
 }
 .energy-reading span {
   color: var(--primary-text-color, #29474d);
@@ -353,6 +378,8 @@ const note = computed(() => {
   }
   .energy-reading:not(.energy-reading--top) {
     bottom: -3%;
+    width: 33.333%;
+    font-size: clamp(11px, 3.8cqi, 12px);
   }
   .energy-stage {
     margin-block: 14px;
@@ -361,6 +388,12 @@ const note = computed(() => {
 @container (max-width:280px) {
   .energy-flow--expanded .energy-stage {
     margin-top: 24px;
+  }
+  .energy-reading:not(.energy-reading--top) {
+    bottom: -5%;
+  }
+  .energy-reading strong {
+    font-size: 16px;
   }
 }
 </style>

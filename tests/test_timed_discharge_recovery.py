@@ -7,14 +7,11 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
-from pymodbus.constants import ExcCodes
 from pymodbus.exceptions import ModbusException
-from pymodbus.pdu import ExceptionResponse
 from pymodbus.pdu.register_message import ReadHoldingRegistersResponse
 
 from custom_components.sax_power.const import (
     CONF_ECONOMICS_TARIFF_TYPE,
-    LEGACY_BATTERY_CYCLES_SLAVE_ID,
     READ_BLOCK_EXT_COUNT,
     READ_BLOCK_EXT_START,
     REG_SUN_IC_CONTROL_MODE,
@@ -265,9 +262,8 @@ async def test_sunspec_read_failure_preserves_basic_data_until_recovery(
 
     def read_registers(
         *, address: int, count: int, device_id: int
-    ) -> ReadHoldingRegistersResponse | ExceptionResponse:
-        if device_id == LEGACY_BATTERY_CYCLES_SLAVE_ID:
-            return ExceptionResponse(3, ExcCodes.GATEWAY_NO_RESPONSE)
+    ) -> ReadHoldingRegistersResponse:
+        assert device_id == 100
         if sunspec_response is None:
             raise ModbusException("SunSpec-Abfrage abgelehnt")
         return sunspec_response

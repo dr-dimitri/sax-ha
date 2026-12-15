@@ -81,8 +81,8 @@ Home-Assistant-Konfiguration und startest Home Assistant neu.
    Du kannst Schritte überspringen oder den Assistenten schließen.
    Die automatische Netzladung ist anfangs ausgeschaltet.
 
-Über **Übersicht → Gerätedetails → Einrichtungsassistent** kannst du den
-Assistenten auch nach einem Update öffnen.
+Als Administrator kannst du den **Einrichtungsassistenten** auch später
+öffnen. Du findest ihn am Ende der **Übersicht** unter den Gerätedetails.
 
 ![Erster Schritt im SAX-Dashboard mit der Auswahl für PV und Wallboxen](docs/images/vue-einrichtung-desktop-light-de.png)
 
@@ -131,7 +131,7 @@ Einstellungen unter dem aktuellen Status, auf breiten Bildschirmen daneben.
 Hier siehst du die englische Oberfläche im dunklen Design.
 
 <p align="center">
-  <a href="docs/images/vue-abend-glas-mobile-dark-en.png"><img src="docs/images/vue-abend-glas-mobile-dark-en.png" alt="Mobile Übersicht mit 50 % Ladestand und 530 W Entladeleistung" width="244"></a>
+  <a href="docs/images/vue-abend-glas-mobile-dark-en.png"><img src="docs/images/vue-abend-glas-mobile-dark-en.png" alt="Mobile Übersicht mit 50 % Ladestand und 530 W Entladeleistung" width="173"></a>
   <a href="docs/images/vue-ladepause-aktiv-mobile-dark-en.png"><img src="docs/images/vue-ladepause-aktiv-mobile-dark-en.png" alt="Aktive Ladepause von 08:00 bis 13:00 Uhr auf dem Smartphone" width="241"></a>
   <a href="docs/images/vue-stromtarif-dynamisch-mobile-dark-en.png"><img src="docs/images/vue-stromtarif-dynamisch-mobile-dark-en.png" alt="Dynamischer Tarif mit 20 ct/kWh und Zugang zum Preisverlauf auf dem Smartphone" width="222"></a>
 </p>
@@ -140,8 +140,9 @@ Hier siehst du die englische Oberfläche im dunklen Design.
 
 ### Energieflüsse
 
-In **Übersicht → Gerätedetails → Energieflüsse → Bearbeiten** wählst du als
-Administrator die Leistungssensoren aus Home Assistant. Sie müssen die
+Als Administrator findest du die Karte **Energieflüsse** in der **Übersicht**
+direkt über den Gerätedetails. Mit **Bearbeiten** wählst du die
+Leistungssensoren aus Home Assistant. Sie müssen die
 momentane Leistung in W, kW oder MW liefern. Energiezähler und Prognosen
 in kWh sind dafür ungeeignet.
 
@@ -155,7 +156,7 @@ in kWh sind dafür ungeeignet.
 3. Aktiviere **Bidirektional** nur für Geräte, die Strom aus dem Fahrzeug
    zurückliefern können. Wähle **Übernehmen**.
 
-![Zwei Wechselrichter und eine bidirektionale Wallbox in den Gerätedetails](docs/images/vue-messquellen-desktop-light-de.png)
+![Zwei Wechselrichter und eine bidirektionale Wallbox in der Karte Energieflüsse](docs/images/vue-messquellen-desktop-light-de.png)
 
 Die Übersicht zeigt nur eingerichtete Zusatzgeräte. Bei mehreren Wallboxen
 siehst du die Nettoleistung. Lädt ein Auto mit 1,1 kW und liefert ein anderes
@@ -203,7 +204,10 @@ Systemdaten und den Speicherschalter. Ein- und Ausschalten musst du bestätigen.
 ### Ladegrenze
 
 Öffne **Übersicht → Ladegrenze**, gib den gewünschten Wert ein und wähle
-**Übernehmen**. SOC steht für den Ladezustand des Speichers.
+**Übernehmen**. Sobald Home Assistant die Änderung annimmt, klappt die
+Eingabe wieder ein. Bei einem Fehler bleibt sie mit deinem Wert geöffnet.
+
+SOC steht für den Ladezustand des Speichers.
 
 - **Max SOC** begrenzt die Ladung aus Netz und Photovoltaik (PV).
   Im Regeleditor heißt derselbe Wert **Gesamtgrenze** oder **Netz und Solar**.

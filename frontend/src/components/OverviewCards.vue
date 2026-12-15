@@ -101,6 +101,16 @@ const grid = sensor("smartmeter_power");
 const temp = sensor("storage_max_cell_temp");
 const limit = computed(() => dashboard.entity("number", "max_soc"));
 const editor = ref<HTMLDetailsElement>();
+function closeLimit() {
+  const details = editor.value;
+  if (!details?.open) return;
+  if (
+    details.matches(":focus-within") ||
+    document.activeElement === document.body
+  )
+    details.querySelector("summary")?.focus({ preventScroll: true });
+  details.open = false;
+}
 watch(
   [editor, () => limit.value?.pending || limit.value?.error],
   ([details, feedback]) => {
@@ -288,6 +298,7 @@ const href = (path: PagePath) =>
               class="sax-card"
               domain="number"
               entity-key="max_soc"
+              @applied="closeLimit"
             />
           </details>
           <div class="storage-facts" v-if="temp">

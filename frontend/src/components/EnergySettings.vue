@@ -6,7 +6,6 @@ import type { EnergySources, HomeAssistant } from "../types";
 import DashboardIcon from "./DashboardIcon.vue";
 
 const props = defineProps<{ hass?: HomeAssistant; guided?: boolean }>();
-const emit = defineEmits<{ start: [] }>();
 const dashboard = inject(SAX_DASHBOARD_KEY)!;
 const de = computed(() => dashboard.language.value === "de");
 const config = computed(() => dashboard.energy.value!);
@@ -16,7 +15,6 @@ const labels = computed(() =>
     ? {
         title: "Energieflüsse",
         edit: "Bearbeiten",
-        setup: "Einrichtungsassistent",
         save: "Übernehmen",
         cancel: "Abbrechen",
         reset: "Zurücksetzen",
@@ -58,7 +56,6 @@ const labels = computed(() =>
     : {
         title: "Energy flows",
         edit: "Edit",
-        setup: "Setup assistant",
         save: "Apply",
         cancel: "Cancel",
         reset: "Reset",
@@ -229,41 +226,39 @@ async function save() {
     saving.value = false;
   }
 }
-defineExpose({ busy: computed(() => saving.value || changed.value) });
+defineExpose({ editing, busy: computed(() => saving.value || changed.value) });
 </script>
 <template>
-  <section class="energy-settings" :class="{ 'sax-card': guided }">
+  <section class="energy-settings sax-card">
     <header v-if="!guided">
       <h2 class="card-heading">
         <DashboardIcon name="power" badge />{{ labels.title }}
       </h2>
-      <button
-        v-if="!editing"
-        type="button"
-        ref="editButton"
-        class="energy-edit"
-        @click="edit"
-      >
-        {{ labels.edit }}
-      </button>
+      <template v-if="!editing">
+        <div class="energy-configured">
+          <span
+            >{{ labels[source.pv_mode]
+            }}{{
+              source.pv_mode === "inverters" ? " · " + source.pv.length : ""
+            }}</span
+          >
+          <span>{{
+            source.wallboxes.length
+              ? labels.boxes + " · " + source.wallboxes.length
+              : labels.empty
+          }}</span>
+        </div>
+        <button
+          type="button"
+          ref="editButton"
+          class="energy-edit"
+          @click="edit"
+        >
+          {{ labels.edit }}
+        </button>
+      </template>
     </header>
-    <div v-if="!editing" class="energy-configured">
-      <span
-        >{{ labels[source.pv_mode]
-        }}{{
-          source.pv_mode === "inverters" ? " · " + source.pv.length : ""
-        }}</span
-      >
-      <span>{{
-        source.wallboxes.length
-          ? labels.boxes + " · " + source.wallboxes.length
-          : labels.empty
-      }}</span>
-      <button type="button" class="energy-start" @click="emit('start')">
-        {{ labels.setup }}<DashboardIcon name="next" />
-      </button>
-    </div>
-    <form v-else ref="form" :aria-busy="saving" @submit.prevent="save">
+    <form v-if="editing" ref="form" :aria-busy="saving" @submit.prevent="save">
       <div class="energy-fields">
         <fieldset :disabled="locked">
           <legend class="card-heading">
@@ -426,8 +421,8 @@ defineExpose({ busy: computed(() => saving.value || changed.value) });
   padding: clamp(16px, 2.4cqi, 28px);
   min-width: 0;
 }
-.device-details .energy-settings {
-  border-top: 1px solid var(--sax-border);
+.energy-settings:has(.energy-configured) {
+  padding: 12px clamp(14px, 2.4cqi, 24px);
 }
 .energy-settings header,
 .energy-configured,
@@ -439,7 +434,12 @@ defineExpose({ busy: computed(() => saving.value || changed.value) });
   gap: 12px;
 }
 .energy-settings header {
+  flex-wrap: wrap;
   justify-content: space-between;
+}
+.energy-configured {
+  margin-inline-start: auto;
+  margin-inline-end: 8px;
 }
 .energy-settings h2,
 .energy-settings legend {
@@ -480,11 +480,6 @@ defineExpose({ busy: computed(() => saving.value || changed.value) });
   font-weight: 550;
   cursor: pointer;
 }
-.energy-settings .energy-start {
-  margin-left: auto;
-  border: 0;
-  padding: 0;
-}
 .energy-settings .energy-save,
 .setup-guide .guide-next {
   background: var(--sax-green);
@@ -504,7 +499,7 @@ defineExpose({ busy: computed(() => saving.value || changed.value) });
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(20px, 4cqi, 52px);
 }
-.device-details .energy-fields {
+.energy-settings header + form {
   margin-top: 22px;
 }
 .energy-settings fieldset {
@@ -573,11 +568,15 @@ defineExpose({ busy: computed(() => saving.value || changed.value) });
     grid-template-columns: minmax(0, 1fr);
   }
   .energy-configured {
+    order: 1;
+    flex-basis: 100%;
     gap: 8px 16px;
-    margin-top: 10px;
-  }
-  .energy-settings .energy-start {
     margin: 0;
+  }
+}
+@container sax-content (max-width:360px) {
+  .energy-settings .energy-edit {
+    padding-inline: 8px;
   }
 }
 </style>

@@ -3488,7 +3488,8 @@ requirement_vue_energy_flow:
     bewegte Punkte. Bei reduzierter Bewegung bleiben die Pfeile stehen.
     Die Wege sind zusätzlich als Text verfügbar.
 
-    Administratoren wählen unter Gerätedetails pro Config Entry entweder
+    Administratoren sehen direkt über den Gerätedetails eine eigene Karte
+    Energieflüsse. Über Bearbeiten wählen sie pro Config Entry entweder
     keine PV, PV ohne Messung, einen PV-Erzeugungszähler oder einen bis
     beliebig viele Wechselrichter. Für jede optionale Wallbox werden
     Leistungssensor, Vorzeichen bei Ladung und bidirektionaler Betrieb
@@ -3515,14 +3516,17 @@ requirement_vue_energy_flow:
     sich in der Übersicht für neue Einträge mit Adminrechten. Energieflüsse,
     Tarif inklusive PV-Prognose für morgen, Netzladung und Restprognose für
     heute verwenden die vorhandenen Bearbeitungs- und Bestätigungswege.
-    Schließen und Fertig setzen nur die Startmarkierung zurück. Über die
-    Gerätedetails lässt sich der Assistent auch für Bestandsgeräte öffnen.
+    Schließen und Fertig setzen nur die Startmarkierung zurück. Der separate
+    Einstieg in den Einrichtungsassistenten steht am Ende der Übersicht
+    unterhalb der Gerätedetails. Während der Bearbeitung der Messquellen
+    bleibt er ausgeblendet, damit der Entwurf erhalten bleibt.
   acceptance_criteria:
     - "tests/test_dashboard_energy_flow.py prüft die gemeinsame Konfiguration,
        Leserechte, veraltete Entwürfe, ungültige Quellen und Abschluss."
     - "frontend/tests/energy-flow.test.ts prüft Einheiten, Flussrichtungen,
        PV-Ladung, Netzladung, Fahrzeugabgabe, gemischte Salden und Ausfälle."
-    - "frontend/browser/energy-flow.spec.ts prüft Assistent, Bearbeitung,
+    - "frontend/browser/energy-flow.spec.ts prüft den separaten Assistenten,
+       die Bearbeitung bei geschlossenen Gerätedetails,
        Barrierefreiheit, Gerätesymbole und aktuelle Messwerte im Bundle."
 
 # ==============================================================================
@@ -3541,7 +3545,10 @@ requirement_vue_general:
     Die Speicherkarte zeigt Ladezustand, aktuelle Lade- oder Entladeleistung,
     Netzbezug (positiv) oder Einspeisung (negativ), maximale Zelltemperatur
     und die bestätigte Ladegrenze. Das Eingabefeld für number.max_soc lässt
-    sich direkt dort öffnen. Die Karten für Strompreis
+    sich direkt dort öffnen und klappt nach erfolgreichem Übernehmen ein.
+    Bei ausstehender Antwort, ungültiger Eingabe oder einem Fehler bleibt
+    der Entwurf sichtbar. Die Anzeige der Grenze folgt dem bestätigten
+    HA-Zustand. Die Karten für Strompreis
     (sensor.economics_current_import_price), Ladepause und Bilanz heute
     führen zu den jeweiligen Seiten. Die Ladepause zeigt Aus oder das
     bestätigte Zeitfenster. Nur binary_sensor.grid_serving_active meldet
@@ -3584,7 +3591,7 @@ requirement_vue_general:
     sensor.sun_serial_number, sensor.sun_version_master,
     sensor.sun_version_gateway, sensor.storage_event_text und
     sensor.ic_control_mode_text (Steuermodus). switch.storage_switch steht als letzte
-    Zeile der Gerätekarte. Eine eigene Energie-Karte entfällt.
+    Zeile der Gerätekarte. Die Energiezähler bleiben in den Gerätedetails.
     Domains und Schlüssel bezeichnen hier
     Registry-Metadaten, keine fest konstruierten Entity-IDs.
 
@@ -3613,7 +3620,7 @@ requirement_vue_general:
        und Navigation lösen keine Schreibaktion aus."
     - "Die oben aufgeführten Entitäten und Beschriftungen sind vollständig
        geprüft; Speicherkapazität und Energiezähler stehen zuerst, Speicherschalter zuletzt
-       in der Gerätekarte, ohne zusätzliche Energie-Karte."
+       in der Gerätekarte, ohne doppelte Anzeige der Energiezähler."
     - "Die Speicherkapazität verwendet Registry-Name, Einheit und Live-Zustand
        der vorhandenen Entity. Änderungen, unknown, unavailable, fehlender
        Zustand und fehlende Metadaten sind auf Deutsch und Englisch geprüft."
@@ -3623,7 +3630,8 @@ requirement_vue_general:
        Bundle-Version, ungültige Auswahl und gesperrter Browserspeicher
        sind getestet. Der Bildwechsel sendet keinen HA-Service."
     - "Hauptschalter und Max-SOC verwenden gemeinsame Validierung,
-       ausstehende Aktionen und bestätigte HA-Zustände."
+       ausstehende Aktionen und bestätigte HA-Zustände. Die Ladegrenze klappt
+       erst bei erfolgreicher Übernahme ein, auch nach einem Fehlversuch."
     - "Ein- und Ausschalten erfordern jeweils eine Bestätigung. Abbrechen,
        Escape sowie Zustands-, ID-, Rechte- oder Verbindungswechsel schreiben
        nichts; gültige Bestätigung ruft genau einen bestehenden HA-Service auf."

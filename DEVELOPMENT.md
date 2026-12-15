@@ -137,7 +137,10 @@ verknüpft die sieben Seiten mit ihren Datenquellen, Tests und Screenshots.
 In der **Übersicht** liest `OverviewCards.vue` die Speicher- und Netzleistung
 aus dem HA-Kontext. Für die Richtungsangabe zählt das Vorzeichen der bereits
 normalisierten Netzleistung. Die Ladegrenze nutzt `EntityControl` mit dem
-bestätigten Wert von `number.max_soc`. Der Preis stammt vom Bezugspreissensor,
+bestätigten Wert von `number.max_soc`. Nach einem erfolgreichen Aufruf von
+`number.set_value` klappt `OverviewCards.vue` die Eingabe über das Ereignis
+`applied` wieder ein. Der angezeigte Wert kommt weiterhin aus dem HA-Zustand.
+Der Preis stammt vom Bezugspreissensor,
 der Hinweis auf eine laufende Ladepause von `binary_sensor.grid_serving_active`.
 Die Tagesbilanz übernimmt `periods.day.change` aus `useSavingsStatistics`.
 Fehlt die Statistik, erscheint kein geschätzter Betrag.
@@ -152,8 +155,11 @@ unbekannt. Sind mehrere Zuordnungen möglich, verteilt die Darstellung die
 Quellen in der Reihenfolge PV, Fahrzeug, Speicher, Netz auf Haus, Speicher,
 Fahrzeug und Netz und kennzeichnet die Schätzung.
 
-`EnergySettings.vue` nutzt in den Gerätedetails und im Assistenten dieselben
-Entwürfe. Der WebSocket-Befehl `sax_power/dashboard/energy_flow/save`
+`GeneralView.vue` zeigt Administratoren die Karte `EnergySettings.vue` direkt
+über den Gerätedetails. Der separate Einstieg in den Einrichtungsassistenten
+am Ende der Übersicht entfällt während der Bearbeitung der Messquellen.
+Der Assistent nutzt denselben Editor. Der WebSocket-Befehl
+`sax_power/dashboard/energy_flow/save`
 prüft Adminrechte, Leserechte, Sensoren und Revision ohne Wartepunkt.
 `dashboard_energy_flow.py` sichert nur Quellen und Revision in
 `entry.data.energy_flow`. Abonnenten erhalten die Auswahl über

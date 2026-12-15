@@ -36,7 +36,7 @@ const steps = computed(() =>
     ? [
         [
           "Energieflüsse",
-          "Wähle die Leistungssensoren aus Home Assistant. Sie bestimmen, welche Geräte in der Übersicht erscheinen. Du kannst sie später in den Gerätedetails ändern.",
+          "Wähle die Leistungssensoren aus Home Assistant. Sie bestimmen, welche Geräte in der Übersicht erscheinen. Du kannst sie dort unter „Energieflüsse“ ändern.",
         ],
         [
           "Stromtarif",
@@ -56,7 +56,7 @@ const steps = computed(() =>
     : [
         [
           "Energy flows",
-          "Choose power sensors from Home Assistant to show these devices in the overview. You can change them later in Device details.",
+          "Choose power sensors from Home Assistant to show these devices in the overview. You can change them there under Energy flows.",
         ],
         [
           "Electricity tariff",

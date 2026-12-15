@@ -20,7 +20,21 @@ export interface DashboardEntityMetadata {
   can_control: boolean;
 }
 
+export interface EnergySources {
+  pv_mode: "none" | "unmetered" | "inverters" | "meter";
+  pv: string[];
+  wallboxes: { entity_id: string; bidirectional: boolean; invert: boolean }[];
+}
+
+export interface EnergyConfiguration {
+  sources: EnergySources;
+  can_edit: boolean;
+  revision: number;
+  setup_pending: boolean;
+}
+
 export interface DashboardMetadata {
+  energy_flow?: EnergyConfiguration | null;
   entities: readonly DashboardEntityMetadata[];
 }
 

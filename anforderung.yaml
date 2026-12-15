@@ -61,6 +61,7 @@
 # REQ-VUE-DASHBOARD               done       Dashboard SAX Power mit Navigation, automatischer Einrichtung und lokalem Build (#197)
 # REQ-VUE-ENTITY-BINDING          done       Gemeinsame HA-Entitäten, Live-Zustände und Bedienkomponenten für Vue (#198)
 # REQ-VUE-GENERAL                 done       Allgemeine Vue-Geräteübersicht mit Live-Werten und Bedienung (#199)
+# REQ-VUE-ENERGY-FLOW             done       Animierte Energieflüsse, Messquellen und Einrichtungsassistent
 # REQ-VUE-CHARGING                done       Zeitvariabler Vue-Tarif und netzdienliche Ladepause mit Status und Monaten (#200)
 # REQ-VUE-DYNAMIC-CHARGING        superseded Dynamische Bedienung jetzt im gemeinsamen Stromtarif
 # REQ-VUE-SAVINGS                 done       Vue-Bilanz mit Zeitraumwahl, Amortisation und nativer Recorder-Auswertung (#202)
@@ -530,7 +531,11 @@ requirement_ip_configurable_ui:
        Formular begrenzt. Der Testread muss einen ganzzahligen SOC von
        0 bis 100 liefern; leere oder fachlich ungültige Antworten melden
        invalid_response und ändern keine gespeicherte Verbindung."
-    - "user, grid_charge und finish verhindern zusätzliche
+    - "Die Ersteinrichtung benötigt nur die IP-Adresse. Die native HA-Sektion
+       Erweiterte Verbindungseinstellungen ist eingeklappt. Port, Slave-IDs,
+       Intervall und Zählerrichtung liegen nach dem Speichern flach in entry.data.
+       Reconfigure behält die Messquellen und den Stand des Assistenten."
+    - "user und finish verhindern zusätzliche
        Config Entries auch bei parallel begonnenen Einrichtungs-Flows;
        vor dem Anlegen des Eintrags wird die Begrenzung erneut geprüft."
     - "Der Abbruch single_instance_allowed enthält in allen angebotenen
@@ -1560,11 +1565,10 @@ requirement_timed_soc_charge:
     ob gerade zeitgesteuert nachgeladen wird - unabhängig von der
     Max-SOC-Sperre.
 
-    Vorbelegung beim allerersten Start eines neuen Eintrags: Der
-    Ersteinrichtungs-Dialog (config_flow.py) fragt nach der
-    Verbindungsvalidierung einen zweiten, optionalen Schritt
-    ("grid_charge") ab - Zeitfenster-Start/-Ende und Aktiviert-Status,
-    alle Felder optional. Werden sie nicht ausgefüllt, gelten die Defaults
+    Die Netzladung ist bei der Ersteinrichtung ausgeschaltet. Der
+    Dashboard-Assistent bietet ohne zeitvariablen oder dynamischen Tarif
+    die vorhandenen Bedienelemente für Start, Ende und Aktivierung an.
+    Neue Einträge erhalten die Startwerte
     DEFAULT_TIMED_CHARGE_START ("00:00:00"), DEFAULT_TIMED_CHARGE_END
     ("00:05:00") und DEFAULT_TIMED_CHARGE_ENABLED (False). Die im Config
     Entry gespeicherten Werte wirken sich über
@@ -1679,9 +1683,8 @@ requirement_timed_soc_charge:
        unabhängig davon Register 40049 auf 0 % hält, sowie Tests für die
        Vorbelegung aus dem Config Entry beim allerersten Start (mit und
        ohne hinterlegte Netzladung-Werte) und für den Max.-SOC-Default."
-    - "tests/test_config_flow.py deckt den zweistufigen Ersteinrichtungs-
-       Flow ab: Defaults bei leerem zweiten Schritt sowie explizit
-       angegebene Werte."
+    - "tests/test_config_flow.py prüft die inaktive Netzladung und das
+       Standardzeitfenster nach Bestätigung der Zusammenfassung."
     - "number.py enthält keine featurespezifische Leistungseinstellung für
        zeitgesteuertes Laden - weder eine eigene Watt-Einstellung (Ladung
        erfolgt immer mit maximal möglicher Leistung) noch eine eigene
@@ -2261,10 +2264,9 @@ requirement_grid_serving_charge:
     Defaults DEFAULT_GRID_SERVING_ENABLED (False) sowie
     DEFAULT_GRID_SERVING_START/-END (const.py) - bewusst identisch (Start ==
     Ende), damit das Default-Zeitfenster leer ist und nie mit dem (beliebig
-    konfigurierten) Zeitfenster der Netzladung überlappen kann. Kein
-    Vorbelegungsschritt im Config Flow (im Unterschied zu
-    REQ-TIMED-SOC-CHARGE) - das Feature wird ausschließlich über die
-    Entitäten nach der Ersteinrichtung konfiguriert.
+    konfigurierten) Zeitfenster der Netzladung überlappen kann. Die Ladepause
+    wird nach der Ersteinrichtung über das Dashboard und die Entitäten
+    konfiguriert.
   acceptance_criteria:
     - "Getrennte Heute-/Morgen-Auswahlen werden gespeichert und vorbelegt.
        Alte Auswahlen bleiben bei Smart und der optionalen Ladeplanung;
@@ -3347,8 +3349,9 @@ requirement_vue_entity_binding:
     Tagespreisserie und Tarifkonfiguration zusätzlich nach
     REQ-VUE-ELECTRICITY-TARIFF.
 
-    Das Metadatenabo liefert nur aktive SAX-Entitäten des angeforderten
-    SAX-Config-Entry, die der angemeldete Benutzer lesen darf. Jede Entität
+    Das Metadatenabo liefert in entities nur aktive SAX-Entitäten des angeforderten
+    SAX-Config-Entry, die der angemeldete Benutzer lesen darf. Die separate
+    Quellenkonfiguration energy_flow folgt REQ-VUE-ENERGY-FLOW. Jede Entität
     enthält tatsächliche entity_id und device_id, Domain, stabilen
     Unique-ID-Suffix als Schlüssel, Anzeigenamen, übersetzte Enum-Zustände
     und can_control gemäß
@@ -3469,6 +3472,58 @@ requirement_vue_entity_binding:
        weder doppelte Abos noch automatische Serviceaufrufe."
     - "Die Entwicklungsvorschau erlaubt eine explizit simulierte Bedienprobe;
        Die bestehenden Geräte-Schreibpfade bleiben unverändert."
+
+# ==============================================================================
+# ANFORDERUNG: ENERGIEFLÜSSE UND EINRICHTUNG IM DASHBOARD
+# ==============================================================================
+requirement_vue_energy_flow:
+  id: REQ-VUE-ENERGY-FLOW
+  title: "Energieflüsse, Messquellen und Einrichtungsassistent"
+  status: done
+  description: >
+    Die Übersicht zeigt den Speicher mittig zwischen den Stromquellen und
+    Verbrauchern. Leuchtring, Glasgehäuse und Lichtsegmente teilen sich die
+    Symbole für Netz, Haus, PV und Wallbox. PV und Wallbox erscheinen nur
+    bei konfigurierten Sensoren. Aktive Wege tragen einen Richtungspfeil und
+    bewegte Punkte. Bei reduzierter Bewegung bleiben die Pfeile stehen.
+    Die Wege sind zusätzlich als Text verfügbar.
+
+    Administratoren wählen unter Gerätedetails pro Config Entry entweder
+    keine PV, PV ohne Messung, einen PV-Erzeugungszähler oder einen bis
+    beliebig viele Wechselrichter. Für jede optionale Wallbox werden
+    Leistungssensor, Vorzeichen bei Ladung und bidirektionaler Betrieb
+    getrennt gespeichert. Nur bidirektionale Geräte können nach der
+    Vorzeichenkorrektur Strom liefern. Die Wallboxen erscheinen mit ihrem
+    gemeinsamen Saldo. Nicht erfasste Verbraucher zählen zum Haus.
+
+    Reale Leistungen aus hass.states werden aus W, kW oder MW in W
+    umgerechnet. Hausverbrauch ist PV-Summe plus vorzeichenbehaftete
+    Netzleistung (Bezug positiv) plus Entladung abzüglich Speicherladung
+    und Wallboxsaldo (Laden positiv). PV ohne Messung, unvollständige
+    Summen, gleichzeitige Speicherladung und Entladung oder eine negative
+    Restleistung erlauben keine Zuordnung. Bekannte Einzelwerte bleiben
+    sichtbar. Mehrere gleichzeitige Quellen und Abnehmer erhalten einen
+    Hinweis auf die rechnerische Zuordnung. Dabei bedienen PV, Fahrzeug,
+    Speicher und Netz in dieser Reihenfolge Haus, Speicher, Fahrzeug und
+    Netzeinspeisung. Die Zuordnung beeinflusst keine Ladeentscheidung.
+
+    Der nicht blockierende WebSocket-Befehl sax_power/dashboard/energy_flow/save
+    prüft Adminrechte, Revision, eindeutige externe Leistungssensoren und
+    PV-Auswahl vor gemeinsamer Speicherung in entry.data. Der Metadatenkanal
+    aktualisiert verbundene Ansichten. Fehlt das Leserecht für eine Quelle,
+    entfällt die gesamte Auswahl für diesen Benutzer. Der Assistent öffnet
+    sich in der Übersicht für neue Einträge mit Adminrechten. Energieflüsse,
+    Tarif inklusive PV-Prognose für morgen, Netzladung und Restprognose für
+    heute verwenden die vorhandenen Bearbeitungs- und Bestätigungswege.
+    Schließen und Fertig setzen nur die Startmarkierung zurück. Über die
+    Gerätedetails lässt sich der Assistent auch für Bestandsgeräte öffnen.
+  acceptance_criteria:
+    - "tests/test_dashboard_energy_flow.py prüft die gemeinsame Konfiguration,
+       Leserechte, veraltete Entwürfe, ungültige Quellen und Abschluss."
+    - "frontend/tests/energy-flow.test.ts prüft Einheiten, Flussrichtungen,
+       PV-Ladung, Netzladung, Fahrzeugabgabe, gemischte Salden und Ausfälle."
+    - "frontend/browser/energy-flow.spec.ts prüft Assistent, Bearbeitung,
+       Barrierefreiheit, Gerätesymbole und aktuelle Messwerte im Bundle."
 
 # ==============================================================================
 # ANFORDERUNG: ALLGEMEINE VUE-GERÄTEÜBERSICHT
@@ -4785,17 +4840,17 @@ requirement_setup_finish_summary:
   title: "Abschlussseite der Ersteinrichtung: Zusammenfassung statt wortlosem Ende"
   status: done
   description: >
-    Nach Verbindung und optionaler Vorbelegung der Netzladung folgt direkt
-    config_flow.async_step_finish als dritter, abschließender Schritt ohne
+    Nach der Verbindungsprüfung folgt direkt
+    config_flow.async_step_finish als zweiter, abschließender Schritt ohne
     eigene Eingabefelder (leeres vol.Schema({}), reiner Weiter-Button).
     Die Zusammenfassung verwendet description_placeholders
     (strings.json/translations, Übersetzungsschlüssel finish).
     Eine Dashboard-Auswahl entfällt, da das Dashboard automatisch angelegt wird
     (REQ-VUE-DASHBOARD).
 
-    Der Config Entry wird erst nach Bestätigung der Abschlussseite aus
-    self._connection_data und self._grid_charge_data angelegt. Ein Abbruch
-    auf der Abschlussseite legt keinen unvollständigen Eintrag an.
+    Der Config Entry wird erst nach Bestätigung der Abschlussseite mit
+    Verbindungsdaten, Standardwerten und der Startmarkierung für den
+    Dashboard-Assistenten angelegt. Ein Abbruch legt keinen Eintrag an.
 
     Angezeigte Werte, per _async_read_finish_summary ermittelt (eigener,
     einmaliger Testread analog zu _async_validate_connection - Verbindung
@@ -4833,7 +4888,7 @@ requirement_setup_finish_summary:
     kein neues Register wird geschrieben, kein bestehender Schreibpfad
     verändert.
   acceptance_criteria:
-    - "tests/test_config_flow.py deckt den dritten Ersteinrichtungsschritt
+    - "tests/test_config_flow.py deckt den zweiten Ersteinrichtungsschritt
        ('finish') ab: description_placeholders enthalten korrekte
        Firmware-/Seriennummer-/SunSpec-Status-/Entity-Anzahl-Werte bei
        erreichbarem SunSpec-Modus-Block, sowie 'Nicht erreichbar' bzw.
@@ -4842,10 +4897,9 @@ requirement_setup_finish_summary:
     - "Die Entity-Anzahl wird im Test gegen die tatsächlich von allen
        Plattformen in async_setup_entry erzeugten Entities geprüft, damit
        neue Entities nicht unbemerkt aus der Zusammenfassung fehlen."
-    - "tests/test_config_flow.py deckt ab, dass der Config Entry weiterhin
-       korrekt mit allen zuvor gesammelten Daten (Verbindung,
-       Netzladung-Vorbelegung) angelegt wird,
-       jetzt aber erst nach Bestätigung der Abschlussseite."
+    - "tests/test_config_flow.py prüft, dass der Eintrag erst nach Bestätigung
+       der Abschlussseite mit den Verbindungsdaten und der Startmarkierung
+       für den Assistenten angelegt wird."
 
 # ==============================================================================
 # ANFORDERUNG: ROLLBACK FEHLGESCHLAGENER SETUP-VERSUCHE
@@ -5200,7 +5254,7 @@ requirement_dhcp_discovery:
     vor. Die Formular-Vorbelegung in _async_step_connection nutzt sie als
     suggested_value für das Host-Feld, sofern kein Reconfigure-Kontext
     vorliegt. Die restliche Ersteinrichtung (Verbindungsprüfung,
-    grid_charge/finish-Schritte, siehe REQ-IP-CONFIGURABLE-UI,
+    Abschlussseite, siehe REQ-IP-CONFIGURABLE-UI,
     REQ-TIMED-SOC-CHARGE, REQ-VUE-DASHBOARD, REQ-SETUP-FINISH-SUMMARY)
     läuft unverändert weiter - Port, Slave-IDs und Aktualisierungsintervall
     müssen weiterhin bestätigt bzw. bei Bedarf angepasst werden, DHCP

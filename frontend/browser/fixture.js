@@ -30,6 +30,7 @@ let storageCharging = {
 let fixedTimeCharging = { enabled: false, start: null };
 let allLowTariffs = false;
 const query = new URLSearchParams(location.search);
+if (query.has("no-tariff")) activeTariff = "disabled";
 const bridgePlan = query.has("bridge-plan");
 const dynamicPlan = query.has("dynamic-plan");
 const dischargeForecast = bridgePlan || query.has("discharge-forecast");
@@ -279,6 +280,40 @@ function example({ domain, key, entity_id }) {
 let states = Object.fromEntries(
   definitions.map((item) => [item.entity_id, example(item)]),
 );
+const energy = {
+  revision: 0,
+  can_edit: !query.has("read-only"),
+  setup_pending: query.has("setup"),
+  sources:
+    query.has("setup") || query.has("no-pv")
+      ? { pv_mode: "none", pv: [], wallboxes: [] }
+      : {
+          pv_mode: "inverters",
+          pv: ["sensor.solar_east", "sensor.solar_west"],
+          wallboxes: [
+            { entity_id: "sensor.garage", bidirectional: true, invert: false },
+          ],
+        },
+};
+for (const [id, name, value, unit] of [
+  ["solar_east", "PV · Ost", "2120", "W"],
+  ["solar_west", "PV · West", "3.36", "kW"],
+  ["garage", "Garage", "1.4", "kW"],
+  ["carport", "Carport", "300", "W"],
+]) {
+  const entity_id = "sensor." + id;
+  states[entity_id] = {
+    entity_id,
+    state: value,
+    attributes: {
+      friendly_name: name,
+      unit_of_measurement: unit,
+      device_class: "power",
+    },
+  };
+}
+if (query.has("setup") || query.has("no-pv"))
+  states["sensor.demo_smartmeter_power"].state = "2750";
 if (query.has("solar-source")) {
   states["sensor.pv_forecast"] = {
     entity_id: "sensor.pv_forecast",
@@ -355,7 +390,7 @@ const connection = {
   async subscribeMessage(callback, request) {
     if (request.type === "sax_power/dashboard/subscribe") {
       metadataSubscribers.add(callback);
-      callback({ entities: metadata() });
+      callback({ entities: metadata(), energy_flow: structuredClone(energy) });
       return () => metadataSubscribers.delete(callback);
     }
     if (request.type === "subscribe_events") return () => {};
@@ -706,6 +741,25 @@ function consumptionFixture(request) {
   };
 }
 async function callWS(request) {
+  if (request.type === "sax_power/dashboard/energy_flow/save") {
+    writes++;
+    actions.textContent = `${writes}: energy_flow ${JSON.stringify(request)}`;
+    await waitForActionRelease();
+    if (rejectNext) {
+      rejectNext = false;
+      throw { code: "invalid_sensor" };
+    }
+    if (!energy.can_edit) throw { code: "forbidden" };
+    if (energy.revision !== request.revision) throw { code: "conflict" };
+    if (request.sources === null) energy.setup_pending = false;
+    else {
+      energy.sources = structuredClone(request.sources);
+      energy.revision++;
+    }
+    for (const callback of metadataSubscribers)
+      callback({ entities: metadata(), energy_flow: structuredClone(energy) });
+    return structuredClone(energy);
+  }
   if (request.type.startsWith("sax_power/dashboard/consumption/")) {
     if (request.type.endsWith("/get")) return consumptionFixture(request);
     panel.dataset.consumptionChanges = String(

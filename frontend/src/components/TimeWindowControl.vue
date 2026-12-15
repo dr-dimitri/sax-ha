@@ -463,6 +463,7 @@ async function submit(): Promise<void> {
   // REQ-VUE-ENTITY-BINDING: service acknowledgement is not a state update.
   awaiting.value = success && dirty.value;
 }
+defineExpose({ busy: computed(() => pending.value || dirty.value) });
 </script>
 
 <template>

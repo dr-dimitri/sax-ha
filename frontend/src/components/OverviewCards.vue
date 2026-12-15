@@ -10,6 +10,8 @@ import { displayTime } from "../time";
 import type { HomeAssistant } from "../types";
 import { useBatteryStyle } from "../batteryStyle";
 import EntityGauge from "./EntityGauge.vue";
+import EnergyFlow from "./EnergyFlow.vue";
+import { displayPower, watts } from "../energy-flow";
 import BatteryLevel from "./BatteryLevel.vue";
 import DashboardIcon from "./DashboardIcon.vue";
 import MetricReading from "./MetricReading.vue";
@@ -148,18 +150,8 @@ const gridLabel = computed(() => {
 function power(entity: DashboardEntity): string {
   const value = numeric(entity);
   if (value === null) return reading(entity);
-  const unit = entity.state?.attributes.unit_of_measurement;
-  if (unit === "W" || unit === "kW" || unit === "MW") {
-    const watts =
-      Math.abs(value) * (unit === "MW" ? 1e6 : unit === "kW" ? 1e3 : 1);
-    if (watts >= 1000)
-      return formatSavingsNumber(watts / 1000, props.hass) + " kW";
-    return (
-      formatSavingsNumber(watts, props.hass, Number.isInteger(watts) ? 0 : 2) +
-      " W"
-    );
-  }
-  return entity.displayValue;
+  const w = watts(entity.state);
+  return w === null ? entity.displayValue : displayPower(w, props.hass);
 }
 const flow = computed(() => {
   const charge = numeric(charging.value),
@@ -264,7 +256,7 @@ const href = (path: PagePath) =>
 <template>
   <div class="overview" v-if="hasBattery || shortcuts.length">
     <div v-if="hasBattery" class="storage-summary sax-card">
-      <div v-if="soc || flow || limit" class="storage-main">
+      <div class="storage-main">
         <div class="storage-info">
           <details v-if="soc" class="storage-soc">
             <summary>
@@ -298,44 +290,61 @@ const href = (path: PagePath) =>
               entity-key="max_soc"
             />
           </details>
+          <div class="storage-facts" v-if="temp">
+            <span
+              ><DashboardIcon name="temperature" />{{ text.temperature }}</span
+            ><MetricReading :value="reading(temp)" />
+          </div>
         </div>
-        <template v-if="level !== null">
+        <EnergyFlow
+          v-if="grid || soc || flow"
+          :hass="hass"
+          :grid-label="gridLabel"
+          :grid-reading="grid ? power(grid) : '–'"
+        >
           <BatteryLevel
+            v-if="level !== null"
+            width="324"
+            height="294"
             :value="level"
             :variant="variant"
             :display="displayLevel"
           />
-          <button
-            type="button"
-            class="battery-cycle"
-            :aria-label="imageLabel"
-            :title="imageLabel"
-            @click="cycle"
-          >
-            <DashboardIcon name="cycle" />
-          </button>
-        </template>
+          <g v-else>
+            <rect
+              x="76"
+              y="46"
+              width="172"
+              height="203"
+              rx="26"
+              fill="var(--sax-surface)"
+              stroke="var(--sax-muted)"
+              stroke-width="3"
+            />
+            <text
+              x="162"
+              y="165"
+              text-anchor="middle"
+              fill="currentColor"
+              font-size="54"
+              >–</text
+            >
+          </g>
+        </EnergyFlow>
+        <button
+          v-if="level !== null"
+          type="button"
+          class="battery-cycle"
+          :aria-label="imageLabel"
+          :title="imageLabel"
+          @click="cycle"
+        >
+          <DashboardIcon name="cycle" />
+        </button>
       </div>
       <p v-if="temporary" class="battery-warning" role="status">
         {{ text.temporary }}
       </p>
-      <div v-if="grid || temp" class="storage-facts">
-        <div v-if="grid">
-          <span
-            ><DashboardIcon
-              name="grid"
-              :class="{ 'grid-import': gridValue !== null && gridValue > 0 }"
-            />{{ gridLabel }}</span
-          >
-          <MetricReading :value="power(grid)" />
-        </div>
-        <div v-if="temp">
-          <span
-            ><DashboardIcon name="temperature" />{{ text.temperature }}</span
-          >
-          <MetricReading :value="reading(temp)" />
-        </div>
-      </div>
     </div>
     <div v-if="shortcuts.length" class="overview-links">
       <a
@@ -387,7 +396,8 @@ const href = (path: PagePath) =>
   justify-content: space-between;
   flex: 1;
   position: relative;
-  padding: 18px 1% 18px var(--inset);
+  padding: 18px var(--inset);
+  gap: 12px;
 }
 .storage-main::before {
   content: "";
@@ -400,6 +410,7 @@ const href = (path: PagePath) =>
   pointer-events: none;
 }
 .storage-info {
+  width: 34%;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -533,32 +544,11 @@ const href = (path: PagePath) =>
 .battery-warning {
   margin: 0 var(--inset) 12px;
 }
-.storage-main:has(.storage-limit[open]) :is(.battery-level, .battery-cycle) {
+.storage-main:has(.storage-limit[open]) :is(.energy-flow, .battery-cycle) {
   display: none;
 }
-.battery-level {
-  flex: none;
-  width: 49%;
-  max-width: 320px;
-  margin-top: 16px;
-  margin-right: 2%;
-  position: relative;
-}
 .storage-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  padding: 20px var(--inset);
-  background: color-mix(in srgb, var(--sax-surface) 56%, transparent);
-  border-top: 1px solid var(--sax-border);
-  border-radius: 0 0 var(--sax-radius) var(--sax-radius);
-}
-.storage-facts > div:only-child {
-  grid-column: 1/-1;
-}
-.storage-facts > div + div {
-  border-left: 1px solid var(--sax-border);
-  padding-left: var(--inset);
+  margin-top: 12px;
 }
 .storage-facts span,
 .overview-value span {
@@ -568,9 +558,6 @@ const href = (path: PagePath) =>
 }
 .storage-facts .dashboard-icon {
   width: 17px;
-}
-.grid-import {
-  transform: rotate(180deg);
 }
 .storage-facts strong,
 .overview-value strong {
@@ -604,9 +591,22 @@ const href = (path: PagePath) =>
   color: var(--sax-muted);
   margin-left: auto;
 }
-@container sax-content (min-width:680px) {
+@container sax-content (min-width:1010px) {
   .overview:has(> :nth-child(2)) {
-    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+@container sax-content (min-width:680px) and (max-width:1009px) {
+  .overview-links {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .overview-links a {
+    padding: 10px;
+    gap: 8px;
+  }
+  .overview-value strong {
+    font-size: 20px;
   }
 }
 @container sax-content (max-width:679px) {
@@ -614,10 +614,46 @@ const href = (path: PagePath) =>
     gap: 12px;
   }
   .storage-main {
-    padding-block: 15px;
+    padding: 18px var(--inset);
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .energy-flow {
+    width: 100%;
+    align-self: center;
+    flex: auto;
   }
   .storage-info {
+    width: 100%;
     gap: 7px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .storage-info:has(.storage-limit[open], .storage-soc[open]) {
+    display: flex;
+    align-items: start;
+  }
+  .storage-soc {
+    grid-column: 1;
+    grid-row: 1;
+    padding-right: 4px;
+  }
+  .storage-flow {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .storage-limit {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 24px 0 0;
+  }
+  .storage-facts {
+    margin: 0;
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
   .storage-level:not(.storage-level--missing) {
     font-size: clamp(36px, 11cqi, 54px);
@@ -631,20 +667,9 @@ const href = (path: PagePath) =>
     padding: 4px 8px;
     gap: 3px;
   }
-  .storage-facts {
-    padding: 14px var(--inset);
-    gap: 10px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .storage-facts > div + div {
-    padding-left: 12px;
-  }
-  .storage-facts span {
-    gap: 4px;
-  }
   .storage-facts strong {
-    font-size: 21px;
+    font-size: 16px;
+    margin: 0;
   }
   .overview-links {
     gap: 9px;
@@ -657,6 +682,15 @@ const href = (path: PagePath) =>
     font-size: 20px;
   }
 }
+@container sax-content (max-width:340px) {
+  .storage-info {
+    display: flex;
+    align-items: start;
+  }
+  .storage-limit {
+    margin-top: 0;
+  }
+}
 @container sax-content (max-width:360px) {
   .storage-facts span svg {
     display: none;
@@ -664,10 +698,6 @@ const href = (path: PagePath) =>
   .storage-flow {
     font-size: 13px;
     gap: 4px;
-  }
-  .battery-level {
-    width: 42%;
-    margin-right: 0;
   }
 }
 </style>

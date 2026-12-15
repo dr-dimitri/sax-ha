@@ -51,8 +51,8 @@ custom_components/sax_power/
 │                          (Kalibrierung, Energiezähler inkl. Herkunft der
 │                          Ladeenergie, Wirtschaftlichkeitsbilanz,
 │                          Ladeeinstellungen und fensterbezogene Laufzeitzustände)
-├── config_flow.py       GUI-Einrichtung (Verbindung + optionale
-│                          Netzladung-Vorbelegung), Verbindungsvalidierung,
+├── config_flow.py       GUI-Einrichtung mit Verbindungsprüfung,
+│                          erweiterten Einstellungen und Zusammenfassung,
 │                          Options Flow (preisoptimiertes Laden + getrennte
 │                          PV-Prognosequellen)
 ├── coordinator.py       DataUpdateCoordinator: Reads (Basic+SunSpec), Writes,
@@ -127,7 +127,7 @@ verknüpft die sieben Seiten mit ihren Datenquellen, Tests und Screenshots.
 
 | View | Anforderungen | Aufgabe |
 | --- | --- | --- |
-| `GeneralView.vue` | `REQ-VUE-GENERAL` | Speicherkarte mit Ladegrenze, drei Direktlinks und aufklappbare Gerätedetails. |
+| `GeneralView.vue` | `REQ-VUE-GENERAL`, `REQ-VUE-ENERGY-FLOW` | Speicherkarte mit Energieflüssen, Ladegrenze, Direktlinks, Gerätedetails und Einrichtungsassistent. |
 | `ElectricityTariffView.vue` | `REQ-VUE-ELECTRICITY-TARIFF` | Laden zeigt die bestätigte Netzladung und Laderegeln. Tarif bündelt Preis, Tarifwahl, Preisverlauf und Tarifvergleich. |
 | `ConsumptionView.vue` | `REQ-CONSUMPTION-HISTORY` | Aufzeichnung, saisonale Vorschau, Prognosegüte, Verlauf und Export. |
 | `TariffComparisonView.vue` | `REQ-VUE-TARIFF-COMPARISON` | Lokaler Jahreskostenvergleich mit manuellen Angeboten, Verbrauchsanteilen und einmaligem Bonus. |
@@ -141,6 +141,28 @@ bestätigten Wert von `number.max_soc`. Der Preis stammt vom Bezugspreissensor,
 der Hinweis auf eine laufende Ladepause von `binary_sensor.grid_serving_active`.
 Die Tagesbilanz übernimmt `periods.day.change` aus `useSavingsStatistics`.
 Fehlt die Statistik, erscheint kein geschätzter Betrag.
+
+In `EnergyFlow.vue` teilen sich alle drei Speicherbilder die Symbole aus
+`EnergySymbols.vue`. `energy-flow.ts` rechnet die aktuellen HA-Leistungen in
+Watt um. Positive Netzleistung ist Bezug, positive Wallboxleistung nach
+Vorzeichenkorrektur ist Ladung. Der Hausverbrauch ergibt sich aus
+PV-Leistung plus Netzleistung plus Speicherentladung abzüglich
+Speicherladung und Wallboxsaldo. Die Summe ist bei fehlenden Eingängen
+unbekannt. Sind mehrere Zuordnungen möglich, verteilt die Darstellung die
+Quellen in der Reihenfolge PV, Fahrzeug, Speicher, Netz auf Haus, Speicher,
+Fahrzeug und Netz und kennzeichnet die Schätzung.
+
+`EnergySettings.vue` nutzt in den Gerätedetails und im Assistenten dieselben
+Entwürfe. Der WebSocket-Befehl `sax_power/dashboard/energy_flow/save`
+prüft Adminrechte, Leserechte, Sensoren und Revision ohne Wartepunkt.
+`dashboard_energy_flow.py` sichert nur Quellen und Revision in
+`entry.data.energy_flow`. Abonnenten erhalten die Auswahl über
+`dashboard_api.py`, sofern sie alle Messquellen lesen dürfen. Die Messwerte
+selbst kommen aus `hass.states`. Es gibt keinen zusätzlichen Modbus-Zugriff
+und keine Änderung der Ladefreigaben. Ein Aufruf mit `sources: null`
+entfernt nur die Startmarkierung `dashboard_setup_pending`.
+`SetupGuide.vue` verwendet die vorhandenen Editoren für Tarif, Zeitfenster,
+Netzladung und die Prognose der Ladepause.
 
 Der Kreispfeil in `OverviewCards.vue` wechselt die Darstellung von
 `BatteryLevel.vue`. `batteryStyle.ts` speichert nur den Namen `ring`,
@@ -685,11 +707,10 @@ und bei geänderten Verbindungsdaten prüft derselbe Modbus-Lesezugriff die
 Erreichbarkeit. Ändert sich ausschließlich die Vorzeichenkonvention des
 Zählers, speichert der Flow sie sofort. Der folgende Reload liest den
 ersten Messwert bereits mit der neuen Konvention ein.
-`async_step_user` verzweigt bei Erfolg zusätzlich in zwei weitere
-Schritte, bevor der Eintrag angelegt wird - `async_step_reconfigure`
-überspringt sie alle: `async_step_grid_charge` (Vorbelegung für das
-zeitgesteuerte Laden, siehe `STEP_GRID_CHARGE_SCHEMA`) und
-`async_step_finish` – eine reine
+`async_step_user` zeigt den Host und gruppiert die übrigen Verbindungswerte
+in der eingeklappten HA-Sektion `advanced`. Für die gemeinsame Prüfung
+werden die Werte in das flache Verbindungsformat übernommen. Nach Erfolg
+folgt bei neuen Einträgen `async_step_finish` als
 Zusammenfassungsseite ohne eigene Eingabefelder (Firmware, Seriennummer,
 SunSpec-Erreichbarkeit, Anzahl angelegter Entities als
 `description_placeholders`, per Testread über `_async_read_finish_summary`
@@ -2260,8 +2281,8 @@ folgenden Stufen entfallen (siehe
 [Startreihenfolge und Persistenz der Ladeeinstellungen](#startreihenfolge-und-persistenz-der-ladeeinstellungen)).
 (1) hat der Coordinator bereits einen Wert (z. B. durch eine andere Entity
 in dieser Session)? (2) gibt es einen über RestoreEntity gespeicherten
-Vorzustand aus einem früheren Lauf? (3) steht ein Wert aus dem zweiten
-Ersteinrichtungs-Schritt im Config Entry (`entity.initial_config_value`)? (4)
+Vorzustand aus einem früheren Lauf? (3) steht ein Startwert für die
+Netzladung im Config Entry (`entity.initial_config_value`)? (4)
 sonst der Hard-Default aus `const.py`. Stufe 3 kommt dadurch effektiv nur
 beim allerersten Start eines neuen Eintrags zum Tragen - sobald einmal ein
 echter Zustand über RestoreEntity gespeichert wurde, hat der stets Vorrang,
@@ -2659,9 +2680,9 @@ tests/
 │                                  Ablehnung überlappender Änderungen), aktive Monate
 │                                  (Enforcement, Default "alle Monate", Überlappungsprüfung
 │                                  inkl. erlaubter Zeitfenster-Überlappung bei disjunkten Monaten)
-├── test_config_flow.py            Unit-Tests: erfolgreicher dreistufiger Config Flow
-│                                  (Verbindung, optionale Vorbelegung der Netzladung
-│                                  inkl. Defaults bei leeren Schritten, Abschlussseite mit
+├── test_config_flow.py            Unit-Tests für den zweistufigen Config Flow
+│                                  (Verbindung mit Standardwerten oder eigener
+│                                  Konfiguration, Abschlussseite mit
 │                                  Firmware/Seriennummer/SunSpec-Status/Entity-Anzahl als
 │                                  description_placeholders - auch bei nicht erreichbarem
 │                                  SunSpec-Modus), "cannot_connect"-Fehler (gemockter

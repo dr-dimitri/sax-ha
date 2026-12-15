@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, inject, ref, useId, watch } from "vue";
+import { computed, inject, ref, useId, watch, nextTick } from "vue";
+import EnergySettings from "../components/EnergySettings.vue";
+import SetupGuide from "../components/SetupGuide.vue";
 import OverviewCards from "../components/OverviewCards.vue";
 import DashboardIcon from "../components/DashboardIcon.vue";
 import EntityControl from "../components/EntityControl.vue";
@@ -125,7 +127,30 @@ const cards = computed(() =>
     }))
     .filter((card) => card.entities.length),
 );
-const hasDetails = computed(() => cards.value.length > 0);
+const canConfigure = computed(() => dashboard?.energy.value?.can_edit);
+const hasDetails = computed(() => cards.value.length > 0 || canConfigure.value);
+const guided = ref(false);
+const view = ref<HTMLElement>();
+watch(
+  () => dashboard?.energy.value?.setup_pending,
+  (pending) => {
+    if (pending) guided.value = true;
+  },
+  { immediate: true },
+);
+function showGuide(show: boolean) {
+  guided.value = show;
+  void nextTick(() => {
+    view.value
+      ?.querySelector<HTMLElement>(
+        show
+          ? ".guide-head h2"
+          : ".storage-soc summary, .device-details summary",
+      )
+      ?.focus();
+    view.value?.scrollIntoView?.({ block: "start" });
+  });
+}
 const details = ref<HTMLDetailsElement>();
 const storage = computed(() => dashboard?.entity("switch", "storage_switch"));
 // REQ-VUE-GENERAL: keep device feedback visible after folding or reopening the view.
@@ -156,76 +181,91 @@ const hasEntities = computed(
 </script>
 
 <template>
-  <div class="general-view">
-    <p
-      v-if="!dashboard?.ready.value && !dashboard?.error.value"
-      class="general-view__status"
-      role="status"
-    >
-      {{ text.loading }}
-    </p>
-    <p
-      v-else-if="dashboard?.ready.value && !hasEntities"
-      class="general-view__status"
-      role="status"
-    >
-      {{ text.empty }}
-    </p>
-    <OverviewCards
-      v-if="hasEntities"
+  <div class="general-view" ref="view">
+    <SetupGuide
+      v-if="guided && canConfigure"
       :hass="hass"
-      :entry-id="entryId"
       :base-path="basePath"
+      @done="showGuide(false)"
       @navigate="(event, target) => emit('navigate', event, target)"
     />
-    <details class="device-details sax-card" v-if="hasDetails" ref="details">
-      <summary>
-        <DashboardIcon name="device" />{{ text.details
-        }}<span v-if="storageEvent" class="device-caption">{{
-          storageEvent.displayValue
-        }}</span
-        ><DashboardIcon name="next" />
-      </summary>
-      <div class="device-grid">
-        <section
-          v-for="card in cards"
-          :key="card.title"
-          class="general-view__card"
-          :class="`general-view__card--${card.title}`"
-          :aria-labelledby="`${id}-${card.title}`"
-        >
-          <h2 :id="`${id}-${card.title}`">{{ text[card.title] }}</h2>
-          <div class="general-view__rows">
-            <template
-              v-for="[domain, key] in card.entities"
-              :key="`${domain}.${key}`"
-            >
-              <EntityControl
-                v-if="domain === 'switch'"
-                :domain="domain"
-                :entity-key="key"
-                :confirm-switch="
-                  domain === 'switch' && key === 'storage_switch'
-                "
-              />
-              <EntityValue
-                v-else
-                :domain="domain"
-                :entity-key="key"
-                :display="
-                  key === 'battery_cycles' ? calculatedCycles : undefined
-                "
-              />
-            </template>
-          </div>
-        </section>
-      </div>
-    </details>
+    <template v-else>
+      <p
+        v-if="!dashboard?.ready.value && !dashboard?.error.value"
+        class="general-view__status"
+        role="status"
+      >
+        {{ text.loading }}
+      </p>
+      <p
+        v-else-if="dashboard?.ready.value && !hasEntities"
+        class="general-view__status"
+        role="status"
+      >
+        {{ text.empty }}
+      </p>
+      <OverviewCards
+        v-if="hasEntities"
+        :hass="hass"
+        :entry-id="entryId"
+        :base-path="basePath"
+        @navigate="(event, target) => emit('navigate', event, target)"
+      />
+      <details class="device-details sax-card" v-if="hasDetails" ref="details">
+        <summary>
+          <DashboardIcon name="device" />{{ text.details
+          }}<span v-if="storageEvent" class="device-caption">{{
+            storageEvent.displayValue
+          }}</span
+          ><DashboardIcon name="next" />
+        </summary>
+        <div class="device-grid">
+          <section
+            v-for="card in cards"
+            :key="card.title"
+            class="general-view__card"
+            :class="`general-view__card--${card.title}`"
+            :aria-labelledby="`${id}-${card.title}`"
+          >
+            <h2 :id="`${id}-${card.title}`">{{ text[card.title] }}</h2>
+            <div class="general-view__rows">
+              <template
+                v-for="[domain, key] in card.entities"
+                :key="`${domain}.${key}`"
+              >
+                <EntityControl
+                  v-if="domain === 'switch'"
+                  :domain="domain"
+                  :entity-key="key"
+                  :confirm-switch="
+                    domain === 'switch' && key === 'storage_switch'
+                  "
+                />
+                <EntityValue
+                  v-else
+                  :domain="domain"
+                  :entity-key="key"
+                  :display="
+                    key === 'battery_cycles' ? calculatedCycles : undefined
+                  "
+                />
+              </template>
+            </div>
+          </section>
+        </div>
+        <EnergySettings
+          v-if="canConfigure"
+          :hass="hass"
+          @start="showGuide(true)"
+        />
+      </details>
+    </template>
   </div>
 </template>
 
 <style>
 .general-view {
+  scroll-margin-top: 130px;
   display: grid;
   min-width: 0;
   gap: 18px;

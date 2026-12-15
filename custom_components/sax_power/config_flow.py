@@ -25,7 +25,7 @@ from homeassistant.const import (
     UnitOfEnergy,
 )
 from homeassistant.core import callback
-from homeassistant.data_entry_flow import AbortFlow
+from homeassistant.data_entry_flow import AbortFlow, section
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import selector
 from homeassistant.helpers.device_registry import format_mac
@@ -61,6 +61,7 @@ from .const import (
     CONF_ECONOMICS_PRIOR_RESULT,
     CONF_ECONOMICS_TARIFF_TYPE,
     CONF_ECONOMICS_TOU_BASE_PRICE,
+    CONF_ENERGY_FLOW,
     CONF_FIXED_TIME_CHARGE_ENABLED,
     CONF_FIXED_TIME_CHARGE_START,
     CONF_GRID_SERVING_PV_FORECAST_SENSOR,
@@ -71,6 +72,7 @@ from .const import (
     CONF_PV_FORECAST_FACTOR,
     CONF_PV_FORECAST_SENSOR,
     CONF_SCAN_INTERVAL,
+    CONF_SETUP_PENDING,
     CONF_SLAVE_ID_BASIC,
     CONF_SLAVE_ID_EXTENDED,
     CONF_TIMED_CHARGE_ENABLED,
@@ -180,23 +182,20 @@ STEP_CONNECTION_SCHEMA = vol.Schema(
     }
 )
 
-# Zweiter, optionaler Schritt der Ersteinrichtung (siehe async_step_grid_charge):
-# Vorbelegung für das zeitgesteuerte Laden (switch.py/time.py). Alle Felder
-# sind optional - wird das Formular ohne Änderungen abgeschickt, gelten die
-# hier hinterlegten Defaults (deaktiviert, Zeitfenster 00:00-00:05). Nur für
-# den allerersten Start eines neuen Eintrags relevant, siehe
-# entity.initial_config_value.
-STEP_GRID_CHARGE_SCHEMA = vol.Schema(
+# REQ-IP-CONFIGURABLE-UI: Die Standardverbindung braucht nur die IP-Adresse.
+STEP_USER_SCHEMA = vol.Schema(
     {
-        vol.Optional(
-            CONF_TIMED_CHARGE_ENABLED, default=DEFAULT_TIMED_CHARGE_ENABLED
-        ): cv.boolean,
-        vol.Optional(
-            CONF_TIMED_CHARGE_START, default=DEFAULT_TIMED_CHARGE_START
-        ): selector.TimeSelector(),
-        vol.Optional(
-            CONF_TIMED_CHARGE_END, default=DEFAULT_TIMED_CHARGE_END
-        ): selector.TimeSelector(),
+        vol.Required(CONF_HOST): cv.string,
+        vol.Required("advanced", default=dict): section(
+            vol.Schema(
+                {
+                    key: value
+                    for key, value in STEP_CONNECTION_SCHEMA.schema.items()
+                    if key != CONF_HOST
+                }
+            ),
+            {"collapsed": True},
+        ),
     }
 )
 
@@ -320,7 +319,6 @@ class SaxPowerConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     _connection_data: dict[str, Any]
-    _grid_charge_data: dict[str, Any]
     _discovered_ip: str | None = None
 
     @staticmethod
@@ -386,7 +384,13 @@ class SaxPowerConfigFlow(ConfigFlow, domain=DOMAIN):
             self._get_reconfigure_entry() if step_id == "reconfigure" else None
         )
 
+        submitted = user_input
         if user_input is not None:
+            if step_id == "user":
+                user_input = {
+                    CONF_HOST: user_input[CONF_HOST],
+                    **user_input["advanced"],
+                }
             host = user_input[CONF_HOST]
             port = user_input[CONF_PORT]
 
@@ -430,16 +434,19 @@ class SaxPowerConfigFlow(ConfigFlow, domain=DOMAIN):
                         else f"{host}:{port}"
                     )
                     updated_data = dict(user_input)
-                    for dashboard_key in (
+                    for key in (
+                        CONF_TIMED_CHARGE_ENABLED,
+                        CONF_TIMED_CHARGE_START,
+                        CONF_TIMED_CHARGE_END,
+                        CONF_ENERGY_FLOW,
+                        CONF_SETUP_PENDING,
                         CONF_VUE_DASHBOARD_VERSION,
                         CONF_VUE_DASHBOARD_DISMISSED_VERSION,
                     ):
-                        # REQ-VUE-DASHBOARD-REPAIR: Bestätigte Bundle-Stände
-                        # überleben einen Wechsel der Verbindungsdaten.
-                        if dashboard_key in reconfigure_entry.data:
-                            updated_data[dashboard_key] = reconfigure_entry.data[
-                                dashboard_key
-                            ]
+                        # REQ-IP-CONFIGURABLE-UI: Verbindungsänderungen
+                        # erhalten Startwerte, Messquellen und Bundle-Marker.
+                        if key in reconfigure_entry.data:
+                            updated_data[key] = reconfigure_entry.data[key]
                     result = self.async_update_and_abort(
                         reconfigure_entry,
                         data=updated_data,
@@ -458,61 +465,34 @@ class SaxPowerConfigFlow(ConfigFlow, domain=DOMAIN):
                             reconfigure_entry.entry_id
                         )
                     return result
-                # Ersteinrichtung: Verbindungsdaten merken und weiter zum
-                # optionalen Netzladung-Schritt, bevor der Eintrag angelegt
-                # wird (siehe async_step_grid_charge).
                 self._connection_data = user_input
-                return await self.async_step_grid_charge()
+                return await self.async_step_finish()
 
-        suggested_values = user_input or (
+        suggested_values = submitted or (
             reconfigure_entry.data
             if reconfigure_entry is not None
             else ({CONF_HOST: self._discovered_ip} if self._discovered_ip else None)
         )
         schema = self.add_suggested_values_to_schema(
-            STEP_CONNECTION_SCHEMA, suggested_values
+            STEP_USER_SCHEMA if step_id == "user" else STEP_CONNECTION_SCHEMA,
+            suggested_values,
         )
         return self.async_show_form(step_id=step_id, data_schema=schema, errors=errors)
-
-    async def async_step_grid_charge(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Optionale Vorbelegung für das zeitgesteuerte Laden (zweiter Schritt
-        der Ersteinrichtung, nur nach erfolgreich validierter Verbindung
-        erreichbar - siehe _async_step_connection).
-
-        Alle Felder sind optional (siehe STEP_GRID_CHARGE_SCHEMA); wird das
-        Formular unverändert abgeschickt, gelten die dort hinterlegten
-        Defaults (deaktiviert, Zeitfenster 00:00-00:05). Die Werte wirken
-        sich nur auf den allerersten Start dieses Eintrags aus - siehe
-        entity.initial_config_value sowie anforderung.yaml,
-        REQ-TIMED-SOC-CHARGE.
-        """
-        self._async_abort_if_configured()
-        if user_input is not None:
-            self._grid_charge_data = user_input
-            return await self.async_step_finish()
-        return self.async_show_form(
-            step_id="grid_charge", data_schema=STEP_GRID_CHARGE_SCHEMA
-        )
 
     async def async_step_finish(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Dritter, abschließender Schritt der Ersteinrichtung: reine
-        Zusammenfassung ohne eigene Eingabefelder (siehe anforderung.yaml,
-        REQ-SETUP-FINISH-SUMMARY). Der Config Entry wird erst hier angelegt,
-        nachdem die Zusammenfassung feststeht - vorher (async_step_grid_charge)
-        existiert er noch nicht, ein zwischenzeitlicher Abbruch des Flows
-        legt also keinen unvollständigen Eintrag an.
-        """
+        """REQ-SETUP-FINISH-SUMMARY: Erst die Bestätigung legt den Eintrag an."""
         self._async_abort_if_configured()
         if user_input is not None:
             return self.async_create_entry(
                 title="SAX Power Home",
                 data={
                     **self._connection_data,
-                    **self._grid_charge_data,
+                    CONF_TIMED_CHARGE_ENABLED: DEFAULT_TIMED_CHARGE_ENABLED,
+                    CONF_TIMED_CHARGE_START: DEFAULT_TIMED_CHARGE_START,
+                    CONF_TIMED_CHARGE_END: DEFAULT_TIMED_CHARGE_END,
+                    CONF_SETUP_PENDING: True,
                     CONF_VUE_DASHBOARD_VERSION: "",
                 },
             )

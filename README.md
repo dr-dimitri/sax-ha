@@ -72,9 +72,19 @@ Home-Assistant-Konfiguration und startest Home Assistant neu.
 
 1. Öffne **Einstellungen → Geräte & Dienste → Integration hinzufügen**.
 2. Suche **SAX Power** und gib die IP-Adresse deines Speichers ein.
-3. Behalte die Standardwerte bei, wenn du am Speicher nichts geändert hast.
-   Die Integration prüft die Verbindung. Du kannst die Netzladung auch später einrichten.
-4. Öffne **SAX Power** in der Seitenleiste. Das Dashboard erscheint automatisch.
+3. Öffne **Erweiterte Verbindungseinstellungen** nur, wenn du andere
+   Verbindungswerte brauchst. Home Assistant prüft die Verbindung. Bestätige
+   die Zusammenfassung mit Firmware, Seriennummer und SunSpec-Status.
+4. Öffne **SAX Power** in der Seitenleiste. Bei einem neuen Speicher führt
+   der Assistent Administratoren durch Energieflüsse, Stromtarif, Netzladung
+   und PV-Prognosen. Änderungen gelten jeweils nach dem Übernehmen.
+   Du kannst Schritte überspringen oder den Assistenten schließen.
+   Die automatische Netzladung ist anfangs ausgeschaltet.
+
+Über **Übersicht → Gerätedetails → Einrichtungsassistent** kannst du den
+Assistenten auch nach einem Update öffnen.
+
+![Erster Schritt im SAX-Dashboard mit der Auswahl für PV und Wallboxen](docs/images/vue-einrichtung-desktop-light-de.png)
 
 <details>
 <summary>Verbindungswerte prüfen oder nachträglich ändern</summary>
@@ -95,14 +105,16 @@ Preis- und Prognosesensoren sowie die Wirtschaftlichkeit.
 
 ## Dashboard
 
-**Wohin fließt der Solarstrom gerade?** Im Beispiel lädt der Speicher mit
-1,82 kW. Gleichzeitig speist das Haus noch 420 W ins Netz ein. In der
-**Übersicht** siehst du beides zusammen mit dem Ladestand und der Ladegrenze.
+**Wohin fließt der Solarstrom gerade?** Im Beispiel liefern zwei
+Wechselrichter zusammen **5,48 kW**. Davon gehen 1,84 kW ins Haus,
+1,82 kW in den Speicher und 1,40 kW zur Wallbox. Die übrigen 420 W
+fließen ins Netz.
 
-![Übersicht mit 63,5 % Ladestand, 1,82 kW Ladeleistung und 420 W Einspeisung](docs/images/vue-allgemein-desktop-light-de.png)
+![Übersicht mit mittigem Speicher und den vier Wegen der PV-Leistung](docs/images/vue-allgemein-desktop-light-de.png)
 
 | Deine Frage | Hier geht es weiter |
 | --- | --- |
+| Wie binde ich Wechselrichter und Wallboxen ein? | **Übersicht** → [Energieflüsse](#energieflüsse) |
 | Wie voll darf der Speicher werden? | **Übersicht** → [Ladegrenze](#ladegrenze) |
 | Wann soll der Speicher aus dem Netz laden? | **Laden** → [Laderegel auswählen](#welche-ladeweise-passt-zu-mir) |
 | Wie viel Strom braucht das Haus nachts? | **Laden** → [Verbrauchsprognose](#verbrauchsprognose) |
@@ -125,6 +137,50 @@ Hier siehst du die englische Oberfläche im dunklen Design.
 </p>
 
 [Alle Ansichten für Desktop und Smartphone ansehen](docs/vue-dashboard-parity.md#dashboard-screenshots)
+
+### Energieflüsse
+
+In **Übersicht → Gerätedetails → Energieflüsse → Bearbeiten** wählst du als
+Administrator die Leistungssensoren aus Home Assistant. Sie müssen die
+momentane Leistung in W, kW oder MW liefern. Energiezähler und Prognosen
+in kWh sind dafür ungeeignet.
+
+1. Wähle unter **PV-Produktion** entweder **Wechselrichter** und füge pro
+   Wechselrichter die AC-Leistung hinzu, oder wähle **PV-Smartmeter** und
+   gib einen Sensor für die gesamte Erzeugung an. Der Netzzähler ist bereits
+   über SAX erfasst.
+2. Füge unter **Wallboxen** je Gerät einen Sensor hinzu. Prüfe während des
+   Ladens, ob der Sensor einen positiven oder negativen Wert liefert, und
+   stelle das **Vorzeichen beim Laden** entsprechend ein.
+3. Aktiviere **Bidirektional** nur für Geräte, die Strom aus dem Fahrzeug
+   zurückliefern können. Wähle **Übernehmen**.
+
+![Zwei Wechselrichter und eine bidirektionale Wallbox in den Gerätedetails](docs/images/vue-messquellen-desktop-light-de.png)
+
+Die Übersicht zeigt nur eingerichtete Zusatzgeräte. Bei mehreren Wallboxen
+siehst du die Nettoleistung. Lädt ein Auto mit 1,1 kW und liefert ein anderes
+3,6 kW zurück, stehen zusammen **2,5 kW** aus den Fahrzeugen zur Verfügung.
+Die Einstellungen ändern nur die Anzeige. SAX steuert die Wallboxen nicht.
+
+**Pfeile und Punkte** zeigen die Richtung. Gelb steht für Solarstrom,
+Blau für Netzbezug, Grün für den Speicher und Violett für die Rückspeisung
+aus einem Fahrzeug. So erkennst du etwa, ob der Speicher aus der PV-Anlage
+oder dem Netz lädt. Bei mehreren gleichzeitigen Quellen und Abnehmern ist
+die Verteilung eine gekennzeichnete Schätzung. Die Messwerte bestimmen die
+Summen, den genauen Weg des Stroms kann man daraus nicht ablesen.
+
+Der **Hausverbrauch** umfasst alle Verbraucher außerhalb der erfassten
+Wallboxen. Ohne PV-Anlage genügen die Werte des Speichers und des Netzes.
+Hast du eine PV-Anlage ohne passenden Sensor, wähle **PV ohne
+Leistungsmessung**. Dann bleibt der Hausverbrauch offen. Auch bei fehlenden
+oder widersprüchlichen Messwerten erscheinen keine berechneten Flüsse.
+
+| Beispiel | Leistung und Richtung |
+| --- | --- |
+| [PV lädt den Speicher](docs/images/vue-allgemein-desktop-light-de.png) | Die PV versorgt Haus, Speicher und Auto. 420 W gehen ins Netz. |
+| [Netz lädt den Speicher](docs/images/vue-netzladung-desktop-light-de.png) | Von 2,75 kW Netzbezug gehen 1,82 kW in den Speicher und 930 W ins Haus. |
+| [Zwei Wallboxen mit Rückspeisung](docs/images/vue-rueckspeisung-desktop-light-de.png) | Nach Verrechnung beider Autos gehen 1,20 kW in den Speicher und 1,30 kW ins Haus. |
+| [Speicher versorgt das Haus](docs/images/vue-abend-glas-desktop-light-de.png) | 530 W kommen aus dem Speicher. Der Netzbezug liegt bei 0 W. |
 
 ### Speicheranzeige und Gerätedetails
 

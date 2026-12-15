@@ -546,7 +546,7 @@ test("compact device views retain readable controls and entities across availabl
             const card = month
               ? control.closest("form")!
               : (control.closest(
-                  ".general-view__card, .charging-view__card, .status-card, .savings-card, .tariff-plan",
+                  ".energy-settings, .general-view__card, .charging-view__card, .status-card, .savings-card, .tariff-plan",
                 ) ?? control.closest("form")!);
             const bounds = card.getBoundingClientRect();
             if (

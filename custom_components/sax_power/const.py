@@ -11,16 +11,14 @@ CONF_SLAVE_ID_EXTENDED = "slave_id_extended"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_METER_POSITIVE_IMPORT = "meter_positive_import"
 
-# Optionale Vorbelegung für das zeitgesteuerte Laden (Zeitfenster + aktiv),
-# abgefragt im zweiten Schritt der Ersteinrichtung (config_flow.py). Wirkt
-# sich nur auf den allerersten Start eines neu eingerichteten Eintrags aus:
-# sobald die zugehörigen Entities (time.py/switch.py) einmal einen echten
-# Zustand über RestoreEntity gespeichert haben, hat dieser stets Vorrang -
-# siehe entity.initial_config_value.
+# REQ-TIMED-SOC-CHARGE: Startwerte für den ersten Start ohne Restore-Zustand.
 CONF_TIMED_CHARGE_START = "timed_charge_start"
 CONF_TIMED_CHARGE_END = "timed_charge_end"
 CONF_TIMED_CHARGE_ENABLED = "timed_charge_enabled"
 
+# REQ-VUE-ENERGY-FLOW: Einstellungen ohne Einfluss auf die Ladefreigabe.
+CONF_ENERGY_FLOW = "energy_flow"
+CONF_SETUP_PENDING = "dashboard_setup_pending"
 # Nur zur Bereinigung alter Installationen (REQ-VUE-DASHBOARD).
 CONF_VUE_DASHBOARD_ENABLED = "vue_dashboard_enabled"
 # REQ-VUE-DASHBOARD-REPAIR: Ein leerer Stand markiert eine neue Aktivierung;

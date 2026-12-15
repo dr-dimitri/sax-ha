@@ -83,6 +83,8 @@ History-Eintrag nach `stromtarif` umgeleitet. Ein ausgeschalteter Hauptschalter
 `GeneralView.vue`, Pfad `allgemein`, Anforderung `REQ-VUE-GENERAL`.
 Die Speicherkarte und die Direktlinks stehen vor den Gerätedetails.
 Die Gerätedetails gruppieren Speicher und Energie sowie System und Betrieb.
+Für Administratoren folgen die Konfiguration der Energieflüsse und der
+Einstieg in den Einrichtungsassistenten (`REQ-VUE-ENERGY-FLOW`).
 Der Kreispfeil rechts oben wechselt Leuchtring, Glasgehäuse und Lichtsegmente.
 Ein Browsertest lädt das Bundle mit geändertem Versionsparameter und prüft
 die Bildauswahl ohne Geräteaktion. Die Komponententests prüfen die Farbgrenzen
@@ -90,6 +92,9 @@ für alle drei Bilder und das Verhalten bei gesperrtem Browserspeicher.
 
 | Bereich | Domain und Schlüssel | Attribute, Grenzen und Sichtbarkeit | Prüfung |
 | --- | --- | --- | --- |
+| Einrichtung | `config_flow.py`, `dashboard_setup_pending` | Im HA-Dialog genügen Host und Bestätigung. Neue Einträge öffnen für Administratoren den Assistenten mit Energieflüssen, Stromtarif, Netzladung und PV-Prognose. Schließen und Fertig verändern keine Ladewerte. | [Config Flow](../tests/test_config_flow.py), [Browser](../frontend/browser/energy-flow.spec.ts) |
+| Messquellen | `sax_power/dashboard/energy_flow/save`, `energy_flow` im Metadatenabo | Je Eintrag eine atomare Auswahl mit Revision. Nur externe Leistungssensoren in W, kW oder MW. Bei fehlenden Leserechten wird die Auswahl vollständig ausgeblendet. | [WebSocket](../tests/test_dashboard_energy_flow.py) |
+| Energieflüsse | `sensor.smartmeter_power`, `sensor.charge_power`, `sensor.discharge_power`, externe PV- und Wallboxsensoren | PV-Smartmeter oder Summe der Wechselrichter. Die Wallboxsumme verrechnet Ladung und Rückspeisung. Hausverbrauch als Restleistung. Fehlende Messungen unterdrücken berechnete Wege, mehrere mögliche Zuordnungen erhalten einen Hinweis. | [Bilanz](../frontend/tests/energy-flow.test.ts), [Browser](../frontend/browser/energy-flow.spec.ts) |
 | Speicherkarte | `sensor.soc`, `sensor.charge_power`, `sensor.discharge_power`, `sensor.smartmeter_power`, `sensor.storage_max_cell_temp`, `number.max_soc` | Richtung und Betrag der Leistung, Ladezustand, Zelltemperatur und bestätigte Ladegrenze mit ausklappbarer Eingabe. | [Allgemein][general-tests], [Browser][browser-tests] |
 | Strompreis | `sensor.economics_current_import_price` | Aktueller Bezugspreis in ct/kWh, Link zum Tarif. | [Browser][browser-tests] |
 | Ladepause | `switch.grid_serving_enabled`, `time.grid_serving_start`, `time.grid_serving_end`, `binary_sensor.grid_serving_active` | Aus oder gespeicherte Zeiten. Nur ein aktiver Sensor zeigt „Jetzt aktiv“. | [Browser][browser-tests] |
@@ -446,9 +451,13 @@ simulierten Home Assistant.
 
 | Ansicht | Desktop, Deutsch, hell | Smartphone, Englisch, dunkel |
 | --- | --- | --- |
+| Assistent beim ersten Start | [Screenshot](images/vue-einrichtung-desktop-light-de.png) | [Screenshot](images/vue-einrichtung-mobile-dark-en.png) |
 | Übersicht | [Screenshot](images/vue-allgemein-desktop-light-de.png) | [Screenshot](images/vue-allgemein-mobile-dark-en.png) |
+| Speicher lädt aus dem Netz | [Screenshot](images/vue-netzladung-desktop-light-de.png) | [Screenshot](images/vue-netzladung-mobile-dark-en.png) |
+| Nettorückspeisung bei zwei Wallboxen | [Screenshot](images/vue-rueckspeisung-desktop-light-de.png) | [Screenshot](images/vue-rueckspeisung-mobile-dark-en.png) |
 | Übersicht am Abend mit Glasgehäuse | [Screenshot](images/vue-abend-glas-desktop-light-de.png) | [Screenshot](images/vue-abend-glas-mobile-dark-en.png) |
 | Gerätedetails | [Screenshot](images/vue-geraetedetails-desktop-light-de.png) | [Screenshot](images/vue-geraetedetails-mobile-dark-en.png) |
+| PV und Wallboxen bearbeiten | [Screenshot](images/vue-messquellen-desktop-light-de.png) | [Screenshot](images/vue-messquellen-mobile-dark-en.png) |
 | Laden bei 530 W – 1,63 kWh im Niedertarif geplant | [Screenshot](images/vue-laden-desktop-light-de.png) | [Screenshot](images/vue-laden-mobile-dark-en.png) |
 | Laden bei 265 W – keine Ladung nötig | [Screenshot](images/vue-laden-ohne-netzladung-desktop-light-de.png) | [Screenshot](images/vue-laden-ohne-netzladung-mobile-dark-en.png) |
 | Verbrauchsprognose | [Screenshot](images/vue-verbrauchsprognose-desktop-light-de.png) | [Screenshot](images/vue-verbrauchsprognose-mobile-dark-en.png) |

@@ -3,17 +3,24 @@
     "step": {
       "user": {
         "title": "SAX Power Home verbinden",
-        "description": "Verbindungsdaten des SAX Power Home (Plus) Speichers über Modbus TCP.",
+        "description": "Gib die IP-Adresse deines Speichers ein. Anschließend prüfen wir die Verbindung über Modbus TCP.",
         "data": {
-          "host": "IP-Adresse",
-          "port": "Port",
-          "slave_id_basic": "Slave-ID (Basic Mode)",
-          "slave_id_extended": "Slave-ID (SunSpec-Modus)",
-          "scan_interval": "Aktualisierungsintervall (Sekunden)",
-          "meter_positive_import": "Positiver Zählerwert bedeutet Netzbezug"
+          "host": "IP-Adresse"
         },
-        "data_description": {
-          "meter_positive_import": "Aktivieren, wenn die SAX-App Netzbezug zeigt und Home Assistant gleichzeitig Einspeisung meldet, etwa bei manchen ADW200-Installationen. Standardmäßig bedeutet ein positiver Zählerwert Einspeisung."
+        "sections": {
+          "advanced": {
+            "name": "Erweiterte Verbindungseinstellungen",
+            "data": {
+              "port": "Port",
+              "slave_id_basic": "Slave-ID (Basic Mode)",
+              "slave_id_extended": "Slave-ID (SunSpec-Modus)",
+              "scan_interval": "Aktualisierungsintervall (Sekunden)",
+              "meter_positive_import": "Positiver Zählerwert bedeutet Netzbezug"
+            },
+            "data_description": {
+              "meter_positive_import": "Aktivieren, wenn die SAX-App Netzbezug zeigt und Home Assistant gleichzeitig Einspeisung meldet, etwa bei manchen ADW200-Installationen. Standardmäßig bedeutet ein positiver Zählerwert Einspeisung."
+            }
+          }
         }
       },
       "reconfigure": {
@@ -31,18 +38,9 @@
           "meter_positive_import": "Aktivieren, wenn die SAX-App Netzbezug zeigt und Home Assistant gleichzeitig Einspeisung meldet, etwa bei manchen ADW200-Installationen. Standardmäßig bedeutet ein positiver Zählerwert Einspeisung."
         }
       },
-      "grid_charge": {
-        "title": "Netzladung (optional)",
-        "description": "Vorbelegung für das zeitgesteuerte Laden - kann später jederzeit über die Entitäten \"Netzladung aktiv\", \"Start\" und \"Ende\" geändert werden. Alle Felder sind optional.",
-        "data": {
-          "timed_charge_enabled": "Netzladung aktiv",
-          "timed_charge_start": "Start",
-          "timed_charge_end": "Ende"
-        }
-      },
       "finish": {
-        "title": "Einrichtung abgeschlossen",
-        "description": "Firmware: {firmware}\nSeriennummer: {serial_number}\nSunSpec-Modus: {sunspec_status}\n\n{entity_count} Entities wurden angelegt.\n\nDas Dashboard SAX Power wird als integraler Bestandteil der Integration automatisch in der Seitenleiste angelegt.\n\nPreisoptimiertes Laden ist bewusst nicht Teil der Ersteinrichtung und lässt sich jederzeit über \"Konfigurieren\" bei dieser Integration einrichten."
+        "title": "Speicher erkannt",
+        "description": "Firmware: {firmware}\nSeriennummer: {serial_number}\nSunSpec-Modus: {sunspec_status}\n\nNach der Bestätigung legt Home Assistant {entity_count} Entitäten an. Öffne anschließend **SAX Power** in der Seitenleiste. Der Assistent führt dich durch Energieflüsse, Stromtarif, Netzladung und Prognosen."
       }
     },
     "flow_title": "SAX Power Home ({host})",

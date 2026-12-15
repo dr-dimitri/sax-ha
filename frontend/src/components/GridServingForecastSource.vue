@@ -245,6 +245,9 @@ watch(
     if (source !== previous && dashboard?.ready.value) refresh();
   },
 );
+defineExpose({
+  busy: computed(() => editing.value || pending.value === "saving"),
+});
 </script>
 
 <template>

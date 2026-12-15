@@ -1020,8 +1020,7 @@ async def test_live_grid_serving_switches_sunspec_mode_both_directions(
 async def test_live_grid_charge_seeded_from_config_entry_on_first_setup(
     hass, socket_enabled
 ) -> None:
-    """Werte aus dem optionalen zweiten Ersteinrichtungs-Schritt
-    (config_flow.async_step_grid_charge) müssen beim allerersten Start eines
+    """Individuelle Vorgaben älterer Einträge müssen beim ersten Start eines
     neu eingerichteten Eintrags die "Netzladung Start"/"Netzladung
     Ende"/"Netzladung aktiv"-Entities vorbelegen, siehe
     entity.initial_config_value."""
@@ -1092,9 +1091,7 @@ async def test_live_grid_charge_falls_back_to_hard_defaults_without_config_entry
                 "slave_id_basic": SLAVE_ID_BASIC,
                 "slave_id_extended": SLAVE_ID_EXTENDED,
                 "scan_interval": 3600,
-                # Bewusst keine timed_charge_*-Schlüssel - simuliert einen
-                # Eintrag, der vor Einführung des zweiten Ersteinrichtungs-
-                # Schritts angelegt wurde.
+                # Eintrag ohne individuelle Vorgaben für die Netzladung.
             },
         )
         entry.add_to_hass(hass)

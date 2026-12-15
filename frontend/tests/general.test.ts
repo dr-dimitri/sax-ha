@@ -177,8 +177,8 @@ async function mount(
       for (const callback of listeners.get("disconnected") ?? []) callback();
       await flush();
     },
-    async emit(items = metadata) {
-      emitMetadata({ entities: items });
+    async emit(items = metadata, energy?: DashboardMetadata["energy_flow"]) {
+      emitMetadata({ entities: items, energy_flow: energy });
       await flush();
     },
     async update(key: string, value: string, unit?: string) {
@@ -739,6 +739,23 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
     );
   });
 
+  it("offers source editing and setup without empty device details", async () => {
+    const { root, emit } = await mount({ keys: [] });
+    await emit([], {
+      can_edit: true,
+      revision: 1,
+      setup_pending: false,
+      sources: { pv_mode: "none", pv: [], wallboxes: [] },
+    });
+    expect(
+      root.querySelector(".device-details, .general-view__status"),
+    ).toBeNull();
+    expect(root.querySelector(".energy-edit")?.textContent).toBe("Bearbeiten");
+    expect(root.querySelector(".setup-start")?.textContent).toBe(
+      "Einrichtungsassistent",
+    );
+  });
+
   it("distinguishes loading from an empty metadata result", async () => {
     const { root, emit } = await mount({ keys: [], deferMetadata: true });
     expect(root.querySelector('[role="status"]')?.textContent).toBe(
@@ -748,6 +765,32 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
     expect(root.querySelector('[role="status"]')?.textContent).toBe(
       "Für diese Ansicht sind keine Entitäten verfügbar.",
     );
+  });
+
+  it("closes the limit only on a successful submission and keeps the last HA reading", async () => {
+    const { root, callService, update } = await mount({ keys: ["max_soc"] });
+    const editor = root.querySelector<HTMLDetailsElement>(".storage-limit")!;
+    editor.open = true;
+    await update("max_soc", "70");
+    expect(editor.open).toBe(true);
+    const input = editor.querySelector("input")!;
+    const submit = editor.querySelector<HTMLButtonElement>(
+      'button[type="submit"]',
+    )!;
+    input.value = "101";
+    input.dispatchEvent(new Event("input"));
+    submit.click();
+    await flush();
+    expect(editor.open).toBe(true);
+    expect(callService).not.toHaveBeenCalled();
+    input.value = "85";
+    input.dispatchEvent(new Event("input"));
+    submit.click();
+    await flush();
+    expect(editor.open).toBe(false);
+    expect(editor.querySelector("summary")?.textContent).toContain("70 %");
+    await update("max_soc", "85");
+    expect(editor.querySelector("summary")?.textContent).toContain("85 %");
   });
 
   it("uses live HA formatting, enum state, calendar date and renamed entity IDs", async () => {

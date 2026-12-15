@@ -21,6 +21,7 @@ const props = defineProps<{
   monthTile?: boolean;
   timeUnit?: boolean;
 }>();
+const emit = defineEmits<{ applied: [] }>();
 
 const dashboard = inject(SAX_DASHBOARD_KEY);
 const entity = computed(() => dashboard?.entity(props.domain, props.entityKey));
@@ -161,11 +162,12 @@ async function submitDraft(): Promise<void> {
     (props.domain !== "number" && props.domain !== "time")
   )
     return;
-  await dashboard.perform(
+  const applied = await dashboard.perform(
     props.domain,
     props.entityKey,
     props.domain === "time" && draft.value ? `${draft.value}:00` : draft.value,
   );
+  if (applied) emit("applied");
 }
 
 function cancelConfirmation(): void {

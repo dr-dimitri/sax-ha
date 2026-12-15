@@ -390,6 +390,33 @@ test("native partial drafts survive invalid Apply and cancellation restores conf
   }
 });
 
+test("the charge limit stays open on failure and collapses after a successful retry", async ({
+  page,
+}) => {
+  const limit = page.locator("sax-power-vue-panel .storage-limit");
+  const summary = limit.locator("summary");
+  const input = limit.getByRole("spinbutton");
+  const apply = limit.locator('button[type="submit"]');
+  await summary.click();
+  await input.fill("85");
+  await page.locator("#hold-action").click();
+  await page.locator("#failure").click();
+  await apply.click();
+  await expect(limit.getByRole("status")).toBeVisible();
+  await expect(apply).toBeDisabled();
+  await apply.evaluate((button: HTMLButtonElement) => button.click());
+  await expect(page.locator("#actions")).toContainText("1: number.set_value");
+  await page.locator("#release-action").click();
+  await expect(limit.getByRole("alert")).toBeVisible();
+  await expect(input).toHaveValue("85");
+  await expect(summary).toContainText("80 %");
+  await input.press("Enter");
+  await expect(limit).not.toHaveAttribute("open");
+  await expect(summary).toContainText("85 %");
+  await expect(summary).toBeFocused();
+  await expect(page.locator("#actions")).toContainText("2: number.set_value");
+});
+
 test("max SOC and solar forecast threshold remain usable with keyboard entry", async ({
   page,
 }) => {
@@ -415,6 +442,12 @@ test("max SOC and solar forecast threshold remain usable with keyboard entry", a
     await expect(page.locator("#actions")).toHaveText(
       `${index + 1}: number.set_value ${JSON.stringify({ value: Number(value), entity_id: `number.demo_${key}` })}`,
     );
+    if (path === "allgemein") {
+      await expect(input).toBeHidden();
+      const summary = panel.locator(".storage-limit summary");
+      await expect(summary).toContainText("75 %");
+      await summary.click();
+    }
     await expect(input).toBeEnabled();
     await expect(input).toHaveValue(value!);
   }

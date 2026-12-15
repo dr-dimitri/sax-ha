@@ -24,6 +24,7 @@ const text = computed(() =>
         energy: "Speicher und Energie",
         device: "System und Betrieb",
         details: "Gerätedetails",
+        setup: "Einrichtungsassistent",
         batteryCycles: "Ladezyklen",
         calculated: "Errechnet",
         loading: "Die Entitäten werden geladen …",
@@ -33,6 +34,7 @@ const text = computed(() =>
         energy: "Battery and energy",
         device: "System and operation",
         details: "Device details",
+        setup: "Setup assistant",
         batteryCycles: "Battery cycles",
         calculated: "Calculated",
         loading: "Loading entities …",
@@ -128,7 +130,7 @@ const cards = computed(() =>
     .filter((card) => card.entities.length),
 );
 const canConfigure = computed(() => dashboard?.energy.value?.can_edit);
-const hasDetails = computed(() => cards.value.length > 0 || canConfigure.value);
+const settings = ref<InstanceType<typeof EnergySettings>>();
 const guided = ref(false);
 const view = ref<HTMLElement>();
 watch(
@@ -145,7 +147,7 @@ function showGuide(show: boolean) {
       ?.querySelector<HTMLElement>(
         show
           ? ".guide-head h2"
-          : ".storage-soc summary, .device-details summary",
+          : ".storage-soc summary, .energy-edit, .device-details summary",
       )
       ?.focus();
     view.value?.scrollIntoView?.({ block: "start" });
@@ -165,7 +167,8 @@ const storageEvent = computed(() =>
 );
 const hasEntities = computed(
   () =>
-    hasDetails.value ||
+    canConfigure.value ||
+    cards.value.length > 0 ||
     [
       "soc",
       "storage_max_cell_temp",
@@ -211,7 +214,12 @@ const hasEntities = computed(
         :base-path="basePath"
         @navigate="(event, target) => emit('navigate', event, target)"
       />
-      <details class="device-details sax-card" v-if="hasDetails" ref="details">
+      <EnergySettings v-if="canConfigure" ref="settings" :hass="hass" />
+      <details
+        class="device-details sax-card"
+        v-if="cards.length"
+        ref="details"
+      >
         <summary>
           <DashboardIcon name="device" />{{ text.details
           }}<span v-if="storageEvent" class="device-caption">{{
@@ -253,12 +261,15 @@ const hasEntities = computed(
             </div>
           </section>
         </div>
-        <EnergySettings
-          v-if="canConfigure"
-          :hass="hass"
-          @start="showGuide(true)"
-        />
       </details>
+      <button
+        v-if="canConfigure && !settings?.editing"
+        class="setup-start"
+        type="button"
+        @click="showGuide(true)"
+      >
+        {{ text.setup }}<DashboardIcon name="next" />
+      </button>
     </template>
   </div>
 </template>
@@ -268,10 +279,28 @@ const hasEntities = computed(
   scroll-margin-top: 130px;
   display: grid;
   min-width: 0;
-  gap: 18px;
+  gap: 12px;
 }
 .device-details {
   min-width: 0;
+}
+.setup-start {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--sax-green);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+.setup-start:hover {
+  background: var(--sax-surface);
 }
 .device-details summary {
   min-height: 64px;
@@ -329,9 +358,6 @@ const hasEntities = computed(
   }
 }
 @container sax-content (max-width:679px) {
-  .general-view {
-    gap: 12px;
-  }
   .device-details summary {
     min-height: 58px;
     padding: 10px 14px;

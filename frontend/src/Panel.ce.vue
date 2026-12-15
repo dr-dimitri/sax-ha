@@ -423,6 +423,9 @@ main {
   margin: 0 auto;
   padding: 22px 24px 36px;
 }
+main:has(.setup-start) {
+  padding-bottom: 16px;
+}
 .section {
   container: sax-content / inline-size;
   overflow-wrap: anywhere;

@@ -51,15 +51,21 @@ test("all battery images share live routes, with net EV supply and reduced motio
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("device details validate sources, preserve drafts and hide unconfigured nodes", async ({
+test("the overview validates sources above the closed device details and preserves drafts", async ({
   page,
-}) => {
+}, info) => {
+  if (info.project.name.startsWith("mobile"))
+    await page.setViewportSize({ width: 320, height: 844 });
   await page.goto("/sax-power-vue/allgemein?no-pv");
   const panel = page.locator("sax-power-vue-panel");
   await expect(panel.locator("[data-flow='grid-battery']")).toHaveCount(1);
   await expect(panel.locator(".energy-pv,.energy-ev")).toHaveCount(0);
-  await panel.locator(".device-details summary").click();
-  await panel.locator(".energy-edit").click();
+  const settings = panel.locator(".general-view > .energy-settings");
+  await expect(settings.locator("+ .device-details:not([open])")).toBeVisible();
+  await expect(settings.getByRole("button")).toHaveCount(1);
+  await expect(panel.locator(".device-details + .setup-start")).toBeVisible();
+  await settings.locator(".energy-edit").click();
+  await expect(panel.locator(".setup-start")).toBeHidden();
   await panel.locator("[name=pv_mode]").selectOption("inverters");
   await panel.locator("[name=pv_0]").selectOption("sensor.solar_east");
   await panel.locator(".energy-add-pv").click();
@@ -85,6 +91,8 @@ test("device details validate sources, preserve drafts and hide unconfigured nod
   await expect(panel.locator(".energy-ev")).toContainText("1,10 kW");
   await expect(panel.locator(".energy-pv")).toContainText("5,48 kW");
   await expect(panel.locator(".energy-home")).toContainText("7,51 kW");
+  await expect(panel.locator(".setup-start")).toBeVisible();
+  await expect(panel.locator(".device-details")).not.toHaveAttribute("open");
   await panel.locator(".energy-edit").click();
   await panel.locator("[name=pv_mode]").selectOption("meter");
   await expect(panel.locator("[name=pv_1]")).toHaveCount(0);
@@ -120,8 +128,7 @@ test("first setup can be completed and reopened without enabling charging", asyn
   await next.click();
   await expect(panel.locator(".overview")).toBeVisible();
   await expect(page.locator("#actions")).toContainText('"sources":null');
-  await panel.locator(".device-details summary").click();
-  await panel.locator(".energy-start").click();
+  await panel.locator(".setup-start").click();
   await expect(panel.locator(".setup-guide")).toBeVisible();
   await panel.locator(".guide-close").click();
   await expect(panel.locator(".overview")).toBeVisible();
@@ -153,5 +160,7 @@ test("read-only users see the diagram without the admin assistant or editor", as
   const panel = page.locator("sax-power-vue-panel");
   await expect(panel.locator(".energy-diagram")).toBeVisible();
   await panel.locator(".device-details summary").click();
-  await expect(panel.locator(".setup-guide,.energy-settings")).toHaveCount(0);
+  await expect(
+    panel.locator(".setup-guide,.setup-start,.energy-settings"),
+  ).toHaveCount(0);
 });

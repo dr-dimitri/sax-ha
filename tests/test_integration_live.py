@@ -559,7 +559,6 @@ async def test_live_modbus_end_to_end(hass, socket_enabled) -> None:
             blocking=True,
         )
         await hass.async_block_till_done()
-        await asyncio.sleep(0.2)
         assert coordinator.max_soc_clamped is True
         assert coordinator.sun_charge_active is True
 
@@ -599,7 +598,6 @@ async def test_live_modbus_end_to_end(hass, socket_enabled) -> None:
             {"device_id": device_id, "power": -1500},
             blocking=True,
         )
-        await asyncio.sleep(0.2)
 
         assert coordinator.grid_charge_active is True
 
@@ -789,7 +787,6 @@ async def test_live_timed_charge_writes_setpoint_when_in_window(
 
             assert hass.states.get(enabled_id).state == "on"
             assert coordinator.sun_charge_active is True
-            await asyncio.sleep(0.2)
 
             verify_client = AsyncModbusTcpClient(host="127.0.0.1", port=TEST_PORT + 2)
             await verify_client.connect()
@@ -952,7 +949,6 @@ async def test_live_grid_serving_switches_sunspec_mode_both_directions(
                 coordinator._high_last_read = float("-inf")
                 await coordinator.async_refresh()
                 await hass.async_block_till_done()
-                await asyncio.sleep(0.2)
 
                 assert hass.states.get(active_text_id).state == "Aktiv"
                 assert hass.states.get(control_mode_text_id).state == (
@@ -1183,7 +1179,6 @@ async def test_live_price_charge_writes_setpoint_in_cheapest_hour(
 
             assert hass.states.get(enabled_id).state == "on"
             assert coordinator.sun_charge_active is True
-            await asyncio.sleep(0.2)
 
             verify_client = AsyncModbusTcpClient(host="127.0.0.1", port=TEST_PORT + 5)
             await verify_client.connect()

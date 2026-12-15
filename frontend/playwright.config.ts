@@ -9,23 +9,16 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:5190",
     screenshot: "only-on-failure",
-    trace: "retain-on-failure",
+    // REQ-VUE-PARITY: keep the DOM trace and the failure screenshot without
+    // continuously capturing frames in every successful browser session.
+    trace: { mode: "retain-on-failure", screenshots: false },
   },
   projects: [
+    // REQ-VUE-PARITY: Chromium covers every scenario. Add WebKit for native
+    // input, browser APIs and engine-specific layout regressions.
     {
       name: "webkit-light-de",
-      testMatch: [
-        "energy-flow.spec.ts",
-        "consumption.spec.ts",
-        "pv-forecast.spec.ts",
-        "tariff-comparison.spec.ts",
-        "tariff-editor.spec.ts",
-        "fixed-time-charging.spec.ts",
-        "all-low-tariffs.spec.ts",
-        "charging-rule.spec.ts",
-        "time-window.spec.ts",
-        "number-input.spec.ts",
-      ],
+      grep: /@webkit\b/,
       use: {
         ...devices["Desktop Safari"],
         locale: "de-DE",
@@ -34,21 +27,15 @@ export default defineConfig({
     },
     {
       name: "webkit-light-en",
-      testMatch: [
-        "consumption.spec.ts",
-        "pv-forecast.spec.ts",
-        "tariff-comparison.spec.ts",
-        "number-input.spec.ts",
-        "fixed-time-charging.spec.ts",
-        "all-low-tariffs.spec.ts",
-        "charging-rule.spec.ts",
-      ],
+      grep: /@webkit-both\b/,
       use: {
         ...devices["Desktop Safari"],
         locale: "en-GB",
         viewport: { width: 1440, height: 1000 },
       },
     },
+    // Default pair: German desktop and English mobile. State-only cases
+    // run once, and @matrix also checks the two other size/theme pairs.
     {
       name: "desktop-light-de",
       use: {
@@ -58,6 +45,7 @@ export default defineConfig({
     },
     {
       name: "desktop-dark-en",
+      grep: /@matrix\b/,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 1000 },
@@ -65,10 +53,12 @@ export default defineConfig({
     },
     {
       name: "mobile-light-de",
+      grep: /@matrix\b/,
       use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } },
     },
     {
       name: "mobile-dark-en",
+      grepInvert: /@logic\b/,
       use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 } },
     },
   ],

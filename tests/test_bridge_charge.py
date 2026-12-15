@@ -505,11 +505,27 @@ def test_window_is_clipped_at_now_and_pv_start() -> None:
     assert plan.target_soc == pytest.approx(42)
 
 
-def test_zero_usable_capacity_never_produces_charge() -> None:
-    plan = _plan(soc=10, min_soc=10, max_soc=10)
-    assert plan.status == BridgeChargeStatus.INSUFFICIENT
-    assert plan.start is None
-    assert plan.missing_energy_wh == 4000
+@pytest.mark.parametrize(
+    ("soc", "buffer", "minimum_wh", "missing_wh"),
+    [(10, 0, 1000, 4000), (25, 25, 0, 4000), (95, 25, 500, 0)],
+)
+def test_zero_usable_capacity_never_produces_charge(
+    soc: int, buffer: int, minimum_wh: int, missing_wh: int
+) -> None:
+    """REQ-BRIDGE-CHARGE: identical limits leave no room at any charge power."""
+    plan = _plan(
+        soc=soc,
+        min_soc=10,
+        max_soc=10,
+        soc_buffer=buffer,
+        minimum_charge_energy_wh=minimum_wh,
+    )
+    assert plan.status == (
+        BridgeChargeStatus.INSUFFICIENT if missing_wh else BridgeChargeStatus.NOT_NEEDED
+    )
+    assert plan.start is None and plan.end is None
+    assert plan.charge_energy_wh == 0
+    assert plan.missing_energy_wh == missing_wh
 
 
 def test_adjacent_equal_price_segments_allow_continuous_charge() -> None:
@@ -654,7 +670,7 @@ def test_invalid_window_inputs_are_unavailable(windows: Any) -> None:
 @pytest.mark.parametrize("discharge", [100, 500, 3000])
 @pytest.mark.parametrize("power", [100, 2000, 7000])
 @pytest.mark.parametrize("soc", [10, 25, 95])
-@pytest.mark.parametrize("max_soc", [10, 20, 80])
+@pytest.mark.parametrize("max_soc", [20, 80])
 @pytest.mark.parametrize(("soc_buffer", "minimum_wh"), [(0, 1000), (25, 0), (25, 500)])
 def test_charge_obeys_physical_energy_balance(
     discharge: float,

@@ -4707,7 +4707,9 @@ requirement_vue_parity:
     Komponenten- und Produktionsmodultests prüfen die reaktive Oberfläche.
     Chromium-Browsertests verwenden das tatsächlich ausgelieferte Bundle
     mit simuliertem HA-Kontext auf Desktop und Smartphone in hellem/deutschem
-    sowie dunklem/englischem Design. Sie prüfen alle Tabs, Navigation und
+    sowie dunklem/englischem Design. Alle vier Kombinationen prüfen die
+    acht Seiten und die Größe der Bedienflächen. Sprach- und layoutunabhängige
+    Abläufe benötigen nur einen Chromium-Lauf. Die Tests prüfen Navigation und
     Zurück, Reload, Bedienung, Fokus, zugängliche Namen, Wertebestätigung,
     Fehler und Reconnect. Screenshots und Fehlertraces werden als CI-Artefakte
     bereitgestellt; Beispieldaten sind als solche gekennzeichnet.
@@ -4737,6 +4739,8 @@ requirement_vue_parity:
     CI führt Python-, Ruff-/Black-, Frontend-Typ-/Format-, Komponenten-,
     Browser- und Buildprüfungen sowie HACS und hassfest aus. Der Build aus
     dem Lockfile muss den eingecheckten Integrationsassets entsprechen.
+    Die versionsunabhängigen Prüfungen von Ruff, Black und PR-Metadaten
+    laufen einmal im Job „quality“.
     Snapshot-Pakete verwenden die Assets des exakt geprüften Commits.
     Paket-, Browser-, Protokoll- und Hardwareprüfungen werden in der
     Abnahmedokumentation voneinander unterschieden.

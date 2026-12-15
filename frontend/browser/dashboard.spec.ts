@@ -266,7 +266,7 @@ test("overview links use confirmed values and keep the selected section on subpa
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("charging and tariff share one pending automation change without a second write", async ({
+test("charging and tariff share one pending automation change without a second write @logic", async ({
   page,
 }) => {
   const panel = page.locator("sax-power-vue-panel");
@@ -325,7 +325,7 @@ test("device information shows the reported capacity and live availability", asy
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("device information ends with calibration following discharged energy", async ({
+test("device information ends with calibration and its localized date after discharged energy", async ({
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
@@ -337,9 +337,19 @@ test("device information ends with calibration following discharged energy", asy
   );
   await expect(rows).toHaveCount(5);
   await expect(rows.nth(3)).toContainText(/Zellkalibrierung|calibration/i);
+  const next = rows.nth(4);
+  await expect(next.locator(".entity-value__name")).toHaveText(
+    english ? "Next cell calibration" : "Nächste Zellkalibrierung",
+  );
+  const expectedDate = new Intl.DateTimeFormat(english ? "en-GB" : "de-DE", {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  }).format(new Date("2026-09-14T00:00:00Z"));
+  await expect(next.locator(".entity-value__state")).toHaveText(expectedDate);
+  await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("compact device views retain readable controls and entities across available panel widths", async ({
+test("compact device views retain readable controls and entities across available panel widths @matrix", async ({
   page,
 }, testInfo) => {
   const panel = page.locator("sax-power-vue-panel");
@@ -686,7 +696,7 @@ test("compact device views retain readable controls and entities across availabl
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("storage requires confirmation in both directions and cancellation keeps the HA state", async ({
+test("storage requires confirmation in both directions and cancellation keeps the HA state @matrix", async ({
   page,
 }, testInfo) => {
   const panel = page.locator("sax-power-vue-panel");
@@ -781,7 +791,7 @@ test("storage requires confirmation in both directions and cancellation keeps th
   }
 });
 
-test("one dashboard with five main tabs and three subpages, local assets and responsive screenshots", async ({
+test("one dashboard with five main tabs and three subpages, local assets and responsive screenshots @matrix", async ({
   page,
 }, testInfo) => {
   const panel = page.locator("sax-power-vue-panel");
@@ -827,6 +837,7 @@ test("one dashboard with five main tabs and three subpages, local assets and res
     );
     await expect(panel.locator(".placeholder")).toHaveCount(0);
     if (tab.path === "stromtarif") {
+      await expect(panel.locator(".electricity-master input")).toHaveCount(0);
       await panel.locator(".electricity-price-details > summary").click();
       await expect(
         panel.locator(".electricity-price-details .tariff-price-chart svg"),
@@ -1171,7 +1182,7 @@ test("confirmed shared values, errors, reconnect and unavailable controls", asyn
   );
 });
 
-test("tariff months, grid-serving overnight window and guided negative price settings use their matching controls", async ({
+test("tariff months, grid-serving overnight window and guided negative price settings use their matching controls @matrix", async ({
   page,
 }, testInfo) => {
   const panel = page.locator("sax-power-vue-panel");
@@ -1281,7 +1292,7 @@ test("tariff months, grid-serving overnight window and guided negative price set
 });
 
 // REQ-VUE-PARITY: quarter groups keep arbitrary confirmed month selections readable.
-test("compact month summaries retain gaps, whole-tile controls and errors when collapsed", async ({
+test("compact month summaries retain gaps, whole-tile controls and errors when collapsed @matrix", async ({
   page,
 }, testInfo) => {
   const panel = page.locator("sax-power-vue-panel");
@@ -1520,39 +1531,6 @@ test("grid-serving time window supports dragging, keyboard and atomic submission
   });
 });
 
-test("failed time-window submission preserves both confirmed values and can be retried", async ({
-  page,
-}) => {
-  const panel = page.locator("sax-power-vue-panel");
-  await openPause(panel);
-  await panel.locator(".pause-edit").click();
-  const window = panel.locator(".time-window-control");
-  const inputs = window.locator("input[type=text]");
-  const confirmed = window.locator(".time-window-control__confirmed");
-  const apply = window.locator("button[type=submit]");
-  await page.locator("#failure").click();
-  await inputs.nth(0).fill("10:00");
-  await inputs.nth(1).fill("15:00");
-  await apply.click();
-  await expect(window.getByRole("alert")).toBeVisible();
-  await expect(confirmed).toContainText("22:00");
-  await expect(confirmed).toContainText("06:00");
-  await expect(inputs.nth(0)).toHaveValue("10:00");
-  await expect(inputs.nth(1)).toHaveValue("15:00");
-  await apply.click();
-  await expect(confirmed).toContainText("10:00");
-  await expect(confirmed).toContainText("15:00");
-  await expect(window.getByRole("alert")).toHaveCount(0);
-  await expect(page.locator("#actions")).toContainText(
-    "2: sax_power.set_grid_serving_window",
-  );
-  await page.locator("#unavailable").click();
-  await expect(inputs.nth(0)).toBeDisabled();
-  await expect(inputs.nth(1)).toBeDisabled();
-  for (const marker of await window.getByRole("slider").all())
-    await expect(marker).toBeDisabled();
-});
-
 test("one inclusive date selection drives signed chart and accessible table", async ({
   page,
 }, testInfo) => {
@@ -1611,7 +1589,7 @@ test("one inclusive date selection drives signed chart and accessible table", as
 });
 
 for (const legacyPath of ["ladeautomatik", "dynamisches-laden"]) {
-  test(`old ${legacyPath} deep link redirects to electricity tariff and preserves history without activation`, async ({
+  test(`old ${legacyPath} deep link redirects to electricity tariff and preserves history without activation @logic`, async ({
     page,
   }) => {
     const panel = page.locator("sax-power-vue-panel");
@@ -1638,27 +1616,6 @@ for (const legacyPath of ["ladeautomatik", "dynamisches-laden"]) {
   });
 }
 
-test("next cell calibration displays only the calendar date in the HA language", async ({
-  page,
-}, testInfo) => {
-  const english = testInfo.project.name.endsWith("en");
-  const row = page.locator("sax-power-vue-panel .entity-value").filter({
-    has: page.getByText(
-      english ? "Next cell calibration" : "Nächste Zellkalibrierung",
-      { exact: true },
-    ),
-  });
-  const expectedDate = new Intl.DateTimeFormat(english ? "en-GB" : "de-DE", {
-    dateStyle: "medium",
-    timeZone: "UTC",
-  }).format(new Date("2026-09-14T00:00:00Z"));
-  await expect(row.locator(".entity-value__state")).toHaveText(expectedDate);
-  await expect(row.locator(".entity-value__state")).not.toContainText(
-    /\d{1,2}:\d{2}/,
-  );
-  await expect(page.locator("#actions")).toHaveText("Keine Aktion");
-});
-
 test("keyboard navigation, deep links, reload and browser history", async ({
   page,
 }) => {
@@ -1683,62 +1640,6 @@ test("keyboard navigation, deep links, reload and browser history", async ({
 });
 
 // REQ-VUE-ELECTRICITY-TARIFF: compact chart and explicit persisted settings.
-test("electricity tariff saves compact prices and keeps all editor fields usable down to 320px", async ({
-  page,
-}, testInfo) => {
-  const en = testInfo.project.name.endsWith("en");
-  const panel = page.locator("sax-power-vue-panel");
-  await panel.locator("nav a[href='/sax-power-vue/stromtarif']").click();
-  await panel.locator(".electricity-price-details > summary").click();
-  await expect(panel.locator(".tariff-price-chart svg")).toBeVisible();
-  await expect(panel.locator(".electricity-master input")).toHaveCount(0);
-  await page.setViewportSize({ width: 320, height: 844 });
-  const editButton = panel.locator(
-    ".tariff-plan header .editor-actions > button:first-child",
-  );
-  expect((await editButton.boundingBox())?.height).toBeLessThanOrEqual(48);
-  const price = panel.locator(".tariff-plan");
-  await expect(price.locator("form")).toHaveCount(0);
-  await price
-    .getByRole("button", { name: en ? "Edit" : "Bearbeiten", exact: true })
-    .click();
-  await page.setViewportSize({ width: 320, height: 844 });
-  const fields = price.locator("input:visible,select:visible");
-  for (const input of await fields.all()) {
-    const box = await input.boundingBox();
-    expect(box?.x).toBeGreaterThanOrEqual(0);
-    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(320);
-    expect(box?.width).toBeGreaterThanOrEqual(150);
-  }
-  await price.locator('input[name="base_price"]').fill(en ? "34.25" : "34,25");
-  await price
-    .locator("form")
-    .getByRole("button", { name: en ? "Apply" : "Übernehmen", exact: true })
-    .click();
-  await expect(price.locator("form")).toHaveCount(0);
-  await expect(panel.locator(".electricity-current-price")).toContainText(
-    en ? "34.25" : "34,25",
-  );
-  await expect(page.locator("#actions")).toContainText(
-    '"base_price_ct_kwh":34.25',
-  );
-  await price
-    .getByRole("button", { name: en ? "Edit" : "Bearbeiten", exact: true })
-    .click();
-  await price.locator('input[name="base_price"]').fill("99");
-  await price
-    .getByRole("button", { name: en ? "Cancel" : "Abbrechen", exact: true })
-    .last()
-    .click();
-  await expect(panel.locator(".electricity-current-price")).toContainText(
-    en ? "34.25" : "34,25",
-  );
-  expect(
-    await panel.evaluate(
-      (element) => element.scrollWidth <= element.clientWidth + 1,
-    ),
-  ).toBe(true);
-});
 test("electricity tariff explicitly selects dynamic and uses one central automation switch", async ({
   page,
 }, testInfo) => {

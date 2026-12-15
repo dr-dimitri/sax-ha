@@ -259,7 +259,7 @@ test("table and chart compare first and later years for fixed and time-of-use ta
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("PDF export prints tariff details and both annual cost charts with chart view collapsed", async ({
+test("PDF export prints tariff details and both annual cost charts with chart view collapsed @webkit", async ({
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
@@ -358,7 +358,7 @@ test("PDF export prints tariff details and both annual cost charts with chart vi
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("window drafts survive navigation and reload until resetting clears the tariffs", async ({
+test("window drafts survive navigation and reload until resetting clears the tariffs @webkit-both", async ({
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
@@ -465,7 +465,7 @@ test("window drafts survive navigation and reload until resetting clears the tar
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("the tariff limit stays at four after reload and frees a slot on removal", async ({
+test("the tariff limit stays at four after reload and frees a slot on removal @logic", async ({
   page,
 }, testInfo) => {
   const copy = labels[testInfo.project.name.endsWith("en") ? "en" : "de"];
@@ -493,7 +493,7 @@ test("the tariff limit stays at four after reload and frees a slot on removal", 
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("device storage acknowledges only the latest draft after a delayed write, retry and reconnect", async ({
+test("device storage acknowledges only the latest draft after a delayed write, retry and reconnect @logic", async ({
   page,
 }, testInfo) => {
   const copy = labels[testInfo.project.name.endsWith("en") ? "en" : "de"];
@@ -541,7 +541,7 @@ test("device storage acknowledges only the latest draft after a delayed write, r
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("leaving the panel during a save persists the last edit with the acknowledged revision", async ({
+test("leaving the panel during a save persists the last edit with the acknowledged revision @logic", async ({
   page,
 }, testInfo) => {
   const copy = labels[testInfo.project.name.endsWith("en") ? "en" : "de"];
@@ -564,7 +564,7 @@ test("leaving the panel during a save persists the last edit with the acknowledg
   await expect(panel.getByLabel(labels.de.consumption)).toHaveValue("3500");
 });
 
-test("a storage conflict lets the user keep the draft or load the newer tariffs", async ({
+test("a storage conflict lets the user keep the draft or load the newer tariffs @logic", async ({
   page,
 }, testInfo) => {
   const copy = labels[testInfo.project.name.endsWith("en") ? "en" : "de"];

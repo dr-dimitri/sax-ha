@@ -1162,7 +1162,6 @@ async def test_price_charge_writes_setpoint_when_plan_says_charge(hass) -> None:
         await coordinator._async_enforce_grid_charge(
             {"ic_max_power_reference": 4600, "soc": 50}
         )
-        await asyncio.sleep(0.1)
 
         assert coordinator.price_charge_active is True
         assert coordinator.sun_charge_active is True
@@ -1484,7 +1483,6 @@ async def test_price_charge_pauses_in_neutral_band(hass) -> None:
 
     try:
         await coordinator._async_enforce_grid_charge({"soc": 50, "smartmeter_power": 0})
-        await asyncio.sleep(0.1)
 
         assert coordinator.price_charge_active is False
         assert coordinator.sun_charge_active is True
@@ -1646,13 +1644,11 @@ async def test_grid_serving_takes_priority_over_price_charge_neutral_band(hass) 
         with _patched_now(12):
             coordinator._high_sample_revision += 1
             await coordinator.async_set_grid_serving_enabled(True)
-            await asyncio.sleep(0.1)
             # Zweiter Zyklus bestätigt die Zyklen-Hysterese von Schritt a
             # (PV_SURPLUS_HYSTERESIS_CYCLES) - der erste allein reicht noch
             # nicht, netzdienliches Laden aktiv zu übernehmen.
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
 
         assert coordinator.grid_serving_active is True
         assert coordinator.sun_charge_active is True
@@ -1690,13 +1686,11 @@ async def test_grid_serving_takes_priority_over_price_charge_active_charging(
         with _patched_now(12):
             coordinator._high_sample_revision += 1
             await coordinator.async_set_grid_serving_enabled(True)
-            await asyncio.sleep(0.1)
             # Zweiter Zyklus bestätigt die Zyklen-Hysterese von Schritt a
             # (PV_SURPLUS_HYSTERESIS_CYCLES) - der erste allein reicht noch
             # nicht, netzdienliches Laden aktiv zu übernehmen.
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
 
         assert coordinator.grid_serving_active is True
         assert coordinator.price_charge_active is False
@@ -1778,7 +1772,6 @@ async def test_legacy_forecast_needs_explicit_today_source_for_grid_serving(
             await coordinator.async_set_grid_serving_enabled(True)
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
 
         assert coordinator.price_planner.forecast_kwh() == 20
         assert coordinator.price_planner.grid_serving_forecast_kwh() is None
@@ -1868,7 +1861,6 @@ async def test_low_forecast_stops_running_grid_serving_pause_immediately(hass) -
             await coordinator.async_set_grid_serving_enabled(True)
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
             assert coordinator.grid_serving_active is True
             assert coordinator.data["grid_serving_forecast_kwh"] == pytest.approx(10)
             assert coordinator.data["grid_serving_pause_status"] == (
@@ -1892,7 +1884,6 @@ async def test_low_forecast_stops_running_grid_serving_pause_immediately(hass) -
                 {"unit_of_measurement": "kWh"},
             )
             await hass.async_block_till_done()
-            await asyncio.sleep(0.1)
 
         assert coordinator.grid_serving_forecast_allowed is False
         assert coordinator.grid_serving_window_active is False
@@ -1940,11 +1931,9 @@ async def test_raised_forecast_threshold_stops_running_pause_immediately(hass) -
             await coordinator.async_set_grid_serving_enabled(True)
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
             assert coordinator.grid_serving_active is True
 
             await coordinator.async_set_grid_serving_forecast_threshold_kwh(12)
-            await asyncio.sleep(0.1)
 
         assert coordinator.grid_serving_forecast_allowed is False
         assert coordinator.grid_serving_active is False
@@ -1982,7 +1971,6 @@ async def test_low_forecast_does_not_block_active_price_charge(hass) -> None:
             coordinator.price_planner.plan = _charging_plan()
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
 
         assert coordinator.grid_serving_window_active is False
         assert coordinator.grid_serving_active is False

@@ -26,7 +26,7 @@ async function overviewLayout(panel: Locator) {
 
 for (const expanded of [true, false]) {
   const layout = expanded ? "expanded" : "compact";
-  test(`power updates preserve the ${layout} overview layout`, async ({
+  test(`power updates preserve the ${layout} overview layout @matrix`, async ({
     page,
   }, info) => {
     await page.goto("/sax-power-vue/allgemein" + (expanded ? "" : "?no-pv"));
@@ -147,19 +147,20 @@ test("the shortcut shows the same demand and HA solar time as the consumption pa
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-// REQ-VUE-GENERAL: several viewport changes in a single WebKit session can
-// exhaust the CI timeout. Keep the same assertions for every width.
+// REQ-VUE-GENERAL: keep the WebKit checks short and isolate each size group.
 for (const { group, mobile, desktop } of [
   { group: "narrow", mobile: [320], desktop: [728, 850] },
   { group: "medium", mobile: [366], desktop: [972, 1058] },
   { group: "wide", mobile: [390], desktop: [1150, 1440] },
 ]) {
-  test(`the forecast fits ${group} screens and stays put as power changes`, async ({
+  test(`the forecast fits ${group} screens and stays put as power changes @matrix @webkit`, async ({
     page,
   }, info) => {
     await page.goto("/sax-power-vue/allgemein?consumption&bridge-plan");
     if (info.project.name.endsWith("en"))
       await page.locator("#language").click();
+    if (info.project.name.includes("dark"))
+      await page.locator("#theme").click();
     const panel = page.locator("sax-power-vue-panel");
     const link = panel.locator(
       ".overview-links a[href$='/verbrauchsprognose']",
@@ -168,7 +169,13 @@ for (const { group, mobile, desktop } of [
     for (const width of info.project.name.startsWith("mobile")
       ? mobile
       : desktop) {
-      await page.setViewportSize({ width, height: 1000 });
+      // The cards use container queries. Resize the HA panel directly to
+      // avoid slow window resizes on the macOS runner.
+      const actualWidth = await panel.evaluate((element, width) => {
+        (element as HTMLElement).style.width = `${width}px`;
+        return element.clientWidth;
+      }, width);
+      expect(actualWidth).toBe(width);
       const size = await link.boundingBox();
       expect(
         await link
@@ -202,7 +209,7 @@ for (const { group, mobile, desktop } of [
   });
 }
 
-test("all battery images share live routes, with net EV supply and reduced motion", async ({
+test("all battery images share live routes, with net EV supply and reduced motion @webkit", async ({
   page,
 }, info) => {
   await page.goto("/sax-power-vue/allgemein");
@@ -303,7 +310,7 @@ test("the overview validates sources above the closed device details and preserv
   ).toBeLessThanOrEqual(1);
 });
 
-test("first setup can be completed and reopened without enabling charging", async ({
+test("first setup can be completed and reopened without enabling charging @logic", async ({
   page,
 }) => {
   await page.goto("/sax-power-vue/allgemein?setup");
@@ -330,7 +337,7 @@ test("first setup can be completed and reopened without enabling charging", asyn
   await expect(page.locator("#actions")).toContainText("1: energy_flow");
 });
 
-test("setup without a tariff uses the existing time window and leaves the switch off", async ({
+test("setup without a tariff uses the existing time window and leaves the switch off @logic", async ({
   page,
 }) => {
   await page.goto("/sax-power-vue/allgemein?setup&no-tariff");
@@ -348,7 +355,7 @@ test("setup without a tariff uses the existing time window and leaves the switch
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("read-only users see the diagram without the admin assistant or editor", async ({
+test("read-only users see the diagram without the admin assistant or editor @logic", async ({
   page,
 }) => {
   await page.goto("/sax-power-vue/allgemein?read-only");

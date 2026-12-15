@@ -55,7 +55,7 @@ async function expectPairs(panel: Locator) {
   expect(isolated).toEqual([]);
 }
 
-test("all editors pair Apply on the left with Cancel on the right without wrapping", async ({
+test("all editors pair Apply on the left with Cancel on the right without wrapping @matrix", async ({
   page,
 }, testInfo) => {
   if (testInfo.project.name.startsWith("mobile"))

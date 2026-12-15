@@ -68,7 +68,7 @@ test("rule draft previews both windows and cancels method, target, automation, m
   await expect(actions).toHaveText("Keine Aktion");
 });
 
-test("one bridge rule writes the selected source, seasonal months and charge settings only on explicit retry", async ({
+test("one bridge rule writes the selected source, seasonal months and charge settings only on explicit retry @logic", async ({
   page,
 }, info) => {
   const { rules, panel, apply, actions, cancel } = await open(
@@ -125,7 +125,7 @@ test("one bridge rule writes the selected source, seasonal months and charge set
   await expect(rules.locator(".rule-calendar input:checked")).toHaveCount(7);
 });
 
-test("dynamic smart rule rejects fractional PV share, then accepts share and hours without the hidden price cap", async ({
+test("dynamic smart rule rejects fractional PV share, then accepts share and hours without the hidden price cap @logic", async ({
   page,
 }, info) => {
   const { panel, rules, apply, actions } = await open(

@@ -1,25 +1,59 @@
-<p align="center">
-  <img src="custom_components/sax_power/brand/logo.png" alt="SAX Power Home" width="160">
-</p>
-
 # SAX Power Home für Home Assistant
 
+**22 Uhr, der Speicher ist halb voll. Reicht das bis zum nächsten Solarstrom?**
+
 Verbinde deinen **SAX Power Home oder Home Plus** mit Home Assistant.
-Im Dashboard siehst du, wie viel Strom dein Speicher gerade aufnimmt oder
-abgibt. Du kannst günstige Stunden zum Laden nutzen, Platz für Solarstrom
-lassen und deine Ersparnis prüfen.
+Das Dashboard zeigt dir die geschätzte Reichweite und deine Netto-Ersparnis in Euro.
+Auf Wunsch plant die Integration anhand von Verbrauch, Tarif und Solarprognose,
+wann und wie viel Strom dein Speicher aus dem Netz nachlädt.
 
-Die Integration läuft lokal über Modbus TCP. Du richtest sie in der
-Oberfläche ein und brauchst dafür weder Cloud-Konto noch YAML.
+Die Verbindung läuft **lokal über Modbus TCP**. Du richtest alles über die
+Oberfläche ein, ohne Cloud-Konto und ohne YAML.
 
-[Installation](#installation) · [Einrichtung](#einrichtung) ·
-[Dashboard](#dashboard) · [Tarif](#stromtarif) · [Laden](#ladefunktionen) ·
+**[Mit HACS starten](#installation)** · [Einrichtung](#einrichtung) ·
+[Dashboard](#dashboard) · [Stromtarif](#stromtarif) · [Laden](#ladefunktionen) ·
 [Ladepause](#netzdienliches-laden) · [Bilanz](#bilanz) ·
-[Automationen](#aktionen-für-automationen) · [Fehlersuche](#diagnose-und-fehlersuche)
+[Automationen](#aktionen-für-automationen) · [Hilfe](#diagnose-und-fehlersuche)
 
-![Übersicht mit Leuchtring, Ladezustand, Einspeisung, Zelltemperatur, Strompreis, Ladepause und Tagesbilanz](docs/images/vue-allgemein-desktop-light-de.png)
+![Am Abend versorgt der halb volle Speicher das Haus mit 530 W. Der Netzbezug liegt bei 0 W.](docs/images/vue-abend-glas-desktop-light-de.png)
+
+*Alle Screenshots zeigen das mitgelieferte Dashboard mit ausschließlich
+synthetischen Daten.*
+
+## Eine Nacht mit SAX Power
+
+Im Beispiel sind von 5,3 kWh noch **2,65 kWh** verfügbar. Zwischen
+Mitternacht und 6 Uhr kostet die Kilowattstunde 18 Cent, danach 32 Cent.
+Ab 7 Uhr deckt die Solaranlage laut Prognose den Bedarf des Hauses.
+
+**Bei durchschnittlich 530 W** reicht der Vorrat bis 3 Uhr. Mit der Regel
+[Bis zum Solarstrom](#bis-zum-solarstrom) plant die Automatik deshalb
+von **02:50 bis 03:45 Uhr** eine Netzladung von **1,63 kWh** zum günstigen Tarif.
+
+Bis zum Ladestart ist der Speicher fast leer. Während er lädt, versorgt das
+Netz auch das Haus. So reichen laut Plan schon **32,4 % Ladestand** am
+Ende der Netzladung bis zum Morgen. Bis zur Ladegrenze von 80 % bleibt
+Platz für Solarstrom.
+
+![Ladeplan mit 1,63 kWh Netzladung, 32,4 % Ladeziel und erwartetem Solarstart um 07:00 Uhr](docs/images/vue-laden-desktop-light-de.png)
+
+**Und bei halbem Verbrauch?** Mit 265 W reichen die 2,65 kWh bis 8 Uhr.
+Die Automatik lässt das günstige Zeitfenster aus.
+
+<details>
+<summary>Den zweiten Ladeplan mit „Keine Ladung nötig“ ansehen</summary>
+
+![Bei 265 W reicht die Ladung eine Stunde über den erwarteten Solarstart hinaus. Die Automatik bleibt eingeschaltet.](docs/images/vue-laden-ohne-netzladung-desktop-light-de.png)
+
+</details>
+
+Du kannst auch mit ausgeschalteter Netzladung starten. Beobachte den
+[Stromfluss](#dashboard), vergleiche [Tarifangebote](#tarifvergleich) oder
+prüfe in der [Bilanz](#bilanz), wie viel dir der Speicher im Alltag bringt.
 
 ## Installation
+
+<img src="custom_components/sax_power/brand/logo.png" align="right" alt="SAX Power Home" width="88">
 
 Du brauchst **Home Assistant ab 2026.8.2** und einen Speicher mit aktiviertem
 Modbus TCP im selben Netzwerk. Pro Home-Assistant-Installation wird ein
@@ -42,6 +76,9 @@ Home-Assistant-Konfiguration und startest Home Assistant neu.
    Die Integration prüft die Verbindung. Du kannst die Netzladung auch später einrichten.
 4. Öffne **SAX Power** in der Seitenleiste. Das Dashboard erscheint automatisch.
 
+<details>
+<summary>Verbindungswerte prüfen oder nachträglich ändern</summary>
+
 | Verbindung | Standardwert |
 | --- | --- |
 | TCP-Port | 502 |
@@ -54,18 +91,42 @@ Home-Assistant-Konfiguration und startest Home Assistant neu.
 Integrationseintrag. Unter **Konfigurieren** findest du weitere Optionen für
 Preis- und Prognosesensoren sowie die Wirtschaftlichkeit.
 
+</details>
+
 ## Dashboard
 
-| Bereich | Was du dort tun kannst |
-| --- | --- |
-| **Übersicht** | Ladezustand prüfen, [Ladegrenze](#ladegrenze) ändern und **Gerätedetails** öffnen |
-| **Laden** | [Netzladung einrichten](#ladefunktionen), [Verbrauch auswerten](#verbrauchsprognose) und [Ladepause festlegen](#netzdienliches-laden) |
-| **Tarif** | [Preise hinterlegen](#stromtarif) und [Angebote vergleichen](#tarifvergleich) |
-| **Bilanz** | [Ersparnis und Amortisation](#bilanz) für verschiedene Zeiträume ansehen |
+**Wohin fließt der Solarstrom gerade?** Im Beispiel lädt der Speicher mit
+1,82 kW. Gleichzeitig speist das Haus noch 420 W ins Netz ein. In der
+**Übersicht** siehst du beides zusammen mit dem Ladestand und der Ladegrenze.
 
-Auf **Laden**, **Verbrauchsprognose**, **Ladepause**, **Tarif** und **Bilanz** siehst du zuerst den
-aktuellen Stand. Auf breiten Bildschirmen findest du rechts daneben die
-passenden Einstellungen oder Details, auf dem Smartphone direkt darunter.
+![Übersicht mit 63,5 % Ladestand, 1,82 kW Ladeleistung und 420 W Einspeisung](docs/images/vue-allgemein-desktop-light-de.png)
+
+| Deine Frage | Hier geht es weiter |
+| --- | --- |
+| Wie voll darf der Speicher werden? | **Übersicht** → [Ladegrenze](#ladegrenze) |
+| Wann soll der Speicher aus dem Netz laden? | **Laden** → [Laderegel auswählen](#welche-ladeweise-passt-zu-mir) |
+| Wie viel Strom braucht das Haus nachts? | **Laden** → [Verbrauchsprognose](#verbrauchsprognose) |
+| Wie halte ich Platz für die Mittagssonne frei? | **Laden** → [Ladepause](#netzdienliches-laden) |
+| Welche Stunden sind günstig? | **Tarif** → [Preisverlauf](#stromtarif) |
+| Welches Angebot passt zu meinem Verbrauch? | **Tarif** → [Tarifvergleich](#tarifvergleich) |
+| Was hat der Speicher diesen Monat gebracht? | **Bilanz** → [Ersparnis und Amortisation](#bilanz) |
+
+### Auf dem Smartphone
+
+Tippe in der Übersicht auf **Strompreis**, **Ladepause** oder **Bilanz heute**,
+um direkt zur passenden Ansicht zu springen. Auf dem Smartphone stehen die
+Einstellungen unter dem aktuellen Status, auf breiten Bildschirmen daneben.
+Hier siehst du die englische Oberfläche im dunklen Design.
+
+<p align="center">
+  <a href="docs/images/vue-abend-glas-mobile-dark-en.png"><img src="docs/images/vue-abend-glas-mobile-dark-en.png" alt="Mobile Übersicht mit 50 % Ladestand und 530 W Entladeleistung" width="244"></a>
+  <a href="docs/images/vue-ladepause-aktiv-mobile-dark-en.png"><img src="docs/images/vue-ladepause-aktiv-mobile-dark-en.png" alt="Aktive Ladepause von 08:00 bis 13:00 Uhr auf dem Smartphone" width="241"></a>
+  <a href="docs/images/vue-stromtarif-dynamisch-mobile-dark-en.png"><img src="docs/images/vue-stromtarif-dynamisch-mobile-dark-en.png" alt="Dynamischer Tarif mit 20 ct/kWh und Zugang zum Preisverlauf auf dem Smartphone" width="222"></a>
+</p>
+
+[Alle Ansichten für Desktop und Smartphone ansehen](docs/vue-dashboard-parity.md#dashboard-screenshots)
+
+### Speicheranzeige und Gerätedetails
 
 Mit dem **Kreispfeil oben rechts auf der Speicherkarte** wechselst du zwischen
 Leuchtring (Standard), Glasgehäuse und Lichtsegmenten. Dein Browser merkt sich
@@ -73,19 +134,15 @@ die Auswahl auch nach Updates. Wenn du die Websitedaten löschst oder den
 Browser wechselst, startest du wieder mit dem Leuchtring. Ein Klick auf den
 Ladezustand öffnet die Skala.
 
-Die Karten **Strompreis**, **Ladepause** und **Bilanz heute** führen direkt
-zur jeweiligen Ansicht. **Jetzt aktiv** erscheint erst, wenn die Ladepause
-tatsächlich läuft. In den **Gerätedetails** findest du Energiezähler,
-Zellkalibrierung, Systemdaten und den Speicherschalter. Ein- und Ausschalten
-musst du bestätigen.
+In den **Gerätedetails** findest du Energiezähler, Zellkalibrierung,
+Systemdaten und den Speicherschalter. Ein- und Ausschalten musst du bestätigen.
 
-Unter **Laden** kannst du verschiedene Ladearten ausprobieren. Erst mit
-**Regel übernehmen** speicherst du den Entwurf einschließlich der Monate.
-Bei der **Ladepause** gilt die Monatsauswahl sofort.
+<details>
+<summary>Energiezähler, Ladezyklen und nächsten Kalibrierungstermin ansehen</summary>
 
-Deine bisherigen Direktlinks funktionieren weiter. Alle
-[Desktop- und Smartphone-Bilder](docs/vue-dashboard-parity.md#dashboard-screenshots)
-zeigen Beispieldaten.
+![Geöffnete Gerätedetails mit Energiezählern, 235 Ladezyklen und der Beispielseriennummer DEMO-2026](docs/images/vue-geraetedetails-desktop-light-de.png)
+
+</details>
 
 ### Ladegrenze
 
@@ -109,11 +166,19 @@ gespeichert. Termin und Status stehen in den [Gerätedetails](docs/images/vue-ge
 
 ## Stromtarif
 
-**Strompreis jetzt** zeigt den aktuellen Bezugspreis und die
-Einspeisevergütung. Bei einem zeitvariablen Tarif mit aktiviertem
-Speicherwirkungsgrad siehst du auch den Preis je nutzbarer Kilowattstunde
-nach Speicherverlusten. Unter **Preisverlauf** öffnest du die Tageskurve.
-Bei einem dynamischen Tarif kannst du auch **Morgen** auswählen.
+**Jetzt laden oder bis zum Nachmittag warten?** Im dynamischen Beispieltarif
+kostet die Kilowattstunde gerade 20 Cent. Zwischen 14 und 15 Uhr fällt der
+Preis auf −4 Cent. Tippe unter **Tarif → Preisverlauf** auf eine Stelle der
+Kurve oder nutze die Pfeiltasten, um den Preis für diese Stunde abzulesen.
+Mit **Morgen** siehst du die Preise des Folgetags, sobald dein Sensor sie liefert.
+
+![Dynamischer Preisverlauf mit 20 ct/kWh am Vormittag und markiertem Tiefpunkt bei −4 ct/kWh von 14 bis 15 Uhr](docs/images/vue-preisverlauf-desktop-light-de.png)
+
+**Strompreis jetzt** zeigt dir auch die Einspeisevergütung. Bei einem
+zeitvariablen Tarif kannst du den [Speicherwirkungsgrad](#monate-und-speicherverluste)
+einbeziehen. So siehst du, was eine Kilowattstunde nach den Speicherverlusten kostet.
+
+### Preise und Zeiten einrichten
 
 Wähle unter **Tarif → Tarif wechseln** die passende Tarifart und bestätige mit
 **Tarif übernehmen**. Öffne dann **Preise & Zeiten → Bearbeiten**. Dafür brauchst
@@ -141,33 +206,64 @@ sie aus. Einen reinen Festpreis für die Bilanz hinterlegst
 du unter **Konfigurieren → Wirtschaftlichkeit**.
 
 <details>
-<summary>So sehen die Einstellungen für beide Tarifarten aus</summary>
+<summary>Zeitfenster und dynamische Preisquelle im Dashboard ansehen</summary>
 
 ![Zeitvariabler Tarif mit Standardpreis und abweichenden Zeitfenstern](docs/images/vue-stromtarif-desktop-light-de.png)
 
-![Dynamischer Tarif mit Preisquelle und Einheit](docs/images/vue-stromtarif-dynamisch-desktop-light-de.png)
+![Dynamischer Tarif mit Strompreis-Sensor und Einspeisevergütung](docs/images/vue-stromtarif-dynamisch-desktop-light-de.png)
 
 </details>
 
 ### Tarifvergleich
 
-Öffne **Tarif → Tarifvergleich**. Gib deinen Jahresverbrauch ein und füge bis
+**Welcher Tarif ist günstiger, wenn der Wechselbonus wegfällt?** Bei
+3.600 kWh Jahresverbrauch gewinnt im Beispiel „Fest 30“ dank 200 € Bonus
+im ersten Jahr knapp. Ab dem zweiten Jahr ist „Nacht & Mittag“ bei gleichem
+Verbrauch **195,30 € pro Jahr günstiger**.
+
+| Angebot | Erstes Jahr | Pro Folgejahr |
+| --- | ---: | ---: |
+| Fest 30 | **1.009,00 €** | 1.209,00 € |
+| Nacht & Mittag | 1.013,70 € | **1.013,70 €** |
+
+Öffne **Tarif → Tarifvergleich**, gib deinen Jahresverbrauch ein und füge bis
 zu vier Angebote mit Arbeitspreis, Grundgebühr und gegebenenfalls einem Bonus
 hinzu. Bei zeitvariablen Angeboten schätzt du den Verbrauchsanteil je
 Zeitfenster. Für den Rest gilt der Standardpreis.
 
-Bei [3.600 kWh im Jahr](docs/images/vue-tarifvergleich-desktop-light-de.png)
-kostet „Fest 30“ mit 200 € Bonus im ersten Jahr 1.009,00 €. „Nacht & Mittag“
-kostet 1.013,70 €. Ab dem zweiten Jahr ist „Nacht & Mittag“ bei unverändertem
-Verbrauch um 195,30 € pro Jahr günstiger.
+Öffne **Kostenverlauf** und verschiebe den Regler für den Jahresverbrauch.
+Wechsle zwischen **Erstes Jahr** und **Folgejahre**. So erkennst du, ab
+welchem Verbrauch sich die Reihenfolge ändert.
 
 Der Vergleich speichert deine Angaben in Home Assistant für dein Benutzerkonto.
-Dein aktiver Tarif und die Ladesteuerung bleiben unverändert. **Kostenverlauf**
-zeigt den Einfluss des Verbrauchs. **Als PDF exportieren** öffnet den Druckdialog.
+Dein aktiver Tarif und die Ladesteuerung bleiben unverändert.
+**Als PDF exportieren** öffnet den Druckdialog.
+
+<details>
+<summary>Beide Angebote mit Zeitfenstern, Kostenverlauf und Jahreskosten ansehen</summary>
 
 ![Tarifvergleich für 3.600 kWh Jahresverbrauch mit Kostenverlauf und Bonus im ersten Jahr](docs/images/vue-tarifvergleich-desktop-light-de.png)
 
+</details>
+
 ## Ladefunktionen
+
+Du bestimmst, wann der Speicher Strom aus dem Netz laden darf und wie viel
+Platz für die Sonne bleibt. Du kannst im Editor mehrere Varianten ausprobieren.
+Erst **Regel übernehmen** speichert deinen Entwurf und die aktiven Monate.
+Bei der [Ladepause](#netzdienliches-laden) gilt die Monatsauswahl sofort.
+
+### Welche Ladeweise passt zu mir?
+
+| Dein Ziel | Wähle im Editor | Tarif |
+| --- | --- | --- |
+| Erst unter einem bestimmten Ladestand laden | [Festes Ziel](#zeitvariabel-laden) | Zeitvariabel |
+| Jedes Fenster unter dem Standardpreis nutzen | [Alle Niedrigtarife](#eine-laderegel-einrichten) | Zeitvariabel |
+| Den Verbrauch bis zur nächsten Solarproduktion decken | [Bis zum Solarstrom](#bis-zum-solarstrom) | Zeitvariabel |
+| Täglich zur selben Zeit beginnen | [Feste Startzeit](#feste-startzeit) | Beide |
+| Einen Höchstpreis einhalten | [Preisgrenze](#dynamisch-laden) | Dynamisch |
+| Die günstigsten Stunden innerhalb von 24 Stunden nutzen | [Günstigste Stunden](#dynamisch-laden) | Dynamisch |
+| Die Ladedauer an Ladestand, Verbrauch und PV-Ertrag anpassen | [Nach Bedarf](#nach-bedarf) | Dynamisch |
 
 ### Eine Laderegel einrichten
 
@@ -200,18 +296,6 @@ mögliche Ladezeiten. Den tatsächlichen Plan und den aktuellen Status
 siehst du nach dem Speichern unter **Laden**.
 
 [Regeleditor auf dem Smartphone ansehen](docs/images/vue-stromtarif-ladearten-mobile-dark-en.png)
-
-### Welche Ladeweise passt zu mir?
-
-| Dein Ziel | Wähle im Editor | Tarif |
-| --- | --- | --- |
-| Erst unter einem bestimmten Ladestand laden | [Festes Ziel](#zeitvariabel-laden) | Zeitvariabel |
-| Jedes Fenster unter dem Standardpreis nutzen | [Alle Niedrigtarife](#eine-laderegel-einrichten) | Zeitvariabel |
-| Den Verbrauch bis zur nächsten Solarproduktion decken | [Bis zum Solarstrom](#bis-zum-solarstrom) | Zeitvariabel |
-| Täglich zur selben Zeit beginnen | [Feste Startzeit](#feste-startzeit) | Beide |
-| Einen Höchstpreis einhalten | [Preisgrenze](#dynamisch-laden) | Dynamisch |
-| Die günstigsten Stunden innerhalb von 24 Stunden nutzen | [Günstigste Stunden](#dynamisch-laden) | Dynamisch |
-| Die Ladedauer an Ladestand, Verbrauch und PV-Ertrag anpassen | [Nach Bedarf](#nach-bedarf) | Dynamisch |
 
 ### Zeitvariabel laden
 
@@ -264,10 +348,14 @@ Nach dem Speichern siehst du den aktiven Wirkungsgrad und den Hinweis
 
 ### Bis zum Solarstrom
 
-Wähle **Bis zum Solarstrom** und unter **PV-Prognose für den Solarstart**
-eine Leistungsprognose aus `pv_forecast`. Standardmäßig schätzt die Planung
-den Bedarf aus dem Verbrauch der letzten 1 bis 15 Minuten. Optional kannst
-du ein [saisonales Verbrauchsprofil](#verbrauchsprognose) verwenden.
+Für den [Ladeplan aus dem Nachtbeispiel](#eine-nacht-mit-sax-power) brauchst
+du einen **zeitvariablen Tarif** und eine PV-Prognose. Wähle unter
+**Laden → Laderegeln → Bearbeiten** die Karte **Bis zum Solarstrom** und unter
+**PV-Prognose für den Solarstart** eine Leistungsprognose aus `pv_forecast`.
+
+Die Automatik schätzt den Bedarf aus dem Verbrauch der letzten 1 bis
+15 Minuten. Optional kannst du ein
+[saisonales Verbrauchsprofil](#verbrauchsprognose) verwenden.
 Der Solarstart ist der Beginn der ersten beiden aufeinanderfolgenden
 Viertelstunden, in denen die erwartete PV-Leistung den jeweiligen Bedarf
 deckt. Ohne passende PV-Prognose oder aktuelle Messwerte wartet die Automatik.
@@ -277,7 +365,12 @@ deckt. Ohne passende PV-Prognose oder aktuelle Messwerte wartet die Automatik.
 - Der **SOC-Puffer** legt fest, wie viel Ladung beim PV-Start möglichst übrig sein soll.
 
 <details>
-<summary>Beispiel mit PV-Quelle, 1 kWh Mindestlademenge und 10 % Puffer</summary>
+<summary>Wie sieht der Entwurf für 10 % Reserve am Morgen aus?</summary>
+
+Oben siehst du noch den gespeicherten Nachtplan. Im Entwurf erhöhst du
+den Puffer von 0 auf 10 % und die Gesamtgrenze von 80 auf 95 %.
+Das maximale Netzladeziel bleibt bei 80 %. Damit bleiben mindestens
+15 Prozentpunkte für Solarstrom frei.
 
 ![PV-Prognose für den Solarstart, maximales Netzladeziel von 80 %, 95 % Gesamtgrenze und SOC-Puffer](docs/images/vue-laderegel-solar-desktop-light-de.png)
 
@@ -285,17 +378,24 @@ deckt. Ohne passende PV-Prognose oder aktuelle Messwerte wartet die Automatik.
 
 **So liest du den gespeicherten Plan**
 
-Im Beispiel ist die Ladung von 01:00 bis 02:00 Uhr geplant. **Ohne
-Netzladung bis** schätzt die Reichweite des Speichers, **Solarstrom ab**
-den Zeitpunkt, ab dem die Sonne den Verbrauch deckt. Die Automatik plant
-einen zusammenhängenden Abschnitt im günstigsten Tarif. Fehlt vor dem
-PV-Start ein passendes Fenster, wird keine teurere Zeit gewählt. Reicht die
+**Ohne Netzladung bis** zeigt die geschätzte Reichweite des Speichers,
+**Solarstrom ab** den Zeitpunkt, ab dem die Sonne voraussichtlich den
+Verbrauch deckt. Bei Bedarf plant die Automatik eine zusammenhängende
+Ladung zum günstigsten Tarif. Fehlt vor dem PV-Start ein passendes
+Fenster, wird keine teurere Zeit gewählt. Reicht die
 Ladung nicht aus, zeigt die Karte die erwartete Lücke. **Ladung läuft**
 erscheint erst, wenn der Speicher tatsächlich lädt.
 
-![Plan von 01:00 bis 02:00 Uhr mit Reichweite, Solarstart und Zugang zur Verbrauchsprognose unter den Laderegeln](docs/images/vue-laden-desktop-light-de.png)
+[Ladeplan auf dem Smartphone ansehen](docs/images/vue-laden-mobile-dark-en.png)
 
 ### Verbrauchsprognose
+
+Im Beispiel erwartet die Automatik schon vor 6 Uhr einen deutlichen Anstieg
+des Verbrauchs. Bis die Sonne um 07:15 Uhr den Bedarf deckt, braucht das Haus
+laut Prognose noch **2,49 kWh**. Vergleiche die gestrichelte Prognose mit
+der durchgezogenen Messkurve, um zu sehen, wie gut die Schätzung bisher passt.
+
+![Verbrauchsprognose mit 2,49 kWh Bedarf bis 07:15 Uhr, sechs Vergleichstagen, Messlücke und gestrichelter Prognose](docs/images/vue-verbrauchsprognose-desktop-light-de.png)
 
 Öffne **Laden → Verbrauchsprognose**. Beide Schalter sind anfangs aus.
 
@@ -317,8 +417,6 @@ Montag bis Freitag und Wochenenden werden getrennt ausgewertet. Für jede
 Viertelstunde braucht es mindestens drei passende Tage mit je mindestens
 12 Minuten Messzeit. Der Median begrenzt den Einfluss einzelner Spitzen.
 Bei 600 W ergibt sich für 15 Minuten ein Bedarf von 0,15 kWh.
-
-![Verbrauchsprognose mit 2,49 kWh Bedarf bis 07:15 Uhr, sechs Vergleichstagen, Messlücke und gestrichelter Prognose](docs/images/vue-verbrauchsprognose-desktop-light-de.png)
 
 Der Speicher erfasst den **Restbedarf nach direktem Solarverbrauch**. Bei
 leerem Speicher zählt der um die Batterieladung bereinigte Netzbezug.
@@ -384,21 +482,35 @@ eingestellte Anzahl der günstigsten Stunden.
 
 ### Netzdienliches Laden
 
-Unter **Laden → Ladepause** kannst du morgens Platz für die PV-Mittagsspitze
-lassen. Die Karte zeigt die gespeicherte Zeitspanne und den aktuellen Status.
-**Jetzt aktiv** bedeutet, dass die Pause tatsächlich läuft.
+**Ist dein Speicher an sonnigen Tagen schon vor dem Mittag voll?** Mit
+**Laden → Ladepause** kannst du das Laden auf später verschieben. Im Beispiel
+sind für den Rest des Tages noch 24,3 kWh Solarstrom zu erwarten.
+Das liegt über der eingestellten Schwelle von 8 kWh. Die Pause ist aktiv.
+
+![Aktive Ladepause von 08:00 bis 13:00 Uhr für April bis September mit 24,3 kWh Restprognose und 8 kWh Mindestwert](docs/images/vue-ladepause-aktiv-desktop-light-de.png)
+
+**Jetzt aktiv** erscheint erst, wenn die Pause tatsächlich läuft. Auch
+[außerhalb des Zeitfensters](docs/images/vue-netzdienliches-laden-desktop-light-de.png)
+siehst du die gespeicherten Zeiten.
 
 1. Öffne **Pausenregel → Bearbeiten**. Stelle zum Beispiel 08:00 bis 13:00 Uhr
    ein und übernimm Start und Ende gemeinsam.
-2. Wähle unter **Aktive Monate → Ändern** zum Beispiel Mai bis August.
+2. Wähle unter **Aktive Monate → Ändern** zum Beispiel April bis September.
    Jede Änderung gilt sofort.
 3. Schalte die **Automatik** in der Karte **Ladepause** ein.
+
+<details>
+<summary>Zeitfenster und Mindestprognose im Editor ansehen</summary>
+
+![Pausenregel mit Start und Ende auf der Zeitleiste, fünf Stunden Dauer und 8 kWh Mindestprognose](docs/images/vue-ladepause-zeiten-desktop-light-de.png)
+
+</details>
 
 Soll die Pause nur an sonnigen Tagen gelten, wähle unter **Prognosequelle**
 einen Sensor für den **heute noch erwarteten Ertrag**. Unter
 **Pausenregel → Bearbeiten** setzt du die **Mindest PV-Prognose**
-in kWh. Mit einer Mindestprognose von 8 kWh greift die Pause erst ab 8 kWh.
-Fehlt die Prognose, darf der Speicher früher laden. Mit 0 kWh entfällt die
+in kWh. Fällt die Prognose unter den Mindestwert oder fehlt sie, darf der
+Speicher schon vor dem Ende der Pause laden. Mit 0 kWh entfällt die
 Prognoseprüfung. Eine wirksame Ladepause hat Vorrang vor der
 Tarifsteuerung und der festen Startzeit.
 
@@ -408,17 +520,25 @@ Home Assistant lehnt dann eine Änderung der Monate ab. Übernimmst du ein
 überlappendes Pausenfenster, werden beide Uhrzeiten geleert. Gleiche Start-
 und Endzeiten schalten das Fenster aus.
 
-![Ladepause mit Zeitfenster, Prognose und aktiven Monaten](docs/images/vue-netzdienliches-laden-desktop-light-de.png)
-
 ## Bilanz
+
+**Was bleibt nach den Ladekosten übrig?** In den ersten beiden
+Septemberwochen liegt das Ergebnis im Beispiel an zwei Tagen im Minus.
+Über alle 14 Tage ergibt sich ein Plus von **10,32 €**. Unter
+**Werte als Tabelle** kannst du jeden Tag einzeln nachlesen.
+
+![Bilanz vom 1. bis 14. September mit zwölf positiven und zwei negativen Tageswerten, insgesamt plus 10,32 €](docs/images/vue-bilanz-zeitraum-desktop-light-de.png)
 
 Die **Netto-Ersparnis** ergibt sich aus den vermiedenen Netzbezugskosten
 abzüglich Netzladekosten und entgangener Einspeisevergütung. Das Ergebnis
 kann negativ sein. Grundgebühren, Finanzierung und Wartung sind nicht enthalten.
+Wie deine Bilanz ausfällt, hängt von deinem Verbrauch, deinen Preisen und
+dem Solarertrag ab.
 
 - Bei **Deaktiviert** richtest du unter **Konfigurieren → Wirtschaftlichkeit**
   die Berechnung ein. Prüfe dabei Strompreis und Einspeisevergütung.
-- Die Karte startet mit **Heute**. Wähle **Woche**, **Monat** oder **Jahr**,
+- Die Karte startet mit [**Heute**](docs/images/vue-ersparnis-desktop-light-de.png).
+  Wähle **Woche**, **Monat** oder **Jahr**,
   um die Ersparnis seit Beginn des jeweiligen Kalenderzeitraums zu sehen.
   Der Betrag und die Datumsangabe wechseln gemeinsam. Fehlen Aufzeichnungen
   in der Langzeitstatistik von Home Assistant, bleibt der Wert unbekannt.
@@ -428,8 +548,6 @@ kann negativ sein. Grundgebühren, Finanzierung und Wartung sind nicht enthalten
 - Für die **Amortisation** trägst du unter **Konfigurieren → Wirtschaftlichkeit**
   die Investitionskosten ein. Ein bereits erwirtschafteter Ertrag zählt zur
   Amortisation und bleibt außerhalb der Kalenderwerte.
-
-![Netto-Ersparnis für heute mit Zeitraumwahl und Amortisationsfortschritt](docs/images/vue-ersparnis-desktop-light-de.png)
 
 ### Energy-Dashboard
 
@@ -481,5 +599,6 @@ Für ein [GitHub-Issue](https://github.com/dr-dimitri/sax-ha/issues) helfen
 Home-Assistant-Version, Speicher-Firmware und die Diagnosedatei aus
 **Einstellungen → Geräte & Dienste → SAX Power Home → Diagnose herunterladen**.
 
+[Zurück zum Einstieg](#sax-power-home-für-home-assistant) ·
 [Technische Dokumentation](DEVELOPMENT.md) · [Anforderungen](anforderung.yaml) ·
 [Prüfübersicht](docs/vue-dashboard-parity.md)

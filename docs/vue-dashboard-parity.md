@@ -427,17 +427,30 @@ Serviceantwort bleibt dadurch nicht wegen eines Modbus-Zugriffs stehen.
 
 ### Dashboard-Screenshots
 
-Die Aufnahmen zeigen das ausgelieferte Vue-Bundle mit simulierten
-Home-Assistant-Daten in Chromium. Die Desktopansicht ist 1440 Pixel breit,
+Die Aufnahmen zeigen das ausgelieferte Vue-Bundle in Chromium. Alle Gerätewerte,
+Preisreihen, Prognosen und Bilanzdaten sind synthetisch.
+Die Desktopansicht ist 1440 Pixel breit,
 die mobile Ansicht 390 Pixel. Die Bestätigungen zeigen jeweils den Dialog.
 Die [Anleitung für neue Aufnahmen](../.agents/skills/sax-dashboard-docs/SKILL.md)
 beschreibt die verwendete Vorschau.
 
+Für das [Nachtbeispiel](../README.md#eine-nacht-mit-sax-power) berechnet
+[`plan_bridge_charge`](../custom_components/sax_power/domain/bridge_charge.py)
+zwei Pläne für den 13. September 2026 um 22 Uhr in Europe/Berlin. Beide
+verwenden 5,3 kWh Kapazität, 50 % Ladestand, 0 % Mindestladestand und Puffer,
+80 % Ladegrenze, 3 kW maximale Ladeleistung und 1 kWh Mindestlademenge.
+Der Niedertarif gilt von 00:00 bis 06:00 Uhr, die PV deckt den Bedarf laut
+Prognose ab 07:00 Uhr. Nur die mittlere Entladeleistung der letzten 15 Minuten
+wechselt zwischen 530 W und 265 W. Die Vorschau zeigt die Ergebnisse im
+simulierten Home Assistant.
+
 | Ansicht | Desktop, Deutsch, hell | Smartphone, Englisch, dunkel |
 | --- | --- | --- |
 | Übersicht | [Screenshot](images/vue-allgemein-desktop-light-de.png) | [Screenshot](images/vue-allgemein-mobile-dark-en.png) |
+| Übersicht am Abend mit Glasgehäuse | [Screenshot](images/vue-abend-glas-desktop-light-de.png) | [Screenshot](images/vue-abend-glas-mobile-dark-en.png) |
 | Gerätedetails | [Screenshot](images/vue-geraetedetails-desktop-light-de.png) | [Screenshot](images/vue-geraetedetails-mobile-dark-en.png) |
-| Laden | [Screenshot](images/vue-laden-desktop-light-de.png) | [Screenshot](images/vue-laden-mobile-dark-en.png) |
+| Laden bei 530 W – 1,63 kWh im Niedertarif geplant | [Screenshot](images/vue-laden-desktop-light-de.png) | [Screenshot](images/vue-laden-mobile-dark-en.png) |
+| Laden bei 265 W – keine Ladung nötig | [Screenshot](images/vue-laden-ohne-netzladung-desktop-light-de.png) | [Screenshot](images/vue-laden-ohne-netzladung-mobile-dark-en.png) |
 | Verbrauchsprognose | [Screenshot](images/vue-verbrauchsprognose-desktop-light-de.png) | [Screenshot](images/vue-verbrauchsprognose-mobile-dark-en.png) |
 | Stromtarif: zeitvariabel | [Screenshot](images/vue-stromtarif-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-mobile-dark-en.png) |
 | Regeleditor – alle Niedrigtarife | [Screenshot](images/vue-stromtarif-ladearten-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-ladearten-mobile-dark-en.png) |
@@ -446,14 +459,18 @@ beschreibt die verwendete Vorschau.
 | Monate und Wirkungsgrad | [Screenshot](images/vue-laderegel-monate-desktop-light-de.png) | [Screenshot](images/vue-laderegel-monate-mobile-dark-en.png) |
 | Bis zum Solarstrom | [Screenshot](images/vue-laderegel-solar-desktop-light-de.png) | [Screenshot](images/vue-laderegel-solar-mobile-dark-en.png) |
 | Stromtarif: dynamisch | [Screenshot](images/vue-stromtarif-dynamisch-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-dynamisch-mobile-dark-en.png) |
+| Dynamischer Preisverlauf mit ausgewählter Stunde | [Screenshot](images/vue-preisverlauf-desktop-light-de.png) | [Screenshot](images/vue-preisverlauf-mobile-dark-en.png) |
 | Preisgrenze und Schonung | [Screenshot](images/vue-stromtarif-ladehilfe-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-ladehilfe-mobile-dark-en.png) |
 | Nach Bedarf und PV-Ertrag morgen | [Screenshot](images/vue-laderegel-bedarf-desktop-light-de.png) | [Screenshot](images/vue-laderegel-bedarf-mobile-dark-en.png) |
 | Laden – dynamischer Ladeplan und PV-Energie | [Screenshot](images/vue-stromtarif-prognose-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-prognose-mobile-dark-en.png) |
 | Speicher ausschalten – Bestätigung | [Screenshot](images/vue-storage-confirm-off-desktop-light-de.png) | [Screenshot](images/vue-storage-confirm-off-mobile-dark-en.png) |
 | Speicher einschalten – Bestätigung | [Screenshot](images/vue-storage-confirm-on-desktop-light-de.png) | [Screenshot](images/vue-storage-confirm-on-mobile-dark-en.png) |
 | Tarifvergleich mit Kostenverlauf | [Screenshot](images/vue-tarifvergleich-desktop-light-de.png) | [Screenshot](images/vue-tarifvergleich-mobile-dark-en.png) |
-| Ladepause | [Screenshot](images/vue-netzdienliches-laden-desktop-light-de.png) | [Screenshot](images/vue-netzdienliches-laden-mobile-dark-en.png) |
-| Bilanz | [Screenshot](images/vue-ersparnis-desktop-light-de.png) | [Screenshot](images/vue-ersparnis-mobile-dark-en.png) |
+| Ladepause außerhalb des Zeitfensters | [Screenshot](images/vue-netzdienliches-laden-desktop-light-de.png) | [Screenshot](images/vue-netzdienliches-laden-mobile-dark-en.png) |
+| Aktive Ladepause mit Restprognose | [Screenshot](images/vue-ladepause-aktiv-desktop-light-de.png) | [Screenshot](images/vue-ladepause-aktiv-mobile-dark-en.png) |
+| Pausenregel mit Zeitleiste | [Screenshot](images/vue-ladepause-zeiten-desktop-light-de.png) | [Screenshot](images/vue-ladepause-zeiten-mobile-dark-en.png) |
+| Bilanz für heute | [Screenshot](images/vue-ersparnis-desktop-light-de.png) | [Screenshot](images/vue-ersparnis-mobile-dark-en.png) |
+| Bilanz für 14 Tage mit positiven und negativen Tageswerten | [Screenshot](images/vue-bilanz-zeitraum-desktop-light-de.png) | [Screenshot](images/vue-bilanz-zeitraum-mobile-dark-en.png) |
 
 <details>
 <summary>Gemeinsamen Stromtarif mit beiden Tarifarten anzeigen</summary>

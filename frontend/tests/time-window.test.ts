@@ -85,6 +85,9 @@ async function mount(
     .fn<(kind: Kind, start: string, end: string) => Promise<boolean>>()
     .mockResolvedValue(true);
   const dashboard: SaxDashboard = {
+    ownIds: computed(() => new Set<string>()),
+    energy: ref(null),
+    saveEnergy: vi.fn(),
     performChargingSettings: vi.fn().mockResolvedValue(true),
     clearControlError: vi.fn(),
     tariff: ref(null),

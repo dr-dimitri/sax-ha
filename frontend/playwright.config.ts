@@ -15,6 +15,7 @@ export default defineConfig({
     {
       name: "webkit-light-de",
       testMatch: [
+        "energy-flow.spec.ts",
         "consumption.spec.ts",
         "tariff-comparison.spec.ts",
         "tariff-editor.spec.ts",

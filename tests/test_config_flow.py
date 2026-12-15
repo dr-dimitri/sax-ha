@@ -85,7 +85,8 @@ async def test_connection_rejects_unusable_soc_response(
         return_value=client,
     ):
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {**VALID_INPUT, "host": "192.168.1.99"}
+            result["flow_id"],
+            {**(VALID_INPUT if reconfigure else {}), "host": "192.168.1.99"},
         )
 
     assert result["type"] == FlowResultType.FORM
@@ -116,12 +117,7 @@ def test_connection_schema_rejects_invalid_protocol_address(
 
 @pytest.mark.parametrize("meter_positive_import", [False, True])
 async def test_user_flow_success(hass, meter_positive_import: bool) -> None:
-    """Ersteinrichtung: Nach erfolgreicher Verbindungsvalidierung folgt der
-    zweite, optionale Schritt "grid_charge" - wird er unverändert (leer)
-    abgeschickt, gelten die Hard-Defaults aus const.py (deaktiviert,
-    Zeitfenster 00:00-00:05), siehe anforderung.yaml REQ-TIMED-SOC-CHARGE.
-    Danach folgt direkt die Abschlussseite ohne Dashboard-Auswahl
-    (REQ-VUE-DASHBOARD)."""
+    """Die Ersteinrichtung führt mit inaktiver Netzladung zur Zusammenfassung."""
     client = MagicMock()
     client.connect = AsyncMock(return_value=True)
     client.connected = True
@@ -150,76 +146,53 @@ async def test_user_flow_success(hass, meter_positive_import: bool) -> None:
         assert result["type"] == FlowResultType.FORM
         assert result["step_id"] == "user"
 
-        connection = VALID_INPUT.copy()
+        connection = {k: v for k, v in VALID_INPUT.items() if k != "host"}
         if meter_positive_import:
             connection[CONF_METER_POSITIVE_IMPORT] = True
         result2 = await hass.config_entries.flow.async_configure(
-            result["flow_id"], connection
+            result["flow_id"], {"host": VALID_INPUT["host"], "advanced": connection}
         )
         assert result2["type"] == FlowResultType.FORM
-        assert result2["step_id"] == "grid_charge"
+        assert result2["step_id"] == "finish"
+        assert not hass.config_entries.async_entries(DOMAIN)
 
         result3 = await hass.config_entries.flow.async_configure(result2["flow_id"], {})
-        assert result3["type"] == FlowResultType.FORM
-        assert result3["step_id"] == "finish"
-        assert not hass.config_entries.async_entries(DOMAIN)
-
-        result4 = await hass.config_entries.flow.async_configure(result3["flow_id"], {})
-        assert result4["type"] == FlowResultType.CREATE_ENTRY
-        assert result4["title"] == "SAX Power Home"
-        assert result4["data"]["host"] == "192.168.1.50"
-        assert result4["data"][CONF_METER_POSITIVE_IMPORT] is meter_positive_import
-        assert result4["data"]["timed_charge_enabled"] is False
-        assert result4["data"]["timed_charge_start"] == "00:00:00"
-        assert result4["data"]["timed_charge_end"] == "00:05:00"
-        assert "create_dashboard" not in result4["data"]
-        assert CONF_VUE_DASHBOARD_ENABLED not in result4["data"]
-        assert CONF_VUE_DASHBOARD_VERSION in result4["data"]
+        assert result3["type"] == FlowResultType.CREATE_ENTRY
+        assert result3["title"] == "SAX Power Home"
+        assert result3["data"]["host"] == "192.168.1.50"
+        assert result3["data"][CONF_METER_POSITIVE_IMPORT] is meter_positive_import
+        assert result3["data"]["dashboard_setup_pending"] is True
+        assert result3["data"]["timed_charge_enabled"] is False
+        assert result3["data"]["timed_charge_start"] == "00:00:00"
+        assert result3["data"]["timed_charge_end"] == "00:05:00"
+        assert "create_dashboard" not in result3["data"]
+        assert CONF_VUE_DASHBOARD_ENABLED not in result3["data"]
+        assert CONF_VUE_DASHBOARD_VERSION in result3["data"]
 
 
-async def test_user_flow_grid_charge_step_accepts_explicit_values(hass) -> None:
-    """Werden im zweiten Schritt explizite Werte angegeben, landen sie
-    unverändert in den Config-Entry-Daten."""
-    client = MagicMock()
-    client.connect = AsyncMock(return_value=True)
-    client.connected = True
-    read_result = MagicMock()
-    read_result.isError.return_value = False
-    read_result.registers = [50] * 115
-    client.read_holding_registers = AsyncMock(return_value=read_result)
-    client.write_register = AsyncMock(return_value=read_result)
-    client.close = MagicMock()
-
+async def test_user_flow_host_only(hass: HomeAssistant) -> None:
+    """REQ-IP-CONFIGURABLE-UI: Die zugeklappte Sektion nutzt alle Standardwerte."""
+    form = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    schema = form["data_schema"].schema
+    assert set(schema) == {"host", "advanced"}
+    assert schema["advanced"].options["collapsed"]
     with (
         patch(
-            "custom_components.sax_power.config_flow.AsyncModbusTcpClient",
-            return_value=client,
-        ),
-        patch("custom_components.sax_power.AsyncModbusTcpClient", return_value=client),
+            "custom_components.sax_power.config_flow._async_validate_connection"
+        ) as validate,
+        patch(
+            "custom_components.sax_power.config_flow._async_read_finish_summary",
+            return_value={"sunspec_available": False},
+        ) as summary,
     ):
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        result = await hass.config_entries.flow.async_configure(
+            form["flow_id"], {"host": "192.168.1.88"}
         )
-        result2 = await hass.config_entries.flow.async_configure(
-            result["flow_id"], VALID_INPUT
-        )
-        result3 = await hass.config_entries.flow.async_configure(
-            result2["flow_id"],
-            {
-                "timed_charge_enabled": True,
-                "timed_charge_start": "22:00:00",
-                "timed_charge_end": "06:00:00",
-            },
-        )
-        assert result3["type"] == FlowResultType.FORM
-        assert result3["step_id"] == "finish"
-        assert not hass.config_entries.async_entries(DOMAIN)
-
-        result4 = await hass.config_entries.flow.async_configure(result3["flow_id"], {})
-        assert result4["type"] == FlowResultType.CREATE_ENTRY
-        assert result4["data"]["timed_charge_enabled"] is True
-        assert result4["data"]["timed_charge_start"] == "22:00:00"
-        assert result4["data"]["timed_charge_end"] == "06:00:00"
+    assert result["step_id"] == "finish"
+    validate.assert_awaited_once_with("192.168.1.88", 502, 64)
+    summary.assert_awaited_once_with("192.168.1.88", 502, 100)
 
 
 @pytest.mark.parametrize("legacy_enabled", [None, False, True])
@@ -260,7 +233,7 @@ async def test_vue_legacy_enabled_options_do_not_invent_confirmed_baseline(
 
 
 async def test_finish_step_shows_summary_placeholders(hass) -> None:
-    """Dritter, abschließender Schritt der Ersteinrichtung ("finish", siehe
+    """Zweiter, abschließender Schritt der Ersteinrichtung ("finish", siehe
     anforderung.yaml REQ-SETUP-FINISH-SUMMARY): fasst Firmware, Seriennummer,
     SunSpec-Erreichbarkeit und Entity-Anzahl als description_placeholders
     zusammen, bevor der Config Entry angelegt wird."""
@@ -286,13 +259,12 @@ async def test_finish_step_shows_summary_placeholders(hass) -> None:
             DOMAIN, context={"source": config_entries.SOURCE_USER}
         )
         result2 = await hass.config_entries.flow.async_configure(
-            result["flow_id"], VALID_INPUT
+            result["flow_id"], {"host": VALID_INPUT["host"]}
         )
-        result3 = await hass.config_entries.flow.async_configure(result2["flow_id"], {})
 
-        assert result3["type"] == FlowResultType.FORM
-        assert result3["step_id"] == "finish"
-        placeholders = result3["description_placeholders"]
+        assert result2["type"] == FlowResultType.FORM
+        assert result2["step_id"] == "finish"
+        placeholders = result2["description_placeholders"]
         assert placeholders["firmware"] == "Master V61 / Gateway V54"
         assert placeholders["serial_number"] == "12345"
         assert placeholders["sunspec_status"] == "Erreichbar"
@@ -334,11 +306,10 @@ async def test_finish_step_handles_identity_sentinels(hass) -> None:
             DOMAIN, context={"source": config_entries.SOURCE_USER}
         )
         result2 = await hass.config_entries.flow.async_configure(
-            result["flow_id"], VALID_INPUT
+            result["flow_id"], {"host": VALID_INPUT["host"]}
         )
-        result3 = await hass.config_entries.flow.async_configure(result2["flow_id"], {})
 
-        placeholders = result3["description_placeholders"]
+        placeholders = result2["description_placeholders"]
         assert placeholders["sunspec_status"] == "Erreichbar"
         assert placeholders["firmware"] == "Master unbekannt / Gateway unbekannt"
         assert placeholders["serial_number"] == "unbekannt"
@@ -377,13 +348,12 @@ async def test_finish_step_marks_sunspec_unavailable(hass) -> None:
             DOMAIN, context={"source": config_entries.SOURCE_USER}
         )
         result2 = await hass.config_entries.flow.async_configure(
-            result["flow_id"], VALID_INPUT
+            result["flow_id"], {"host": VALID_INPUT["host"]}
         )
-        result3 = await hass.config_entries.flow.async_configure(result2["flow_id"], {})
 
-        assert result3["type"] == FlowResultType.FORM
-        assert result3["step_id"] == "finish"
-        placeholders = result3["description_placeholders"]
+        assert result2["type"] == FlowResultType.FORM
+        assert result2["step_id"] == "finish"
+        placeholders = result2["description_placeholders"]
         assert placeholders["sunspec_status"] == "Nicht erreichbar"
         assert "Nicht verfügbar" in placeholders["firmware"]
         assert "Nicht verfügbar" in placeholders["serial_number"]
@@ -402,7 +372,7 @@ async def test_user_flow_cannot_connect(hass) -> None:
             DOMAIN, context={"source": config_entries.SOURCE_USER}
         )
         result2 = await hass.config_entries.flow.async_configure(
-            result["flow_id"], VALID_INPUT
+            result["flow_id"], {"host": VALID_INPUT["host"]}
         )
         assert result2["type"] == FlowResultType.FORM
         assert result2["errors"] == {"base": "cannot_connect"}
@@ -464,7 +434,8 @@ async def test_open_user_flow_rejects_second_entry_for_any_endpoint(
         source=config_entries.SOURCE_DHCP,
     )
     entry.add_to_hass(hass)
-    user_input = {**VALID_INPUT, **connection_change}
+    connection = {**VALID_INPUT, **connection_change}
+    user_input = {"host": connection.pop("host"), "advanced": connection}
 
     with patch(
         "custom_components.sax_power.config_flow._async_validate_connection"
@@ -486,7 +457,7 @@ async def test_dhcp_discovery_prefills_host(hass) -> None:
     """DHCP-Discovery (siehe anforderung.yaml REQ-DHCP-DISCOVERY) leitet in
     den normalen "user"-Schritt weiter und belegt dessen Host-Feld mit der
     entdeckten IP vor; die restliche Ersteinrichtung (Verbindungsprüfung,
-    grid_charge/finish) läuft danach unverändert weiter."""
+    finish) läuft danach unverändert weiter."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN,
         context={"source": config_entries.SOURCE_DHCP},
@@ -519,19 +490,18 @@ async def test_dhcp_discovery_prefills_host(hass) -> None:
         ),
         patch("custom_components.sax_power.AsyncModbusTcpClient", return_value=client),
     ):
-        discovered_input = {**VALID_INPUT, "host": "192.168.1.77"}
+        discovered_input = {"host": "192.168.1.77"}
         result2 = await hass.config_entries.flow.async_configure(
             result["flow_id"], discovered_input
         )
         assert result2["type"] == FlowResultType.FORM
-        assert result2["step_id"] == "grid_charge"
+        assert result2["step_id"] == "finish"
 
         result3 = await hass.config_entries.flow.async_configure(result2["flow_id"], {})
-        result4 = await hass.config_entries.flow.async_configure(result3["flow_id"], {})
 
-        assert result4["type"] == FlowResultType.CREATE_ENTRY
-        assert result4["result"].unique_id == "aa:bb:cc:dd:ee:ff"
-        assert result4["result"].data["host"] == "192.168.1.77"
+        assert result3["type"] == FlowResultType.CREATE_ENTRY
+        assert result3["result"].unique_id == "aa:bb:cc:dd:ee:ff"
+        assert result3["result"].data["host"] == "192.168.1.77"
 
 
 async def test_dhcp_discovery_aborts_if_host_already_configured(hass) -> None:
@@ -687,6 +657,9 @@ async def test_reconfigure_removes_choice_and_preserves_bundle_history(
         data={
             **VALID_INPUT,
             CONF_VUE_DASHBOARD_ENABLED: vue_enabled,
+            "energy_flow": {"revision": 3},
+            "timed_charge_start": "22:30:00",
+            "dashboard_setup_pending": True,
             CONF_VUE_DASHBOARD_VERSION: "confirmed-hash",
             CONF_VUE_DASHBOARD_DISMISSED_VERSION: "ignored-hash",
         },
@@ -706,6 +679,9 @@ async def test_reconfigure_removes_choice_and_preserves_bundle_history(
     assert result["reason"] == "reconfigure_successful"
     assert entry.data["host"] == "192.168.1.99"
     assert CONF_VUE_DASHBOARD_ENABLED not in entry.data
+    assert entry.data["energy_flow"] == {"revision": 3}
+    assert entry.data["timed_charge_start"] == "22:30:00"
+    assert entry.data["dashboard_setup_pending"]
     assert entry.data[CONF_VUE_DASHBOARD_VERSION] == "confirmed-hash"
     assert entry.data[CONF_VUE_DASHBOARD_DISMISSED_VERSION] == "ignored-hash"
 
@@ -1569,7 +1545,7 @@ async def test_every_setup_step_renders_for_the_frontend(hass) -> None:
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_USER}
         )
-        for user_input in (VALID_INPUT, {}, {}):
+        for user_input in ({"host": VALID_INPUT["host"]}, {}):
             assert result["type"] == FlowResultType.FORM
             _assert_frontend_can_render(result["data_schema"])
             result = await hass.config_entries.flow.async_configure(

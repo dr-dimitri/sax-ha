@@ -3,17 +3,24 @@
     "step": {
       "user": {
         "title": "Connect SAX Power Home",
-        "description": "Connection details for the SAX Power Home (Plus) storage system via Modbus TCP.",
+        "description": "Enter the IP address of your battery. We will check the connection over Modbus TCP.",
         "data": {
-          "host": "IP address",
-          "port": "Port",
-          "slave_id_basic": "Slave ID (Basic Mode)",
-          "slave_id_extended": "Slave ID (SunSpec mode)",
-          "scan_interval": "Update interval (seconds)",
-          "meter_positive_import": "Positive raw meter power means grid import"
+          "host": "IP address"
         },
-        "data_description": {
-          "meter_positive_import": "Enable this if the SAX app shows grid import while Home Assistant shows feed-in, for example with some ADW200 installations. By default, positive meter readings mean feed-in."
+        "sections": {
+          "advanced": {
+            "name": "Advanced connection settings",
+            "data": {
+              "port": "Port",
+              "slave_id_basic": "Slave ID (Basic Mode)",
+              "slave_id_extended": "Slave ID (SunSpec mode)",
+              "scan_interval": "Update interval (seconds)",
+              "meter_positive_import": "Positive raw meter power means grid import"
+            },
+            "data_description": {
+              "meter_positive_import": "Enable this if the SAX app shows grid import while Home Assistant shows feed-in, for example with some ADW200 installations. By default, positive meter readings mean feed-in."
+            }
+          }
         }
       },
       "reconfigure": {
@@ -31,18 +38,9 @@
           "meter_positive_import": "Enable this if the SAX app shows grid import while Home Assistant shows feed-in, for example with some ADW200 installations. By default, positive meter readings mean feed-in."
         }
       },
-      "grid_charge": {
-        "title": "Grid charging (optional)",
-        "description": "Initial values for timed grid charging - can be changed later at any time via the \"Grid charge active\", \"Start\" and \"End\" entities. All fields are optional.",
-        "data": {
-          "timed_charge_enabled": "Grid charge active",
-          "timed_charge_start": "Start",
-          "timed_charge_end": "End"
-        }
-      },
       "finish": {
-        "title": "Setup complete",
-        "description": "Firmware: {firmware}\nSerial number: {serial_number}\nSunSpec mode: {sunspec_status}\n\n{entity_count} entities were created.\n\nThe SAX Power dashboard is automatically added to the sidebar as an integral part of this integration.\n\nPrice-optimized charging is deliberately not part of the initial setup and can be configured at any time via \"Configure\" on this integration."
+        "title": "Battery found",
+        "description": "Firmware: {firmware}\nSerial number: {serial_number}\nSunSpec mode: {sunspec_status}\n\nHome Assistant will create {entity_count} entities when you confirm. Then open **SAX Power** in the sidebar for help with energy flows, tariff, grid charging and forecasts."
       }
     },
     "flow_title": "SAX Power Home ({host})",

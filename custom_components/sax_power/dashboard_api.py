@@ -11,9 +11,18 @@ from homeassistant.components import websocket_api
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import translation
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import DOMAIN
 from .dashboard_consumption import async_register_consumption
+from .dashboard_energy_flow import (
+    SAVE_COMMAND as SAVE_ENERGY_FLOW,
+)
+from .dashboard_energy_flow import (
+    SIGNAL,
+    energy_metadata,
+    websocket_save_energy_flow,
+)
 from .dashboard_grid_serving import async_register_dashboard_grid_serving
 from .dashboard_statistics import async_register_dashboard_statistics
 from .dashboard_tariff import async_register_dashboard_tariff
@@ -39,6 +48,8 @@ def async_register_dashboard_api(hass: HomeAssistant) -> None:
     """Registriere den datenlesenden Befehl einmal pro Home-Assistant-Lauf."""
     if SUBSCRIBE_COMMAND not in hass.data.get(websocket_api.DOMAIN, {}):
         websocket_api.async_register_command(hass, websocket_subscribe_dashboard)
+    if SAVE_ENERGY_FLOW not in hass.data.get(websocket_api.DOMAIN, {}):
+        websocket_api.async_register_command(hass, websocket_save_energy_flow)
     async_register_dashboard_statistics(hass)
     async_register_consumption(hass)
     async_register_dashboard_tariff(hass)
@@ -141,7 +152,13 @@ async def websocket_subscribe_dashboard(
                 if metadata := _metadata(entry, entry_id, translations, connection):
                     entities.append(metadata)
         entities.sort(key=lambda entity: (entity["domain"], entity["key"]))
-        connection.send_event(msg_id, {"entities": entities})
+        config_entry = hass.config_entries.async_get_entry(entry_id)
+        energy = (
+            energy_metadata(config_entry, connection)
+            if entities and config_entry
+            else None
+        )
+        connection.send_event(msg_id, {"entities": entities, "energy_flow": energy})
 
     @callback
     def registry_updated(event: Event[er.EventEntityRegistryUpdatedData]) -> None:
@@ -158,12 +175,15 @@ async def websocket_subscribe_dashboard(
         er.EVENT_ENTITY_REGISTRY_UPDATED, registry_updated
     )
 
+    remove_energy = async_dispatcher_connect(hass, SIGNAL + entry_id, send_metadata)
+
     @callback
     def unsubscribe() -> None:
         nonlocal active
         if active:
             active = False
             remove_listener()
+            remove_energy()
 
     # Vor dem ersten await eintragen: Disconnect/Unsubscribe während des
     # Übersetzungsladens darf später keinen verwaisten Listener erzeugen.

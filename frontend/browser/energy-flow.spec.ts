@@ -1,0 +1,157 @@
+import { expect, test, type Locator } from "@playwright/test";
+import type { HomeAssistant } from "../src/types";
+
+async function readings(panel: Locator, values: Record<string, string>) {
+  await panel.evaluate((element, changes) => {
+    const host = element as HTMLElement & { hass: HomeAssistant };
+    const states = { ...host.hass.states };
+    for (const [name, state] of Object.entries(changes)) {
+      const id = "sensor." + name;
+      states[id] = { ...states[id], state };
+    }
+    host.hass = { ...host.hass, states };
+  }, values);
+}
+
+test("all battery images share live routes, with net EV supply and reduced motion", async ({
+  page,
+}, info) => {
+  await page.goto("/sax-power-vue/allgemein");
+  if (info.project.name.endsWith("en")) {
+    await page.locator("#language").click();
+    await page.locator("#theme").click();
+  }
+  const panel = page.locator("sax-power-vue-panel");
+  await expect(panel.locator(".energy-pv")).toContainText(/5[,.]48 kW/);
+  await expect(panel.locator(".energy-home")).toContainText(/1[,.]84 kW/);
+  await expect(panel.locator("[data-flow='pv-battery']")).toHaveCount(1);
+  await expect(panel.locator("[data-flow='pv-ev']")).toHaveCount(1);
+  for (const image of ["ring", "glass", "segments"]) {
+    await expect(panel.locator(".battery-level")).toHaveAttribute(
+      "data-variant",
+      image,
+    );
+    await expect(panel.locator(".energy-diagram > use")).toHaveCount(4);
+    await panel.locator(".battery-cycle").click();
+  }
+  await readings(panel, { solar_east: "0", solar_west: "0", garage: "-3.5" });
+  await expect(panel.locator("[data-flow='ev-battery']")).toHaveCount(1);
+  await expect(panel.locator("[data-flow='ev-home']")).toHaveCount(1);
+  await expect(panel.locator("[data-flow='ev-grid']")).toHaveCount(1);
+  await expect(panel.locator(".energy-home")).toContainText(/1[,.]26 kW/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(panel.locator(".energy-pulses").first()).toHaveCSS(
+    "display",
+    "none",
+  );
+  await readings(panel, { solar_east: "unavailable" });
+  await expect(panel.locator(".energy-route")).toHaveCount(0);
+  await expect(panel.locator(".energy-pv")).toContainText("–");
+  await expect(panel.locator(".energy-home")).toContainText("–");
+  await expect(page.locator("#actions")).toHaveText("Keine Aktion");
+});
+
+test("device details validate sources, preserve drafts and hide unconfigured nodes", async ({
+  page,
+}) => {
+  await page.goto("/sax-power-vue/allgemein?no-pv");
+  const panel = page.locator("sax-power-vue-panel");
+  await expect(panel.locator("[data-flow='grid-battery']")).toHaveCount(1);
+  await expect(panel.locator(".energy-pv,.energy-ev")).toHaveCount(0);
+  await panel.locator(".device-details summary").click();
+  await panel.locator(".energy-edit").click();
+  await panel.locator("[name=pv_mode]").selectOption("inverters");
+  await panel.locator("[name=pv_0]").selectOption("sensor.solar_east");
+  await panel.locator(".energy-add-pv").click();
+  await panel.locator("[name=pv_1]").selectOption("sensor.solar_west");
+  await panel.locator(".energy-add-box").click();
+  await panel.locator("[name=wallbox_0]").selectOption("sensor.solar_east");
+  await expect(panel.locator(".energy-save")).toBeDisabled();
+  await panel.locator("[name=wallbox_0]").selectOption("sensor.garage");
+  await panel.locator("[name=bidirectional_0]").check();
+  await panel.locator("[name=invert_0]").selectOption({ index: 1 });
+  await panel.locator(".energy-add-box").click();
+  await panel.locator("[name=wallbox_1]").selectOption("sensor.carport");
+  await page.locator("#failure").click();
+  await panel.locator(".energy-save").click();
+  await expect(panel.locator(".energy-settings [role=alert]")).toBeVisible();
+  await expect(panel.locator("[name=wallbox_1]")).toHaveValue("sensor.carport");
+  await expect(panel.locator(".energy-pv,.energy-ev")).toHaveCount(0);
+  await page.locator("#hold-action").click();
+  await panel.locator(".energy-save").click();
+  await expect(panel.locator(".energy-save")).toBeDisabled();
+  await expect(panel.locator(".energy-settings [role=status]")).toBeVisible();
+  await page.locator("#release-action").click();
+  await expect(panel.locator(".energy-ev")).toContainText("1,10 kW");
+  await expect(panel.locator(".energy-pv")).toContainText("5,48 kW");
+  await expect(panel.locator(".energy-home")).toContainText("7,51 kW");
+  await panel.locator(".energy-edit").click();
+  await panel.locator("[name=pv_mode]").selectOption("meter");
+  await expect(panel.locator("[name=pv_1]")).toHaveCount(0);
+  await panel.locator("[name=pv_0]").selectOption("sensor.solar_west");
+  await panel.locator(".energy-box button").first().click();
+  await panel.locator(".energy-box button").first().click();
+  await panel.locator(".energy-save").click();
+  await expect(panel.locator(".energy-ev")).toHaveCount(0);
+  await expect(panel.locator(".energy-pv")).toContainText("3,36 kW");
+  await expect(page.locator("#actions")).toContainText("3: energy_flow");
+  expect(
+    await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+});
+
+test("first setup can be completed and reopened without enabling charging", async ({
+  page,
+}) => {
+  await page.goto("/sax-power-vue/allgemein?setup");
+  const panel = page.locator("sax-power-vue-panel");
+  const next = panel.locator(".guide-next");
+  await expect(panel.locator(".setup-guide")).toBeVisible();
+  await panel.locator(".energy-add-box").click();
+  await expect(next).toBeDisabled();
+  await panel.locator(".energy-box button").click();
+  await next.click();
+  await expect(panel.locator(".electricity-price-card")).toBeVisible();
+  await next.click();
+  await expect(panel.locator(".electricity-charging")).toBeVisible();
+  await next.click();
+  await expect(panel.locator(".grid-serving-source")).toBeVisible();
+  await expect(page.locator("#actions")).toHaveText("Keine Aktion");
+  await next.click();
+  await expect(panel.locator(".overview")).toBeVisible();
+  await expect(page.locator("#actions")).toContainText('"sources":null');
+  await panel.locator(".device-details summary").click();
+  await panel.locator(".energy-start").click();
+  await expect(panel.locator(".setup-guide")).toBeVisible();
+  await panel.locator(".guide-close").click();
+  await expect(panel.locator(".overview")).toBeVisible();
+  await expect(page.locator("#actions")).toContainText("1: energy_flow");
+});
+
+test("setup without a tariff uses the existing time window and leaves the switch off", async ({
+  page,
+}) => {
+  await page.goto("/sax-power-vue/allgemein?setup&no-tariff");
+  const panel = page.locator("sax-power-vue-panel");
+  await panel.locator(".guide-next").click();
+  await panel.locator(".guide-next").click();
+  await expect(panel.locator(".time-window-control")).toBeVisible();
+  await expect(panel.locator(".entity-control input")).not.toBeChecked();
+  const start = panel.locator(".time-window-control input").first();
+  await start.fill("20:30");
+  await start.blur();
+  await expect(panel.locator(".guide-next")).toBeDisabled();
+  await panel.locator(".time-window-control__cancel").click();
+  await panel.locator(".guide-next").click();
+  await expect(page.locator("#actions")).toHaveText("Keine Aktion");
+});
+
+test("read-only users see the diagram without the admin assistant or editor", async ({
+  page,
+}) => {
+  await page.goto("/sax-power-vue/allgemein?read-only");
+  const panel = page.locator("sax-power-vue-panel");
+  await expect(panel.locator(".energy-diagram")).toBeVisible();
+  await panel.locator(".device-details summary").click();
+  await expect(panel.locator(".setup-guide,.energy-settings")).toHaveCount(0);
+});

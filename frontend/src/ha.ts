@@ -13,6 +13,8 @@ import {
 import type {
   DashboardEntityMetadata,
   DashboardMetadata,
+  EnergyConfiguration,
+  EnergySources,
   EntityDomain,
   HassEntity,
   GridServingForecastSource,
@@ -93,6 +95,12 @@ export interface SaxDashboard {
   perform(domain: EntityDomain, key: string, value: unknown): Promise<boolean>;
   performChargingSettings(values: Record<string, string>): Promise<boolean>;
   clearControlError(domain: EntityDomain, key: string): void;
+  ownIds: ComputedRef<ReadonlySet<string>>;
+  energy: Readonly<Ref<EnergyConfiguration | null>>;
+  saveEnergy(
+    sources: EnergySources | null,
+    revision: number,
+  ): Promise<EnergyConfiguration>;
   tariff: Readonly<Ref<TariffProfile | null>>;
   loadTariff(): Promise<TariffProfile>;
   saveTariff(draft: TariffDraft): Promise<TariffProfile>;
@@ -291,6 +299,7 @@ export function useSaxDashboard(
   const error = computed(() =>
     errorKey.value ? messages[language.value][errorKey.value] : null,
   );
+  const energy = shallowRef<EnergyConfiguration | null>(null);
   const metadata = shallowRef<readonly DashboardEntityMetadata[]>([]);
   const actions = reactive(new Map<string, Action>());
   const running = reactive(new Map<string, Action>());
@@ -314,7 +323,10 @@ export function useSaxDashboard(
   const stop = watch(
     [() => getHass()?.connection, getEntryId, () => getHass()?.language],
     ([connection, entryId, locale], old, cleanup) => {
-      reset(connection !== old?.[0] || entryId !== old?.[1]);
+      const newSession = connection !== old?.[0] || entryId !== old?.[1];
+      // A reconnect may keep the draft, a new HA session must not inherit sensor IDs.
+      if (newSession) energy.value = null;
+      reset(newSession);
       errorKey.value = null;
       connected.value = connection?.connected ?? false;
       if (!connection || !entryId) return;
@@ -358,6 +370,7 @@ export function useSaxDashboard(
                 return;
               }
               metadata.value = message.entities;
+              energy.value = message.energy_flow ?? null;
               const currentIds = new Set(
                 message.entities.map((item) => item.entity_id),
               );
@@ -959,8 +972,38 @@ export function useSaxDashboard(
     return result;
   }
 
+  async function saveEnergy(
+    sources: EnergySources | null,
+    revision: number,
+  ): Promise<EnergyConfiguration> {
+    const hass = getHass();
+    const entryId = getEntryId();
+    if (!connected.value || !ready.value) throw { code: "disconnected" };
+    if (!hass?.callWS || !entryId || !energy.value?.can_edit)
+      throw { code: "forbidden" };
+    const current = generation;
+    const result = await hass.callWS<EnergyConfiguration>({
+      type: "sax_power/dashboard/energy_flow/save",
+      entry_id: entryId,
+      sources,
+      revision,
+    });
+    if (current !== generation || !connected.value)
+      throw { code: "disconnected" };
+    if (!result?.sources || !Number.isInteger(result.revision))
+      throw { code: "failed" };
+    if (energy.value && result.revision >= energy.value.revision)
+      energy.value = result;
+    return result;
+  }
+
   return {
     language,
+    ownIds: computed(
+      () => new Set(metadata.value.map((item) => item.entity_id)),
+    ),
+    energy: computed(() => energy.value),
+    saveEnergy,
     ready: readonly(ready),
     connected: readonly(connected),
     error,

@@ -22,17 +22,10 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def initial_config_value(hass: HomeAssistant, entry_id: str, key: str) -> Any | None:
-    """Liest einen optionalen Vorgabewert aus den Config-Entry-Daten (siehe
-    z. B. CONF_TIMED_CHARGE_START in const.py, abgefragt im zweiten Schritt
-    der Ersteinrichtung in config_flow.py).
+    """Lies die Vorgabe für den ersten Start ohne gespeicherten Zustand.
 
-    Nur als letzte Fallback-Stufe gedacht, NACHDEM eine RestoreEntity bereits
-    erfolglos nach einem zuvor gespeicherten echten Zustand gefragt wurde
-    (siehe z. B. SaxPowerTimedChargeStartTime.async_added_to_hass) - wirkt
-    sich dadurch effektiv nur auf den allerersten Start eines neu
-    eingerichteten Eintrags aus. Gibt None zurück, wenn kein Config Entry
-    gefunden wird oder der Schlüssel fehlt (z. B. bei über Reconfigure
-    aktualisierten oder vor Einführung dieses Schritts angelegten Einträgen).
+    REQ-TIMED-SOC-CHARGE: Ein gespeicherter Zustand hat immer Vorrang vor
+    den Startwerten neuer Einträge und individuellen Vorgaben älterer Einträge.
     """
     entry = hass.config_entries.async_get_entry(entry_id)
     if entry is None:

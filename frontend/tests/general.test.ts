@@ -302,7 +302,7 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
       "Ladezyklen",
     ]);
     expect(deviceRows.at(-1)).toBe("Speicher");
-    expect(root.querySelector(".storage-facts")?.textContent).toContain(
+    expect(root.querySelector(".energy-grid")?.textContent).toContain(
       "Netzbezug42 W",
     );
     expect(root.textContent).toContain("Steuermodus");
@@ -324,7 +324,7 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
     expect(root.querySelector(".storage-flow")?.textContent).toBe(
       "Lädt mit 1,82 kW",
     );
-    expect(root.querySelector(".storage-facts")?.textContent).toContain(
+    expect(root.querySelector(".energy-grid")?.textContent).toContain(
       "Einspeisung420 W",
     );
     expect(
@@ -341,11 +341,11 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
       "90 %",
     );
     await update("smartmeter_power", "1600");
-    expect(root.querySelector(".storage-facts")?.textContent).toContain(
+    expect(root.querySelector(".energy-grid")?.textContent).toContain(
       "Netzbezug1,60 kW",
     );
     await update("smartmeter_power", "-0.003", "kW");
-    expect(root.querySelector(".storage-facts")?.textContent).toContain(
+    expect(root.querySelector(".energy-grid")?.textContent).toContain(
       "Einspeisung3 W",
     );
     await update("charge_power", "0");
@@ -363,7 +363,7 @@ describe("REQ-VUE-GENERAL: general dashboard view", () => {
       "Nicht verfügbar",
     );
     await update("smartmeter_power", "unknown");
-    expect(root.querySelector(".storage-facts")?.textContent).toContain(
+    expect(root.querySelector(".energy-grid")?.textContent).toContain(
       "NetzleistungUnbekannt",
     );
     expect(callService).not.toHaveBeenCalled();

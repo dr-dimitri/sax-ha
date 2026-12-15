@@ -967,6 +967,15 @@ async function applyCharging(): Promise<void> {
     chargingSaving.value = false;
   }
 }
+defineExpose({
+  busy: computed(
+    () =>
+      priceDraft.value ||
+      chargingOpen.value ||
+      chargingSaving.value ||
+      togglePending.value !== null,
+  ),
+});
 </script>
 <template>
   <div class="electricity-tariff-view">

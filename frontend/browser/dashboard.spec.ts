@@ -358,12 +358,13 @@ test("compact device views retain readable controls and entities across availabl
       ];
   const heightBudgets: Record<string, number> = {
     allgemein: 850,
+    "pv-prognose": 900,
     "netzdienliches-laden": 1100,
     stromtarif: 900,
     ersparnis: 1600,
   };
   const contentLabels = panel.locator(
-    ".storage-soc > span, .entity-control__name, .entity-value__name, .savings-rows dt, .savings-periods h2, .tariff-plan h2",
+    ".storage-soc > span, .entity-control__name, .entity-value__name, .savings-rows dt, .savings-periods h2, .tariff-plan h2, .pv-source h2, .pv-modes label",
   );
 
   for (const tab of pages) {
@@ -386,6 +387,8 @@ test("compact device views retain readable controls and entities across availabl
       await expect(panel.locator(".savings-chart")).toBeVisible();
     } else if (tab.path === "allgemein")
       await expect(panel.locator(".storage-level")).toBeVisible();
+    else if (tab.path === "pv-prognose")
+      await expect(panel.locator(".pv-source select").first()).toBeVisible();
     else await expect(panel.locator(".entity-control").first()).toBeVisible();
     if (tab.path === "netzdienliches-laden") {
       await panel.locator(".pause-edit").click();
@@ -496,7 +499,9 @@ test("compact device views retain readable controls and entities across availabl
               checkbox && control.closest(".charging-view__rows--months");
             const target = checkbox
               ? control.closest(".entity-control__switch-target")
-              : control;
+              : control.matches("input[type=radio]")
+                ? control.closest("label")
+                : control;
             if (!target) {
               violations.push(
                 `${name(control)} is missing its checkbox click target`,
@@ -590,7 +595,7 @@ test("compact device views retain readable controls and entities across availabl
               );
           }
           for (const label of section.querySelectorAll(
-            ".storage-soc > span, .entity-control__name, .entity-value__name, .savings-rows dt, .savings-periods h2, .tariff-plan h2",
+            ".storage-soc > span, .entity-control__name, .entity-value__name, .savings-rows dt, .savings-periods h2, .tariff-plan h2, .pv-source h2, .pv-modes label",
           )) {
             if (!visible(label)) violations.push(`${name(label)} is hidden`);
             const rect = label.getBoundingClientRect();
@@ -782,15 +787,15 @@ test("storage requires confirmation in both directions and cancellation keeps th
   }
 });
 
-test("one dashboard with four main tabs and three subpages, local assets and responsive screenshots", async ({
+test("one dashboard with five main tabs and three subpages, local assets and responsive screenshots", async ({
   page,
 }, testInfo) => {
   const panel = page.locator("sax-power-vue-panel");
   const language = testInfo.project.name.endsWith("en") ? "en" : "de";
   await expect(panel.locator("nav a")).toHaveText(
     language === "de"
-      ? ["Übersicht", "Laden", "Tarif", "Bilanz"]
-      : ["Overview", "Charging", "Tariff", "Savings"],
+      ? ["Übersicht", "Laden", "PV-Prognose", "Tarif", "Bilanz"]
+      : ["Overview", "Charging", "PV forecast", "Tariff", "Savings"],
   );
   expect(
     await panel
@@ -799,6 +804,7 @@ test("one dashboard with four main tabs and three subpages, local assets and res
   ).toEqual([
     "/sax-power-vue/allgemein",
     "/sax-power-vue/laden",
+    "/sax-power-vue/pv-prognose",
     "/sax-power-vue/stromtarif",
     "/sax-power-vue/ersparnis",
   ]);
@@ -848,6 +854,8 @@ test("one dashboard with four main tabs and three subpages, local assets and res
       await expect(panel.locator(".electricity-consumption")).toBeVisible();
       await expect(panel.locator(".electricity-pause")).toBeVisible();
       await expect(panel.locator(".electricity-price-card")).toHaveCount(0);
+    } else if (tab.path === "pv-prognose") {
+      await expect(panel.locator(".pv-source")).toBeVisible();
     } else if (tab.path === "verbrauchsprognose") {
       await expect(panel.locator(".consumption-settings input")).toHaveCount(2);
     } else if (tab.path === "ersparnis") {
@@ -1619,7 +1627,7 @@ for (const legacyPath of ["ladeautomatik", "dynamisches-laden"]) {
       "href",
       "/sax-power-vue/stromtarif",
     );
-    await expect(panel.locator("nav a")).toHaveCount(4);
+    await expect(panel.locator("nav a")).toHaveCount(5);
     await expect(panel.locator(`nav a[href$='/${legacyPath}']`)).toHaveCount(0);
     await page.reload();
     await expect(panel.locator(".electricity-tariff-view")).toBeVisible();

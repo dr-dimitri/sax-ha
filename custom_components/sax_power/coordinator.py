@@ -81,6 +81,7 @@ from .const import (
     CONF_FIXED_TIME_CHARGE_ENABLED,
     CONF_FIXED_TIME_CHARGE_START,
     CONF_PRICE_SENSOR,
+    CONF_PV_PLANT,
     CONF_TOU_STORAGE_CHARGING,
     CONF_VUE_DASHBOARD_ENABLED,
     CONTROL_MODE_LABELS,
@@ -231,6 +232,7 @@ from .infrastructure.economics_store import (
 from .infrastructure.economics_store import EconomicsState, EconomicsStateStore
 from .infrastructure.energy_store import EnergyState, EnergyStateStore
 from .infrastructure.fixed_time_charge_store import FixedTimeChargeStateStore
+from .infrastructure.internal_pv import InternalPvForecast
 from .infrastructure.pv_bridge_forecast import PvBridgeForecast
 from .infrastructure.pv_forecast_reading import PvForecastReading
 from .infrastructure.repair_issues import (
@@ -640,13 +642,20 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._price_charge_status = PRICE_STATUS_OFF
         self._price_charge_decision_revision = self._month_control_revision
         self.price_planner = SaxPricePlanner(hass, self)
+        self.internal_pv = InternalPvForecast(hass, self._internal_pv_updated)
         self.pv_forecast_reading = PvForecastReading(
             hass,
             lambda: self.price_planner.pv_forecast_entity_id,
             self.async_update_listeners,
         )
         self._pv_bridge_forecast = PvBridgeForecast(
-            hass, lambda: self.price_planner.pv_forecast_entity_id
+            hass,
+            lambda: self.price_planner.pv_forecast_entity_id,
+            lambda now: (
+                self.internal_pv.intervals(now)
+                if self.price_planner.internal_pv_enabled
+                else None
+            ),
         )
         # Wirtschaftlichkeit: bestimmt den zu einem Zeitpunkt gültigen
         # Netzbezugspreis (REQ-ECONOMICS-TARIFFS). Ohne konfigurierten
@@ -1195,7 +1204,11 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.bridge_charge_min_energy_kwh,
             self.bridge_charge_soc_buffer,
             self.tariff_provider.config,
-            self.price_planner.pv_forecast_entity_id,
+            (
+                self.options.get(CONF_PV_PLANT)
+                if self.price_planner.internal_pv_enabled
+                else self.price_planner.pv_forecast_entity_id
+            ),
         )
         if (
             not self.bridge_charge_enabled
@@ -5169,6 +5182,44 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
         )
 
+    def async_setup_pv(self) -> None:
+        """REQ-PV-FORECAST: deactivate the other provider before updating listeners."""
+        self.internal_pv.async_setup(
+            self.options.get(CONF_PV_PLANT)
+            if self.price_planner.internal_pv_enabled
+            else None
+        )
+        self._pv_bridge_forecast.sync_source()
+        self._publish_pv_forecast()
+        self.pv_forecast_reading.async_setup()
+
+    def _internal_pv_updated(self) -> None:
+        if self._shutdown_started or not self.price_planner.internal_pv_enabled:
+            return
+        self.price_planner.evaluate()
+        self._publish_pv_forecast()
+        self._async_schedule_month_control_change()
+
+    def _publish_pv_forecast(self) -> None:
+        self._grid_serving_forecast_kwh = self.price_planner.grid_serving_forecast_kwh()
+        if self.data is not None:
+            self.data["grid_serving_forecast_kwh"] = self._grid_serving_forecast_kwh
+
+    def async_set_pv_options(self, options: dict[str, Any]) -> None:
+        """Accept validated options before returning to the WebSocket caller."""
+        self._raise_if_shutdown()
+        entry = self.hass.config_entries.async_get_entry(self.entry_id)
+        if entry is None or self._control_bootstrap_pending:
+            raise HomeAssistantError("Integration not ready")
+        if error := bridge_configuration_error(options):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key=error
+            )
+        if entry.options != options:
+            self._apply_tariff_options(options)
+            self.hass.config_entries.async_update_entry(entry, options=options)
+            self._async_schedule_month_control_change()
+
     async def async_apply_tariff_options(self, options: dict[str, Any]) -> None:
         """Apply a Config Flow change through the same owner as the dashboard."""
         self._raise_if_shutdown()
@@ -5197,11 +5248,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if source_changed:
             # REQ-GRID-SERVING-CHARGE: Forecast value and selected source are
             # software data; publish them together before the device lock clears.
-            self._grid_serving_forecast_kwh = (
-                self.price_planner.grid_serving_forecast_kwh()
-            )
-            if self.data is not None:
-                self.data["grid_serving_forecast_kwh"] = self._grid_serving_forecast_kwh
+            self.async_setup_pv()
         self._reconcile_tariff_automation(
             previous_tariff_type=previous_tariff_type, enabled=enabled
         )
@@ -5220,7 +5267,6 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if source_changed:
             self.reconcile_charge_time_source()
             self.price_planner.async_setup()
-            self.pv_forecast_reading.async_setup()
             self.tariff_provider.async_setup()
             self.notify_tariff_revision()
         elif previous_enabled != (
@@ -6604,7 +6650,8 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         grid_serving_forecast_kwh = self.price_planner.grid_serving_forecast_kwh()
         grid_serving_forecast_threshold = self.grid_serving_forecast_threshold_kwh
         grid_serving_forecast_sensor_configured = (
-            self.price_planner.grid_serving_pv_forecast_entity_id is not None
+            self.price_planner.internal_pv_enabled
+            or self.price_planner.grid_serving_pv_forecast_entity_id is not None
         )
         grid_serving_forecast_allowed = grid_serving_forecast_threshold <= 0 or (
             grid_serving_forecast_kwh is not None
@@ -7660,6 +7707,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Externe Zustandsänderungen und der Preisintervall-Timer dürfen
         # während der folgenden Store-Flushes keine neuen Entscheidungen
         # oder Schreibvorgänge mehr anstoßen (REQ-SETUP-ROLLBACK).
+        await self.internal_pv.async_shutdown()
         await self.price_planner.async_shutdown()
         await self.pv_forecast_reading.async_shutdown()
         self.tariff_provider.async_shutdown()

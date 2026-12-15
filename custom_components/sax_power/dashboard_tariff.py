@@ -43,6 +43,7 @@ from .const import (
     CONF_ECONOMICS_WINDOW_START,
     CONF_FIXED_TIME_CHARGE_ENABLED,
     CONF_FIXED_TIME_CHARGE_START,
+    CONF_INTERNAL_PV_FORECAST,
     CONF_PRICE_ATTRIBUTE,
     CONF_PRICE_SENSOR,
     CONF_PRICE_UNIT,
@@ -108,6 +109,7 @@ class _Tariff(TypedDict):
     fixed_time_charging: dict[str, bool | str | None]
     storage_charging: NotRequired[dict[str, Any]]
     storage_prices: NotRequired[list[dict[str, Any]]]
+    internal_pv: NotRequired[bool]
     all_low_tariffs_enabled: bool
 
 
@@ -128,6 +130,7 @@ def _revision(entry: ConfigEntry) -> str:
     """Nur Tarifänderungen erzeugen Konflikte; andere Options bleiben erhalten."""
     keys = {
         CONF_DASHBOARD_TARIFF_PROFILES,
+        CONF_INTERNAL_PV_FORECAST,
         CONF_FIXED_TIME_CHARGE_ENABLED,
         CONF_FIXED_TIME_CHARGE_START,
         *ECONOMICS_OPTION_KEYS,
@@ -180,6 +183,8 @@ def _result(
         and connection.user.is_admin
         and config.tariff_type is TariffType.TIME_OF_USE,
     }
+    if entry.options.get(CONF_INTERNAL_PV_FORECAST) is True:
+        result["internal_pv"] = True
     if config.tariff_type is TariffType.TIME_OF_USE:
         storage = storage_charging_from_options(entry.options)
         if storage is None:
@@ -430,6 +435,15 @@ def _configuration_profile(
 ) -> dict[str, Any]:
     if not isinstance(submitted, dict):
         raise ValueError("A complete profile is required")
+
+    def forecast_source() -> str | None:
+        if entry.options.get(CONF_INTERNAL_PV_FORECAST) is True:
+            # An inactive, removed external sensor must not block tariff edits.
+            return tariff_profiles_from_options(entry.options)[tariff_type].get(
+                CONF_PV_FORECAST_SENSOR
+            )
+        return _sensor(hass, submitted["pv_sensor"], optional=True)
+
     if tariff_type == TariffType.TIME_OF_USE:
         if set(submitted) != {
             "base_price_ct_kwh",
@@ -439,9 +453,7 @@ def _configuration_profile(
         }:
             raise ValueError("A complete time-of-use profile is required")
         profile = _profile(submitted)
-        profile[CONF_PV_FORECAST_SENSOR] = _sensor(
-            hass, submitted["pv_sensor"], optional=True
-        )
+        profile[CONF_PV_FORECAST_SENSOR] = forecast_source()
         previous = tariff_profiles_from_options(entry.options)[TariffType.TIME_OF_USE]
         profile[CONF_BRIDGE_CHARGE_ENABLED] = previous.get(
             CONF_BRIDGE_CHARGE_ENABLED, False
@@ -504,7 +516,7 @@ def _configuration_profile(
         CONF_PRICE_ATTRIBUTE: (
             attribute.strip() or None if attribute is not None else None
         ),
-        CONF_PV_FORECAST_SENSOR: _sensor(hass, submitted["pv_sensor"], optional=True),
+        CONF_PV_FORECAST_SENSOR: forecast_source(),
         CONF_PV_FORECAST_FACTOR: int(factor),
     }
 

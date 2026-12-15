@@ -14,6 +14,7 @@ from ..const import (
     CONF_ECONOMICS_TARIFF_TYPE,
     CONF_ECONOMICS_TOU_BASE_PRICE,
     CONF_FIXED_TIME_CHARGE_ENABLED,
+    CONF_INTERNAL_PV_FORECAST,
     CONF_PRICE_ATTRIBUTE,
     CONF_PRICE_SENSOR,
     CONF_PRICE_UNIT,
@@ -71,7 +72,9 @@ def bridge_configuration_error(options: Mapping[str, Any]) -> str | None:
     """REQ-BRIDGE-CHARGE: an enabled bridge must retain its configured source."""
     if not bridge_charge_selected(options):
         return None
-    if not options.get(CONF_PV_FORECAST_SENSOR):
+    if options.get(CONF_INTERNAL_PV_FORECAST) is not True and not options.get(
+        CONF_PV_FORECAST_SENSOR
+    ):
         return "bridge_pv_start_required"
     if options.get(CONF_ECONOMICS_TARIFF_TYPE) != TariffType.TIME_OF_USE:
         return "bridge_tariff_required"
@@ -104,6 +107,10 @@ def tariff_profiles_from_options(
             key: deepcopy(options[key])
             for key in TARIFF_PROFILE_KEYS[TariffType.DYNAMIC.value]
             if key != CONF_ECONOMICS_FEED_IN_PRICE and key in options
+            # REQ-PV-FORECAST: the PV start source need not predict tomorrow.
+            and not (
+                key == CONF_PV_FORECAST_SENSOR and active == TariffType.TIME_OF_USE
+            )
         }
     return profiles
 

@@ -65,12 +65,14 @@ from .const import (
     CONF_FIXED_TIME_CHARGE_ENABLED,
     CONF_FIXED_TIME_CHARGE_START,
     CONF_GRID_SERVING_PV_FORECAST_SENSOR,
+    CONF_INTERNAL_PV_FORECAST,
     CONF_METER_POSITIVE_IMPORT,
     CONF_PRICE_ATTRIBUTE,
     CONF_PRICE_SENSOR,
     CONF_PRICE_UNIT,
     CONF_PV_FORECAST_FACTOR,
     CONF_PV_FORECAST_SENSOR,
+    CONF_PV_PLANT,
     CONF_SCAN_INTERVAL,
     CONF_SETUP_PENDING,
     CONF_SLAVE_ID_BASIC,
@@ -794,8 +796,10 @@ class SaxPowerOptionsFlow(OptionsFlow):
                     **user_input,
                     CONF_BRIDGE_CHARGE_ENABLED: bridge_charge_selected(current),
                 }
-            if user_input.get(CONF_BRIDGE_CHARGE_ENABLED) and not user_input.get(
-                CONF_PV_FORECAST_SENSOR
+            if (
+                current.get(CONF_INTERNAL_PV_FORECAST) is not True
+                and user_input.get(CONF_BRIDGE_CHARGE_ENABLED)
+                and not user_input.get(CONF_PV_FORECAST_SENSOR)
             ):
                 errors[CONF_PV_FORECAST_SENSOR] = "bridge_pv_start_required"
             elif (
@@ -835,9 +839,22 @@ class SaxPowerOptionsFlow(OptionsFlow):
         # gerendert verlöre das Formular jede andere Änderung derselben
         # Seite (Tarifart, PV-Prognose, Investitionskosten, Vorlauf) - wie
         # bei allen Folgeschritten gewinnt deshalb die letzte Eingabe.
+        schema = self._suggested(STEP_OPTIONS_SCHEMA, user_input)
+        if self.config_entry.options.get(CONF_INTERNAL_PV_FORECAST) is True:
+            schema = vol.Schema(
+                {
+                    key: value
+                    for key, value in schema.schema.items()
+                    if str(key)
+                    not in (
+                        CONF_PV_FORECAST_SENSOR,
+                        CONF_GRID_SERVING_PV_FORECAST_SENSOR,
+                    )
+                }
+            )
         return self.async_show_form(
             step_id="init",
-            data_schema=self._suggested(STEP_OPTIONS_SCHEMA, user_input),
+            data_schema=schema,
             errors=errors or None,
         )
 
@@ -966,12 +983,24 @@ class SaxPowerOptionsFlow(OptionsFlow):
             key: current[key]
             for key in (
                 *BRIDGE_CHARGE_SETTING_KEYS,
+                CONF_INTERNAL_PV_FORECAST,
+                CONF_PV_PLANT,
                 CONF_FIXED_TIME_CHARGE_ENABLED,
                 CONF_FIXED_TIME_CHARGE_START,
             )
             if key in current
         }
         tariff_type = options[CONF_ECONOMICS_TARIFF_TYPE]
+        if current.get(CONF_INTERNAL_PV_FORECAST) is True:
+            # REQ-PV-FORECAST: keep the external presets while internal PV is active.
+            profiles = tariff_profiles_from_options(current)
+            for key, source in (
+                (CONF_GRID_SERVING_PV_FORECAST_SENSOR, current),
+                (CONF_PV_FORECAST_SENSOR, profiles.get(tariff_type, current)),
+            ):
+                options.pop(key, None)
+                if key in source:
+                    preserved[key] = source[key]
         if current.get(CONF_FIXED_TIME_CHARGE_ENABLED) is True and (
             options.get(CONF_BRIDGE_CHARGE_ENABLED) is True
             or tariff_type not in (TariffType.TIME_OF_USE, TariffType.DYNAMIC)

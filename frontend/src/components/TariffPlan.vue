@@ -1027,7 +1027,7 @@ watch(tariffVisible, (visible) => {
           />
         </div>
         <details
-          v-if="compact"
+          v-if="compact && !profile?.internal_pv"
           class="tariff-plan__details tariff-plan__pv-details"
           :open="bridgeEnabled"
         >

@@ -19,6 +19,7 @@ import GridServingView from "./views/GridServingView.vue";
 import ElectricityTariffView from "./views/ElectricityTariffView.vue";
 import TariffComparisonView from "./views/TariffComparisonView.vue";
 import SavingsView from "./views/SavingsView.vue";
+import PvForecastView from "./views/PvForecastView.vue";
 import ConsumptionView from "./views/ConsumptionView.vue";
 import type { HomeAssistant, PanelInfo, PanelRoute } from "./types";
 
@@ -70,6 +71,10 @@ watch(
         attrs.price_sensor_entity_id,
         attrs.all_low_tariffs_enabled,
         attrs.storage_charging,
+        dashboard.entity("sensor", "charging_pv_forecast")?.state?.attributes
+          .internal_pv,
+        dashboard.entity("sensor", "charging_pv_forecast")?.state?.attributes
+          .source_entity_id,
       ]);
     },
   ],
@@ -241,6 +246,12 @@ function openSidebar(): void {
             :entry-id="panel.config.entry_id"
             :base-path="basePath"
             @navigate="navigate"
+          />
+          <PvForecastView
+            v-else-if="activePath === 'pv-prognose'"
+            :hass="hass"
+            :entry-id="panel.config.entry_id"
+            :language="language"
           />
           <ConsumptionView
             v-else-if="activePath === 'verbrauchsprognose'"
@@ -476,7 +487,7 @@ h2 {
 .status {
   line-height: 1.6;
 }
-@container sax-panel (max-width:920px) {
+@container sax-panel (max-width:1040px) {
   .topbar {
     grid-template-columns: 1fr auto;
   }
@@ -484,7 +495,7 @@ h2 {
     gap: 6px;
   }
 }
-@container sax-panel (max-width:735px) {
+@container sax-panel (max-width:810px) {
   .topbar {
     grid-template-columns: 1fr;
     gap: 0;
@@ -515,7 +526,7 @@ h2 {
     font-size: 18px;
   }
 }
-@container sax-panel (max-width:490px) {
+@container sax-panel (max-width:610px) {
   .navigation svg {
     display: none;
   }
@@ -526,6 +537,21 @@ h2 {
     font-size: 14px;
     padding: 8px;
     gap: 3px;
+  }
+}
+@container sax-panel (max-width: 430px) {
+  .navigation a {
+    padding-inline: 2px;
+    font-size: 13px;
+    text-align: center;
+  }
+}
+@container sax-panel (max-width: 365px) {
+  .navigation {
+    flex-wrap: wrap;
+  }
+  .navigation a {
+    flex: 1 1 30%;
   }
 }
 @container sax-content (max-width: 360px) {

@@ -21,6 +21,7 @@ const confirmed = computed(
       props.dynamic ? "dynamic" : "time_of_use"
     ],
 );
+const internal = computed(() => dashboard?.tariff.value?.internal_pv);
 const source = ref<string | null>();
 const share = ref<string>();
 const sensor = computed(() =>
@@ -55,6 +56,7 @@ function fail(field: "source" | "share") {
 function prepare(required: boolean): TariffConfiguration["profile"] | null {
   if (
     !props.dynamic &&
+    !internal.value &&
     !sensor.value &&
     (required || source.value !== undefined)
   )
@@ -88,7 +90,15 @@ defineExpose({ prepare, reset, fail });
 </script>
 <template>
   <div class="rule-solar-source" ref="root">
+    <p v-if="internal" class="electricity-muted">
+      {{
+        de
+          ? "Die interne PV-Prognose ist aktiv. Die Quelle kannst du im Reiter „PV-Prognose“ wechseln."
+          : "The internal PV forecast is active. Change the source in the PV forecast tab."
+      }}
+    </p>
     <SensorPicker
+      v-else
       :hass="hass"
       :model-value="sensor ?? null"
       :label="
@@ -110,6 +120,7 @@ defineExpose({ prepare, reset, fail });
       "
     />
     <p
+      v-if="!internal"
       :id="id"
       :class="invalid === 'source' ? 'electricity-error' : 'electricity-muted'"
       :role="invalid === 'source' ? 'alert' : undefined"
@@ -117,8 +128,8 @@ defineExpose({ prepare, reset, fail });
       {{
         invalid === "source" || (!dynamic && !sensor)
           ? de
-            ? "PV-Prognose fehlt. Wähle hier oder unter „Tarif“ → „Preise & Zeiten“ eine verfügbare Quelle."
-            : "Solar forecast missing. Choose an available source here or under Tariff → Prices & times."
+            ? "PV-Prognose fehlt. Wähle hier eine externe Quelle oder richte die interne Prognose im Reiter „PV-Prognose“ ein."
+            : "Solar forecast missing. Choose an external source here or set up the internal forecast in the PV forecast tab."
           : dynamic
             ? sensor
               ? de
@@ -132,7 +143,7 @@ defineExpose({ prepare, reset, fail });
               : "Use the power forecast time series from pv_forecast."
       }}
     </p>
-    <template v-if="dynamic && sensor">
+    <template v-if="dynamic && (internal || sensor)">
       <label
         >{{
           de ? "Anrechenbarer PV-Anteil (%)" : "PV share to account for (%)"
@@ -147,7 +158,9 @@ defineExpose({ prepare, reset, fail });
           :value="share ?? confirmedShare"
           :disabled="disabled"
           :aria-invalid="invalid === 'share'"
-          :aria-describedby="invalid === 'share' ? id + '-share' : id"
+          :aria-describedby="
+            invalid === 'share' ? id + '-share' : internal ? undefined : id
+          "
           @input="
             share = ($event.target as HTMLInputElement).value;
             edit();

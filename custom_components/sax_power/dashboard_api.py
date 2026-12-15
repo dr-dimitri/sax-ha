@@ -24,6 +24,7 @@ from .dashboard_energy_flow import (
     websocket_save_energy_flow,
 )
 from .dashboard_grid_serving import async_register_dashboard_grid_serving
+from .dashboard_pv import async_register_pv
 from .dashboard_statistics import async_register_dashboard_statistics
 from .dashboard_tariff import async_register_dashboard_tariff
 from .dashboard_tariff_comparison import async_register_dashboard_tariff_comparison
@@ -55,6 +56,7 @@ def async_register_dashboard_api(hass: HomeAssistant) -> None:
     async_register_dashboard_tariff(hass)
     async_register_dashboard_tariff_comparison(hass)
     async_register_dashboard_grid_serving(hass)
+    async_register_pv(hass)
 
 
 def _is_sax_entry(hass: HomeAssistant, entry_id: str) -> bool:

@@ -1,6 +1,7 @@
 export const tabs = [
   { path: "allgemein", de: "Übersicht", en: "Overview", icon: "overview" },
   { path: "laden", de: "Laden", en: "Charging", icon: "battery" },
+  { path: "pv-prognose", de: "PV-Prognose", en: "PV forecast", icon: "sun" },
   { path: "stromtarif", de: "Tarif", en: "Tariff", icon: "tariff" },
   { path: "ersparnis", de: "Bilanz", en: "Savings", icon: "balance" },
 ] as const;
@@ -20,6 +21,7 @@ export const pages = [
     en: "Charging pause",
     parent: "laden",
   },
+  { path: "pv-prognose", de: "PV-Prognose", en: "PV forecast" },
   { path: "stromtarif", de: "Stromtarif", en: "Electricity tariff" },
   {
     path: "tarifvergleich",

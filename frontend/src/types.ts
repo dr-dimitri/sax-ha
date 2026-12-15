@@ -57,6 +57,7 @@ export interface StoragePrice {
 }
 
 export interface TariffProfile {
+  internal_pv?: boolean;
   storage_charging?: StorageCharging;
   storage_prices?: StoragePrice[];
   tariff_type: string;
@@ -141,6 +142,7 @@ export interface TariffDraft {
 }
 
 export interface GridServingForecastSource {
+  internal_pv?: boolean;
   pv_sensor: string | null;
   revision: string;
   can_edit: boolean;

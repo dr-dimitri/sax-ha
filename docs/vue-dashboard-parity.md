@@ -3,7 +3,7 @@
 Die Integration richtet **SAX Power** unter `/sax-power-vue` automatisch ein.
 Die Matrix verknüpft [Anforderungen](../anforderung.yaml),
 [Views](../frontend/src/views) und Tests.
-Die [Screenshots](#dashboard-screenshots) zeigen vier Hauptbereiche und drei Unterseiten.
+Die [Screenshots](#dashboard-screenshots) zeigen fünf Hauptbereiche und drei Unterseiten.
 
 | Deutsch | Englisch | Pfad unter `/sax-power-vue` |
 | --- | --- | --- |
@@ -11,6 +11,7 @@ Die [Screenshots](#dashboard-screenshots) zeigen vier Hauptbereiche und drei Unt
 | Laden | Charging | `laden` |
 | Laden → Verbrauchsprognose | Charging → Consumption forecast | `verbrauchsprognose` |
 | Laden → Ladepause | Charging → Charging pause | `netzdienliches-laden` |
+| PV-Prognose | PV forecast | `pv-prognose` |
 | Tarif → Stromtarif | Tariff → Electricity tariff | `stromtarif` |
 | Tarif → Tarifvergleich | Tariff → Tariff comparison | `tarifvergleich` |
 | Bilanz | Savings | `ersparnis` |
@@ -125,7 +126,7 @@ laufenden Aktion zum Tarif und prüft, dass nur ein Auftrag gesendet wird.
 | Bereich | Datenquelle und Bedienung | Prüfung |
 | --- | --- | --- |
 | Automatische Netzladung | Ein gemeinsamer Hauptschalter sendet `tariff/configure` mit `automation_enabled`. Die Bestätigung wartet auch bei Tarif- oder Quellenwechseln weder auf die Gerätesperre noch auf Modbus. Reines Umschalten der Automatik lässt Tarifoptionen und Revision unverändert. Sofortige Fortschrittsanzeige, gesperrte Doppelklicks und Bestätigung durch den Server; unbekannte Zustände sperren den Schalter. Abschalten erhält Preise und Auswertung. | [Stromtarif][electricity-tests], [Ladesteuerung][tariff-control-tests] |
-| PV-Prognose Netzladung | Unter Laderegeln sichtbare PV-Ertragsprognose über `sensor.charging_pv_forecast` als Zahlenwert mit kWh statt Name der gewählten Quelle, auch während der Netzladebearbeitung. Zentrale Aktualisierung beim Einrichten/Quellenwechsel und alle zehn Minuten, auch ohne geöffnetes Dashboard. Lesefehler erhalten den letzten gültigen Wert; 0 kWh bleibt gültig. Eine andere Quelle erhält keinen alten Wert. | [Stromtarif][electricity-tests], `tests/test_pv_forecast_reading.py`, [Browser][browser-tests] |
+| PV-Prognose Netzladung | Unter Laderegeln sichtbare PV-Ertragsprognose über `sensor.charging_pv_forecast` als Zahlenwert mit kWh statt Name der gewählten Quelle, auch während der Netzladebearbeitung. Intern gilt der morgige Ertrag. Extern erfolgt die Aktualisierung beim Einrichten, beim Quellenwechsel und danach alle zehn Minuten, auch ohne geöffnetes Dashboard. Bei externen Lesefehlern bleibt der letzte gültige Wert einschließlich 0 kWh erhalten. Eine andere Quelle erhält keinen alten Wert. | [Stromtarif][electricity-tests], `tests/test_pv_forecast_reading.py`, [Browser][browser-tests] |
 | Regeleditor | [ChargingRuleEditor.vue](../frontend/src/components/ChargingRuleEditor.vue) zeigt „Entwurf“ und trennt ihn von der gespeicherten Netzladung. Karten, Zeiten, Zahlen, Quellen, Monate, Wirkungsgrad und Netzautomatik bleiben lokal bis „Regel übernehmen“. „Abbrechen“ verwirft auch ausgeblendete Eingaben. Beide Buttonpaare sperren Doppeleingaben und erhalten Fehler samt Entwurf. | [Browser](../frontend/browser/charging-rule.spec.ts), [Backend](../tests/test_charging_rule.py), [Stromtarif][electricity-tests] |
 | Vorschau | [ChargingRulePreview.vue](../frontend/src/components/ChargingRulePreview.vue) verwendet den aktuellen SOC, den Entwurf und passende bestätigte Tarifzeiten. Unbekannte Werte werden gekennzeichnet. Die Vorschau erzeugt keinen Ladeauftrag. | [Zeitvariabel](../frontend/browser/time-of-use-usability.spec.ts), [Dynamisch](../frontend/browser/dynamic-tariff.spec.ts) |
 | Feste Startzeit | Beide Tarife nutzen `fixed_time_charging`, örtliche Startzeit und `number.timed_charge_max_soc` ohne Min.-SOC oder Preisplan als Startbedingung. `charging_method` beendet die feste Startzeit. Der Status stammt aus `timed_charge_active_text`. | [Komponente](../frontend/tests/fixed-time-charging.test.ts), [Backend](../tests/test_fixed_time_charge.py), [WebSocket](../tests/test_fixed_time_dashboard.py) |
@@ -161,6 +162,20 @@ verfügbar. Die Navigation markiert **Laden**.
 | Vorschau und Vergleichstage | Bedarf, Solarstart, verfügbare Energie, Netzladung und Grund für die Kurzzeitschätzung. Passende und ausgeschlossene Tage für die nächste Viertelstunde. Bestätigte Ladegrenzen bleiben wirksam. | [Coordinator](../tests/test_bridge_coordinator.py), [Rechenmodell](../tests/test_consumption.py) |
 | Rückblick und Export | Messung und Prognose mit Lücken, Solarstart, Nacht oder freier Zeitraum, Tastaturbedienung, Tabelle, Abdeckung und mittlerer absoluter Fehler. Lokale Druckansicht mit optionaler Tabelle sowie UTF-8-CSV je Viertelstunde mit UTC-Versatz. | [Auswertung](../frontend/tests/consumption.test.ts), [Browser](../frontend/browser/consumption.spec.ts) |
 
+## PV-Prognose
+
+[`PvForecastView.vue`](../frontend/src/views/PvForecastView.vue) nutzt die
+gemeinsame Statuskarte und zeigt die bestätigte Quelle. Der Editor bleibt
+während eines Speichervorgangs gesperrt. Die Befehle liegen unter
+`sax_power/dashboard/pv_forecast/` und gehören zu `REQ-PV-FORECAST`.
+
+| Bereich | Datenquelle und Bedienung | Prüfung |
+| --- | --- | --- |
+| Quellenwahl | `get` liest Erträge, Modus und Revision. `save` übernimmt für Administratoren den aktiven Entwurf. Die inaktive Konfiguration bleibt erhalten. Bei einem Konflikt lässt sich die aktuelle Auswahl neu laden. | [WebSocket und Berechnung](../tests/test_internal_pv.py), [Entwürfe](../frontend/tests/pv-forecast.test.ts), [Browser](../frontend/browser/pv-forecast.spec.ts) |
+| Interne Prognose | HA-Standort, Neigung, Kompasswinkel, kWp, Systemwirkungsgrad und optionales AC-Limit. Heute und morgen mit Leistungskurve und Stundentabelle, aktueller Schätzung, Restertrag, nächster Stunde und Stand des Wetterabrufs. Lücken und 0 kWh sind unterscheidbar. | [Berechnung und Zeitgrenzen](../tests/test_internal_pv.py), [Stundenwerte](../frontend/tests/pv-forecast.test.ts), [Neuladen](../tests/test_vue_dashboard_e2e.py) |
+| Externe Sensoren | Energiesensoren für heute verbleibend und morgen, Zuordnung der `pv_forecast`-Anlage für den Solarstart. Die Auswahl für die Ladepause bleibt unabhängig vom Tarif. | [Quellenwechsel](../tests/test_dashboard_grid_serving_source.py), [Solarstart](../tests/test_pv_bridge_forecast.py), [Browser](../frontend/browser/pv-forecast.spec.ts) |
+| Ladefunktionen | `sensor.grid_serving_forecast` liefert den Restertrag für die Ladepause. `sensor.charging_pv_forecast` zeigt intern den morgigen Ertrag. Bei interner Prognose entfallen die externen Auswahllisten in Laderegeln, Ladepause und Tarif. | [Ladeplanung](../tests/test_internal_pv.py), [Browser](../frontend/browser/pv-forecast.spec.ts) |
+
 ## Stromtarif
 
 `ElectricityTariffView.vue`, Pfad `stromtarif`, Anforderung
@@ -174,8 +189,8 @@ werden unter **Tarif** geändert, die Netzladung unter **Laden**.
 | Gruppierte Tarifübersicht | Der aktuelle Preis bleibt beim Bearbeiten sichtbar. Preise & Zeiten zeigt bestätigte Zeitfenster oder die Preisquelle. Der Preisverlauf lässt sich aufklappen. Öffnen/Abbrechen aktiviert keine Automatik. | [Bedienkomponente](../frontend/tests/time-of-use-charging.test.ts), [Browser](../frontend/browser/time-of-use-usability.spec.ts) |
 | Strompreis | Gleiche Tageskurve für beide Tarifarten aus `tariff/series`; dynamisch mit Heute/Morgen-Auswahl. Alle vorhandenen Tagespreise einschließlich Vergangenheit und negativer Preise, aktuelle Preisangabe, Jetzt-Markierung und Ladezustand. Fehlende Preise bleiben Lücken; fehlende Morgenpreise erhalten einen Hinweis. | [Preisreihen][price-series-tests], [Stromtarif][electricity-tests] |
 | Diagrammbedienung | `TariffPriceChart.vue` nutzt reale Zeitgrenzen und HA-Zeitzone, auch für 23-/25-Stunden-Tage. Antippen, Pfeiltasten und eine aufklappbare Tabelle zeigen Preisdetails. Kein Zusammenziehen auf ausgewählte Ladestunden und keine künstliche Kurve aus einem einzelnen Sensorzustand. | [Stromtarif][electricity-tests], [Browser][browser-tests] |
-| Preise & Zeiten: zeitvariabel | `TariffPlan.vue` zeigt bis zu acht tägliche Zeitfenster und kennzeichnet den laufenden Preis, ohne den Wert aus der Statuskarte zu wiederholen. Die Bearbeitung umfasst auch Standardpreis, Einspeisevergütung und PV-Start-Prognosequelle. „Übernehmen“ oben und unten übernimmt das vollständige Profil über `tariff/configure`; „Abbrechen“ verwirft den Entwurf. | [Tarifpreisfenster][tariff-plan-tests], [Tarifkonfiguration][tariff-configuration-tests] |
-| Preise & Zeiten: dynamisch | Strompreis-Sensor, Einspeisevergütung und optionale Smart-PV-Prognose zuerst. Weitere Einstellungen enthalten Preisattribut, Einheit `auto`/`eur_kwh`/`ct_kwh`/`eur_mwh`/`ct_mwh` und anrechenbaren PV-Anteil 0–100 %. Vorhandene Sonderwerte bleiben erhalten und erkennbar. Profile halten getrennte PV-Quellen. Der Sensor muss gewünschte Steuern/Zuschläge selbst enthalten. | [Stromtarif][electricity-tests], [Tarifkonfiguration][tariff-configuration-tests] |
+| Preise & Zeiten: zeitvariabel | `TariffPlan.vue` zeigt bis zu acht tägliche Zeitfenster und kennzeichnet den laufenden Preis, ohne den Wert aus der Statuskarte zu wiederholen. Die Bearbeitung umfasst auch Standardpreis, Einspeisevergütung und bei externer Prognose die Quelle für den Solarstart. „Übernehmen“ oben und unten übernimmt das vollständige Profil über `tariff/configure`; „Abbrechen“ verwirft den Entwurf. | [Tarifpreisfenster][tariff-plan-tests], [Tarifkonfiguration][tariff-configuration-tests] |
+| Preise & Zeiten: dynamisch | Strompreis-Sensor, Einspeisevergütung und bei externer Prognose der optionale Smart-PV-Sensor zuerst. Weitere Einstellungen enthalten Preisattribut, Einheit `auto`/`eur_kwh`/`ct_kwh`/`eur_mwh`/`ct_mwh` und anrechenbaren PV-Anteil 0–100 %. Vorhandene Sonderwerte bleiben erhalten und erkennbar. Profile halten getrennte PV-Quellen. Der Sensor muss gewünschte Steuern/Zuschläge selbst enthalten. | [Stromtarif][electricity-tests], [Tarifkonfiguration][tariff-configuration-tests] |
 
 Alle Tarifbefehle liegen unter `sax_power/dashboard/tariff/`.
 `tariff/get` ergänzt die bisherige TOU-Antwort um `profiles`, `can_configure`
@@ -231,7 +246,7 @@ Die Testdateien `time-of-use-charging.test.ts`, `charge-plan.test.ts` und
 | --- | --- | --- | --- |
 | Hauptschalter | `switch.grid_serving_enabled` | „Automatik“ in der Statuskarte. | [Ladeansichten][charging-tests] |
 | Ladepause, Beginn/Ende | `time.grid_serving_start`, `time.grid_serving_end` | Dieselbe Zeitfenster-Komponente mit verschiebbaren Start-/Endmarken, Minutenfeldern und gemeinsamer Übernahme unter Pausenregel → Bearbeiten. Die bestätigte Zeitspanne zeigt auf Deutsch ebenfalls „ Uhr“. | [Zeitfenster-Bedienung](#gemeinsame-zeitfenster-bedienung), [Ladeansichten][charging-tests] |
-| Ladepause, PV-Quelle | `grid_serving_pv_forecast_sensor`, eigener `grid_serving/get`/`save`-Endpunkt | Explizite Auswahl eines Energiesensors für heute verbleibend, mit Administratorrechten, Revision, Pending und Entwurfserhalt. Andere Tarifquellen bleiben unverändert. | `tests/test_dashboard_grid_serving_source.py`, `frontend/tests/grid-serving-source.test.ts` |
+| Ladepause, PV-Quelle | `grid_serving_pv_forecast_sensor`, eigener `grid_serving/get`/`save`-Endpunkt | Intern wird der Restertrag angezeigt. Extern kann ein Administrator den Energiesensor mit Revisionsprüfung, sichtbarem Speicherstatus und Entwurfserhalt ändern. Andere Tarifquellen bleiben unverändert. | `tests/test_dashboard_grid_serving_source.py`, `frontend/tests/grid-serving-source.test.ts` |
 | Ladepause, Prognose | `sensor.grid_serving_forecast` | Dynamischer `friendly_name` mit Tagesbezug und Einheit kWh; keine Berechnung in Vue. | [Ladeansichten][charging-tests]: Namenswechsel und nicht verfügbare Prognose |
 | Ladepause, Schwelle | `number.grid_serving_forecast_threshold` | „Mindest PV-Prognose“ mit HA-`min`/`max`/`step` und kWh. | [Ladeansichten][charging-tests], [Controls][control-tests] |
 | Ladepause, Status | `sensor.grid_serving_pause_status` | Kurzstatus ohne wiederholte Uhrzeiten oder Prognosewerte. „Jetzt aktiv“ erfordert `binary_sensor.grid_serving_active`. | [Ladeansichten][charging-tests]: Live-Status |
@@ -401,7 +416,7 @@ und [requirements_test_2026_11.txt](../requirements_test_2026_11.txt).
 | Frontend | Im Verzeichnis `frontend`: `npm ci`, `npm run check`, `npm test`, `npm run build`; Build enthält den Test des echten ES-Moduls ohne Node-Laufzeitglobals im Browser. |
 | Chromium | `npx playwright install chromium`, dann `npm run test:browser`; [Konfiguration](../frontend/playwright.config.ts) und [Testfälle][browser-tests]. Vier Projekte: Desktop 1440×1000 und Smartphone 390×844, jeweils DE/hell und EN/dunkel. |
 | Browserdaten | `browser/server.mjs` liefert das **Produktionsbundle** unter `127.0.0.1:5190`; eine ausdrücklich als Simulation gekennzeichnete HA-Fixture liefert die Testzustände. Geprüft werden alle Tabs, Bedienung, Fokus/Tastatur, History/Reload, Fehler, Reconnect, Zeitfenster und Datumswahl. |
-| CI-Artefakte | Der Chromium-Browserlauf erzeugt Screenshots aller sieben Seiten je Projekt sowie Berichte und Fehlertraces im Artefakt `vue-dashboard-browser-report`. Das Vorhandensein einer Testdefinition allein belegt noch keinen erfolgreichen Lauf. |
+| CI-Artefakte | Der Chromium-Browserlauf erzeugt Screenshots aller acht Seiten je Projekt sowie Berichte und Fehlertraces im Artefakt `vue-dashboard-browser-report`. Das Vorhandensein einer Testdefinition allein belegt noch keinen erfolgreichen Lauf. |
 | Reproduzierbarkeit | CI baut aus `package-lock.json` und vergleicht das komplette Verzeichnis `custom_components/sax_power/frontend` mit Git. Keine nicht eingecheckten Zusatzassets; Vue und Styles sind im lokalen Modul enthalten. |
 | Saubere Installation | [Pakettests][package-tests] installieren ein GitHub-Stable-Quellarchiv mit Wurzelpräfix sowie ein Snapshot-ZIP in getrennte temporäre Bäume und starten isolierte Python-Prozesse. |
 
@@ -464,6 +479,8 @@ simulierten Home Assistant.
 | Laden bei 530 W – 1,63 kWh im Niedertarif geplant | [Screenshot](images/vue-laden-desktop-light-de.png) | [Screenshot](images/vue-laden-mobile-dark-en.png) |
 | Laden bei 265 W – keine Ladung nötig | [Screenshot](images/vue-laden-ohne-netzladung-desktop-light-de.png) | [Screenshot](images/vue-laden-ohne-netzladung-mobile-dark-en.png) |
 | Verbrauchsprognose | [Screenshot](images/vue-verbrauchsprognose-desktop-light-de.png) | [Screenshot](images/vue-verbrauchsprognose-mobile-dark-en.png) |
+| PV-Prognose mit Dachfläche und Stundenverlauf | [Screenshot](images/vue-pv-prognose-desktop-light-de.png) | [Screenshot](images/vue-pv-prognose-mobile-dark-en.png) |
+| PV-Prognose mit externen Sensoren | [Screenshot](images/vue-pv-extern-desktop-light-de.png) | [Screenshot](images/vue-pv-extern-mobile-dark-en.png) |
 | Stromtarif: zeitvariabel | [Screenshot](images/vue-stromtarif-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-mobile-dark-en.png) |
 | Regeleditor – alle Niedrigtarife | [Screenshot](images/vue-stromtarif-ladearten-desktop-light-de.png) | [Screenshot](images/vue-stromtarif-ladearten-mobile-dark-en.png) |
 | Festes Ziel und Startschwelle | [Screenshot](images/vue-laderegel-fest-desktop-light-de.png) | [Screenshot](images/vue-laderegel-fest-mobile-dark-en.png) |

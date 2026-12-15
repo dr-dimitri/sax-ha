@@ -502,8 +502,10 @@ const plannedPv = computed(() => {
   const source = profile.value?.profiles?.dynamic.pv_sensor;
   if (
     !entity?.available ||
-    !source ||
-    attributes?.pv_prognose_sensor !== source
+    !attributes ||
+    (profile.value?.internal_pv
+      ? !attributes.internal_pv
+      : !source || attributes.pv_prognose_sensor !== source)
   )
     return null;
   const value = finiteValue(attributes.pv_prognose_kwh);
@@ -599,10 +601,15 @@ const pvForecast = computed(() => {
     active.value === "dynamic"
       ? profile.value?.profiles?.dynamic.pv_sensor
       : profile.value?.profiles?.time_of_use.pv_sensor;
-  if (!source) return text.value.noPv;
+  if (!source && !profile.value?.internal_pv) return text.value.noPv;
   if (!dashboard?.connected.value) return text.value.pvReadError;
   const entity = dashboard?.entity("sensor", "charging_pv_forecast");
-  if (entity?.state?.attributes.source_entity_id !== source)
+  if (
+    !entity ||
+    (profile.value?.internal_pv
+      ? !entity.state?.attributes.internal_pv
+      : entity.state?.attributes.source_entity_id !== source)
+  )
     return text.value.pvWaiting;
   if (entity.available) return entity.displayValue;
   return entity.state?.attributes.reading_status === "error"
@@ -1257,7 +1264,14 @@ defineExpose({
                   </div>
                   <p class="electricity-muted">{{ text.sourceHint }}</p>
                   <p class="electricity-muted">{{ text.feedHint }}</p>
-                  <div class="electricity-fields">
+                  <p v-if="profile?.internal_pv" class="electricity-muted">
+                    {{
+                      german
+                        ? "Die interne PV-Prognose liefert den Ertrag für morgen."
+                        : "The internal PV forecast supplies tomorrow’s yield."
+                    }}
+                  </p>
+                  <div v-else class="electricity-fields">
                     <SensorPicker
                       v-model="draft.pv_sensor"
                       :hass="hass"
@@ -1271,7 +1285,9 @@ defineExpose({
                       "
                     />
                   </div>
-                  <p class="electricity-muted">{{ text.pvHint }}</p>
+                  <p v-if="!profile?.internal_pv" class="electricity-muted">
+                    {{ text.pvHint }}
+                  </p>
                   <p
                     v-if="additionalSettings"
                     class="electricity-muted electricity-additional-settings"

@@ -311,13 +311,22 @@ SENSOR_DESCRIPTIONS: tuple[SaxPowerSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.ENERGY,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         value_fn=_direct("charging_pv_forecast_kwh"),
-        attributes_fn=lambda coordinator: {
-            "source_entity_id": coordinator.pv_forecast_reading.source_entity_id,
-            "reading_status": coordinator.pv_forecast_reading.status,
-            "last_successful_update": (
-                coordinator.pv_forecast_reading.last_successful_update
-            ),
-        },
+        attributes_fn=lambda coordinator: (
+            {
+                "internal_pv": True,
+                "source_entity_id": None,
+                "reading_status": coordinator.internal_pv.tomorrow_status,
+                "last_successful_update": coordinator.internal_pv.fetched_at,
+            }
+            if coordinator.price_planner.internal_pv_enabled
+            else {
+                "source_entity_id": coordinator.pv_forecast_reading.source_entity_id,
+                "reading_status": coordinator.pv_forecast_reading.status,
+                "last_successful_update": (
+                    coordinator.pv_forecast_reading.last_successful_update
+                ),
+            }
+        ),
     ),
     SaxPowerSensorEntityDescription(
         key="grid_serving_forecast",
@@ -328,7 +337,12 @@ SENSOR_DESCRIPTIONS: tuple[SaxPowerSensorEntityDescription, ...] = (
         attributes_fn=lambda coordinator: {
             "source_entity_id": (
                 coordinator.price_planner.grid_serving_pv_forecast_entity_id
-            )
+            ),
+            **(
+                {"internal_pv": True}
+                if coordinator.price_planner.internal_pv_enabled
+                else {}
+            ),
         },
     ),
     SaxPowerSensorEntityDescription(
@@ -1075,6 +1089,8 @@ class SaxPowerChargingForecastSensor(SaxPowerSensor):
 
     @property
     def native_value(self) -> float | None:
+        if self.coordinator.price_planner.internal_pv_enabled:
+            return self.coordinator.price_planner.forecast_kwh()
         reading = self.coordinator.pv_forecast_reading
         if (
             reading.source_entity_id

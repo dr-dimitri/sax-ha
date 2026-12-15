@@ -629,7 +629,7 @@
       "message": "Ein Bilanzneustart ist nur möglich, solange die Wirtschaftlichkeit aktiviert und bereits initialisiert ist."
     },
     "bridge_pv_start_required": {
-      "message": "Wähle unter Konfigurieren eine PV-Prognosequelle aus, bevor du die Ladeplanung einschaltest."
+      "message": "Wähle im Reiter „PV-Prognose“ die interne Prognose oder einen Energiesensor einer PV-Forecast-Anlage für den Solarstart."
     },
     "bridge_tariff_required": {
       "message": "Richte unter Konfigurieren einen zeitvariablen Tarif ein, bevor du die Ladeplanung einschaltest."
@@ -807,15 +807,15 @@
           "price_sensor": "Sensor mit dem aktuellen Arbeitspreis. Das preisoptimierte Laden nutzt dessen Preisvorschau für „Relativ“ und „Smart“. Für die Wirtschaftlichkeit ist dieser Sensor nur bei „Dynamisch“ erforderlich. „Festpreis“ verwendet den auf der Folgeseite eingegebenen Preis; „Tageszeitabhängig“ das im Dashboard bearbeitete tägliche Tarifprofil. Eine dynamische Preisvorschau und ein täglich wiederkehrendes Profil sind getrennte Preisquellen.",
           "price_attribute": "Nur ausfüllen, wenn die automatische Erkennung fehlschlägt - z. B. „raw_today“, „data“ oder „forecast“.",
           "price_unit": "Einheit des Quell-Sensors. „Automatisch“ erkennt sie anhand des Sensors. Das SAX-Dashboard zeigt Arbeitspreise in ct/kWh an.",
-          "pv_forecast_sensor": "Für Smart einen Energiesensor mit dem gesamten erwarteten PV-Ertrag morgen wählen. Die verbrauchsbasierte Ladeplanung ordnet über dieselbe Auswahl eine PV-Forecast-Anlage zu und ruft deren Prognosezeitreihe ab. Bisherige Auswahlen bleiben nach Updates erhalten. Die Ladepause verwendet einen eigenen Sensor für den heute verbleibenden Ertrag.",
-          "pv_forecast_factor": "Nur für Smart: nutzbarer Anteil der Morgen-Prognose nach Eigenverbrauch, Wetterunsicherheit und Verlusten. Der Mindestwert des netzdienlichen Ladens vergleicht den unveränderten heutigen Rest-Ertrag seiner getrennten Quelle.",
+          "pv_forecast_sensor": "Bei externer Prognose wählst du für Smart den Ertrag von morgen und für die Planung bis zum Solarstart einen Energiesensor aus PV Forecast. Im Reiter „PV-Prognose“ kannst du die Quellen je Tarif einrichten oder die interne Prognose aktivieren.",
+          "pv_forecast_factor": "Smart zieht diesen Anteil des morgigen Ertrags vom Bedarf ab. Die Ladepause prüft den vollständigen Restertrag von heute.",
           "economics_tariff_type": "Optional. Bestimmt den Netzbezugspreis für die Wirtschaftlichkeit. „Festpreis“ verwendet einen ganztägig konstanten Arbeitspreis. „Tageszeitabhängig“ verwendet einen Standardpreis und bis zu acht tägliche Zeitfenster. Diese Preise und die Einspeisevergütung bearbeitest du im Dashboard unter Stromtarif → Tarif & Preise in ct/kWh. Die günstigsten täglichen Abschnitte bestimmen zugleich die erlaubten Zeiten für feste SOC-Ladung und verbrauchsbasierte Netzladung. „Dynamisch“ verwendet den oben ausgewählten Strompreis-Sensor samt Attribut- und Einheiteneinstellung.",
           "economics_investment_cost_eur": "Einmalige Anschaffungskosten der Speicheranlage in Euro - Speicher, Installation und Zubehör, so wie sie auf der Rechnung stehen. Daraus berechnet die Integration ROI, Amortisationsfortschritt und Restbetrag bis zur Amortisation; verrechnet wird gegen das laufende, signierte Nettoergebnis. Optional und unabhängig vom Tarifmodell: ein Tarifwechsel löscht den Wert nicht. Leer lassen deaktiviert alle Amortisationssensoren, die übrige Wirtschaftlichkeitsbilanz läuft unverändert weiter.",
           "economics_prior_result_eur": "Optional. Betrag, den die Anlage vor der Einrichtung dieser Integration bereits erwirtschaftet hat - für Speicher, die schon länger laufen. Ohne diesen Wert stünde der Amortisationsfortschritt bei 0 %, obwohl ein Teil der Investition längst zurückverdient ist. Der Betrag wirkt ausschließlich auf ROI, Amortisationsfortschritt und Restbetrag; die Netto-Ersparnis zeigt weiterhin nur, was die Integration selbst gemessen hat, damit die Verlaufsgrafik keinen künstlichen Tagesertrag ausweist. Leer lassen oder 0 bedeutet: kein Vorlauf.",
-          "bridge_charge_enabled": "Verwendet ausschließlich die günstigsten gespeicherten Tarifpreisfenster. Als gemeinsame PV-Quelle einen Energiesensor von PV Forecast wählen; dessen Stundenprognose liefert den PV-Start, sobald sie den gemessenen Verbrauch mindestens 30 Minuten deckt. Netzladung und aktive Monate müssen eingeschaltet sein. Der Bedarf ersetzt Min. SOC; Max. SOC bleibt Obergrenze. Nach dem Laden wird die Entladung freigegeben.",
+          "bridge_charge_enabled": "Die interne Prognose oder die Zeitreihe einer PV-Forecast-Anlage liefert den Solarstart, sobald die PV-Leistung den gemessenen Verbrauch mindestens 30 Minuten deckt. Die Planung nutzt die günstigsten Tarifzeiten bei aktiver Netzladung und freigegebenem Monat. Der Bedarf ersetzt Min. SOC. Max. SOC bleibt Obergrenze. Nach dem Laden wird die Entladung freigegeben.",
           "bridge_charge_min_energy_kwh": "0 kWh schaltet die Mindestlademenge aus. Die Netzladung deckt dann den berechneten Bedarf. Für eine feste Mindestmenge sind 0,5 bis 100 kWh in Schritten von 0,1 kWh möglich.",
           "bridge_charge_soc_buffer": "Gewünschter Akkustand bis zum PV-Start. Droht der SOC unter diesen Wert zu fallen, plant die Integration eine Ladung im Niedertarif ein.",
-          "grid_serving_pv_forecast_sensor": "Energiesensor mit dem heute noch erwarteten PV-Ertrag, ohne bereits erzeugte Energie. Erforderlich für eine netzdienliche Ladepause mit Mindest-PV-Prognose über 0 kWh. Ohne Auswahl greift diese Pause nicht; 0 kWh deaktiviert die Prognosebedingung. Diese Quelle nach einem Update ausdrücklich auswählen."
+          "grid_serving_pv_forecast_sensor": "Bei externer Prognose wählst du den Energiesensor für den heute noch erwarteten Ertrag. Die interne Prognose berechnet den Restertrag selbst. Bei einem Mindestwert über 0 kWh greift die Ladepause nur mit ausreichender Prognose. 0 kWh deaktiviert die Bedingung."
         }
       },
       "economics_fixed": {
@@ -844,7 +844,7 @@
     "error": {
       "economics_price_sensor_required": "Der dynamische Tarif braucht den oben ausgewählten Strompreis-Sensor. Bitte einen Sensor auswählen oder ein anderes Tarifmodell wählen.",
       "economics_price_required": "Pflichtangabe: Bitte einen Arbeitspreis in ct/kWh eintragen (Bruttopreis inklusive aller Abgaben).",
-      "bridge_pv_start_required": "Einen PV-Forecast-Energiesensor als gemeinsame PV-Prognosequelle auswählen.",
+      "bridge_pv_start_required": "Wähle im Reiter „PV-Prognose“ die interne Prognose oder einen Energiesensor einer PV-Forecast-Anlage für den Solarstart.",
       "bridge_tariff_required": "Die verbrauchsbasierte Planung benötigt einen gespeicherten zeitvariablen Tarif.",
       "economics_price_invalid": "Bitte einen endlichen Arbeitspreis im erlaubten Bereich in ct/kWh eingeben."
     }

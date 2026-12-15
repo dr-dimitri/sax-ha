@@ -112,7 +112,7 @@ for (const expanded of [true, false]) {
   });
 }
 
-test("the overview follows the HA day, independent months and measured flow without resizing", async ({
+test("the overview follows the HA day and independent charging months", async ({
   page,
 }, info) => {
   const en = info.project.name.endsWith("en");
@@ -154,13 +154,46 @@ test("the overview follows the HA day, independent months and measured flow with
     en ? "Grid charging off this month" : "Netzladung diesen Monat aus",
   );
   await month("timed_charge", "on");
+  await expect(second).toHaveText(planned);
+  await page.clock.fastForward(3600000);
+  await expect(status).not.toContainText("01:00");
+  await expect(page.locator("#actions")).toHaveText("Keine Aktion");
+});
+
+test("the plan fits two lines without resizing when charging stops", async ({
+  page,
+}, info) => {
+  const en = info.project.name.endsWith("en");
+  await page.clock.setFixedTime(new Date("2026-09-13T22:15:00Z"));
+  await page.goto("/sax-power-vue/allgemein?bridge-plan");
+  if (en) await page.locator("#language").click();
+  const panel = page.locator("sax-power-vue-panel");
+  const status = panel.locator(".storage-status");
+  const first = status.locator("strong");
+  const second = status.locator(".storage-status__text span");
+  const planned = en
+    ? "Grid charge planned today at 01:00"
+    : "Heute 01:00 · Netzladung geplant";
+  const cardLayout = () =>
+    status.evaluate((card) => {
+      const { x, y, width, height } = card.getBoundingClientRect();
+      const lines = Array.from(
+        card.querySelectorAll(".storage-status__text > *"),
+        (el) =>
+          Math.round(
+            el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
+          ),
+      );
+      return { x, y, width, height, lines };
+    });
+  await expect(second).toHaveText(planned);
   for (const width of info.project.name.startsWith("mobile")
     ? [320, 366, 390]
     : [728, 972, 1058, 1150, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
-    await expect(second).toHaveText(planned);
-    const size = await status.boundingBox();
-    if (width <= 390) expect(size!.height).toBeLessThanOrEqual(76);
+    const size = await cardLayout();
+    expect(size.lines).toEqual([1, 1]);
+    if (width <= 390) expect(size.height).toBeLessThanOrEqual(76);
     const layout = await overviewLayout(panel);
     await readings(panel, {
       demo_charge_power: "0",
@@ -168,22 +201,14 @@ test("the overview follows the HA day, independent months and measured flow with
     });
     await expect(first).toHaveText(en ? "Not charging" : "Lädt gerade nicht");
     await expect(second).toHaveText(planned);
-    for (const line of [first, second]) {
-      expect(
-        await line.evaluate(
-          (el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
-        ),
-      ).toBeLessThan(1.1);
-    }
-    expect(await status.boundingBox()).toEqual(size);
+    expect(await cardLayout()).toEqual(size);
+    expect(await overviewLayout(panel)).toEqual(layout);
     await readings(panel, { demo_charge_power: "1820" });
     await expect(first).toHaveText(
       en ? "Charging from solar" : "Lädt mit Solarstrom",
     );
     expect(await overviewLayout(panel)).toEqual(layout);
   }
-  await page.clock.fastForward(3600000);
-  await expect(status).not.toContainText("01:00");
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 

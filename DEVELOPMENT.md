@@ -140,16 +140,27 @@ normalisierten Netzleistung. Die Ladegrenze nutzt `EntityControl` mit dem
 bestätigten Wert von `number.max_soc`. Nach einem erfolgreichen Aufruf von
 `number.set_value` klappt `OverviewCards.vue` die Eingabe über das Ereignis
 `applied` wieder ein. Der angezeigte Wert kommt weiterhin aus dem HA-Zustand.
-Der Preis stammt vom Bezugspreissensor,
-der Hinweis auf eine laufende Ladepause von `binary_sensor.grid_serving_active`.
+Der Preis stammt vom Bezugspreissensor. `storage-status.ts` verbindet die
+gemessene Leistungsrichtung mit dem Tagesausblick im Link zu **Laden**.
+Die Karte verwendet dieselbe Leistungsbilanz wie die Grafik. Nur eindeutige
+Wege erlauben eine Aussage zu Quelle oder Ziel. Gerätebestätigungen
+ersetzen keine Messung. Das Attribut `manual_grid_charge_active` am
+Ladeplan kennzeichnet einen bestätigten manuellen Ladesollwert.
+Für die Vorschau zählen der aktive Tarif, die bestätigte Ladeweise und
+bei zeitvariablen Regeln und festen Startzeiten der aktuelle Lademonat.
+Die Monatswahl für das Freihalten von Platz für Solarstrom gilt unabhängig.
+Nur `binary_sensor.grid_serving_active` bestätigt diesen Eingriff.
+Die Karte vergleicht Zeitstempel mit dem HA-Kalendertag und aktualisiert
+sich auch ohne Zustandswechsel zur nächsten Minute.
 Die Tagesbilanz übernimmt `periods.day.change` aus `useSavingsStatistics`.
 Fehlt die Statistik, erscheint kein geschätzter Betrag.
 
 In `EnergyFlow.vue` teilen sich alle drei Speicherbilder die Symbole aus
 `EnergySymbols.vue`. Nur die gespeicherten PV- und Wallboxquellen bestimmen,
 ob die Grafik die kompakte oder die erweiterte Anordnung verwendet.
-`EnergyFlow.vue` reserviert Platz für den Bilanzhinweis und `OverviewCards.vue`
-für die Leistungsanzeige. So bleiben Grafik und Speicherkarte bei gleicher
+`EnergyFlow.vue` reserviert Platz für den Bilanzhinweis und zeigt die
+Leistung unter dem Speicherbild auf einer Höhe mit Netz und Haus.
+So bleiben Grafik und Speicherkarte bei gleicher
 Panelbreite auch bei wechselnder Flussrichtung und Messlücken stabil.
 `energy-flow.ts` rechnet die aktuellen HA-Leistungen in
 Watt um. Positive Netzleistung ist Bezug, positive Wallboxleistung nach
@@ -297,8 +308,8 @@ bestehen. Innenliegende Abschnitte verwenden einfache Trennlinien.
 Beide verwenden lokale SVGs und bleiben für Screenreader ausgeblendet.
 
 Die Gerätedetails nutzen die volle Breite. Ab 680 px stehen Speicher und
-Energie neben System und Betrieb. Die SOC-Skala öffnet sich in der
-Speicherkarte, die auch Temperatur und Leistung anzeigt.
+Energie neben System und Betrieb. Die Speicherkarte zeigt den Ladezustand
+direkt als Prozentwert sowie Temperatur und Leistung.
 `Panel.ce.vue` stellt die CSS-Container `sax-panel` und `sax-content` bereit.
 Die Ansichten wechseln ab 860 px Inhaltsbreite in ihr kompaktes Desktoplayout;
 die HA-Seitenleiste zählt deshalb nicht als nutzbarer Kartenplatz. Normale
@@ -312,9 +323,8 @@ ein zugeordnetes Label stellt eine mindestens 44 × 44 px große Klickfläche
 bereit, ohne die Tastaturbedienung oder die HA-Serviceaufrufe zu verändern.
 DOM- und Tastaturreihenfolge bleiben Januar bis Dezember.
 Die Gerätekarte beginnt mit der Speicherkapazität und den Energiezählern.
-Unter `energy_discharged` zeigt das Dashboard den Gerätezähler
-`battery_cycles` oder die gekennzeichnete Schätzung aus geladener
-Gesamtenergie und Kapazität (REQ-BATTERY-CYCLES). Die letzte Zeile ist
+Auf `energy_discharged` folgen der Status der Zellkalibrierung und der
+nächste Kalibrierungstermin. Die letzte Zeile ist
 `storage_switch`. Der Speicherschalter verlangt vor beiden Zielzuständen eine
 Dialogbestätigung.
 Abbrechen/Escape sowie Änderungen an Ausgangszustand, aufgelöster Entity-ID,

@@ -721,13 +721,6 @@ SENSOR_DESCRIPTIONS: tuple[SaxPowerSensorEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=_direct("grid_power_factor_sum"),
     ),
-    SaxPowerSensorEntityDescription(
-        key="battery_cycles",
-        translation_key="battery_cycles",
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        icon="mdi:battery-sync-outline",
-        value_fn=_direct("battery_cycles"),
-    ),
     # -- SunSpec-Modus: Modell 802 "Battery Base" (Akkuzellen) ---------------
     SaxPowerSensorEntityDescription(
         key="battery_capacity",

@@ -5,8 +5,6 @@
 #
 # Basic Mode (Slave-ID 64) und SunSpec-Modus (Slave-ID 100) sind gegen
 # modbus.pdf und echte Hardware verifiziert (REQ-SUNSPEC-MODE-CORRECTION).
-# Der optionale Ladezykluszähler gehört zur älteren Home-5/7-Registerkarte
-# (REQ-BATTERY-CYCLES).
 # ==============================================================================
 # DOCUMENT METADATA & OVERVIEW
 # ==============================================================================
@@ -276,14 +274,3 @@ register_maps:
       - { protocol_addr: 40112, internal_addr: 112, name: "Scalefaktor SoC", unit: "sunssf", datatype: "int16", access: "Read", notes: "wellknown: 0" }
       - { protocol_addr: 40113, internal_addr: 113, name: "Reserve", unit: "sunssf", datatype: "int16", access: "Read", notes: "wellknown: 0" }
       - { protocol_addr: 40114, internal_addr: 114, name: "Scalefaktor Zellspannung", unit: "sunssf", datatype: "int16", access: "Read", notes: "wellknown: 0" }
-
-  - slave_id: 40
-    mode: "Optionaler Ladezykluszähler für SAX Power Home 5/7"
-    source: "https://www.tinkerunity.org/applications/core/interface/file/attachment.php?id=4467&key=750546176921f27a0dcf4038c293f4cb#page=3"
-    registers:
-      - protocol_addr: 40116
-        internal_addr: 40116
-        name: "Ladezyklen"
-        datatype: "uint16"
-        access: "Read"
-        notes: "Drahtadresse ohne Offset (FC03). Verfügbarkeit hängt vom Firmwarestand ab (REQ-BATTERY-CYCLES)."

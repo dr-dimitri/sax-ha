@@ -509,7 +509,7 @@ async def test_restart_economics_accounting_service_reason_is_optional(hass) -> 
 # Entfallene Entities früherer Versionen
 # --------------------------------------------------------------------------
 async def test_removed_entities_are_purged_from_the_registry(hass) -> None:
-    """Entfallene Herkunfts-, Wirtschafts- und Prognosesensoren werden entfernt.
+    """Entfallene Sensoren werden entfernt.
 
     Home Assistant räumt sie nicht selbst weg; sie blieben sonst dauerhaft
     als "nicht verfügbar" in Registry, Dashboards und Automationen stehen.
@@ -525,6 +525,7 @@ async def test_removed_entities_are_purged_from_the_registry(hass) -> None:
             config_entry=entry,
         ).entity_id
         for suffix in (
+            "battery_cycles",
             "timed_charge_discharge_status",
             "energy_charged_origin_unknown",
             "energy_origin_coverage",

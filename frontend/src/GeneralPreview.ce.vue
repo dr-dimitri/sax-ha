@@ -60,7 +60,6 @@ const definitions = [
     "1028.4",
     "kWh",
   ],
-  ["sensor", "battery_cycles", "Ladezyklen", "Battery cycles", "197", ""],
   [
     "sensor",
     "sun_version_master",

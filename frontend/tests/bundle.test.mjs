@@ -124,7 +124,8 @@ test("production module runs independently in a browser context", async () => {
       .map((style) => style.textContent)
       .join("\n");
     for (const selector of [
-      ".entity-gauge__segment",
+      ".energy-battery",
+      ".storage-status__text",
       ".general-view__rows",
       ".entity-control__input",
     ]) {

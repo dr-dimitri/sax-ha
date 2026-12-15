@@ -110,7 +110,20 @@ Wechselrichter zusammen **5,48 kW**. Davon gehen 1,84 kW ins Haus,
 1,82 kW in den Speicher und 1,40 kW zur Wallbox. Die übrigen 420 W
 fließen ins Netz.
 
-![Übersicht mit mittigem Speicher und den vier Wegen der PV-Leistung](docs/images/vue-allgemein-desktop-light-de.png)
+![Der Speicher lädt mit 1,82 kW Solarstrom. Die automatische Netzladung ist aus.](docs/images/vue-allgemein-desktop-light-de.png)
+
+**Was macht der Speicher gerade?** Unter dem Speicherbild stehen Richtung
+und Leistung. Die mittlere Statuskarte zeigt, ob der Speicher lädt, das Haus
+versorgt oder gerade keinen Strom aufnimmt. Bei mehreren möglichen Quellen
+steht dort einfach **Speicher lädt**.
+
+**Wird heute noch geladen?** [Im Beispiel versorgt der Speicher gerade
+das Haus und soll um 01:00 Uhr aus dem Netz laden](docs/images/vue-ladeausblick-desktop-light-de.png).
+Bei einem bedingten Start steht dort **möglich**. Fehlen Daten für den
+Plan, bleibt die Netzladung offen. Ist die Netzladung [für diesen Monat
+ausgeschaltet](docs/images/vue-abend-glas-desktop-light-de.png), entfällt
+die Uhrzeit. Mit Solarstrom kann der Speicher weiterhin laden. Tippe auf die
+Karte, um **Laden** zu öffnen.
 
 | Deine Frage | Hier geht es weiter |
 | --- | --- |
@@ -125,7 +138,7 @@ fließen ins Netz.
 
 ### Auf dem Smartphone
 
-Tippe in der Übersicht auf **Strompreis**, **Ladepause** oder **Bilanz heute**,
+Tippe in der Übersicht auf **Strompreis**, den **Speicherstatus** oder **Bilanz heute**,
 um direkt zur passenden Ansicht zu springen. Auf dem Smartphone stehen die
 Einstellungen unter dem aktuellen Status, auf breiten Bildschirmen daneben.
 Hier siehst du die englische Oberfläche im dunklen Design.
@@ -193,16 +206,16 @@ oder widersprüchlichen Messwerten erscheinen keine berechneten Flüsse.
 Mit dem **Kreispfeil oben rechts auf der Speicherkarte** wechselst du zwischen
 Leuchtring (Standard), Glasgehäuse und Lichtsegmenten. Dein Browser merkt sich
 die Auswahl auch nach Updates. Wenn du die Websitedaten löschst oder den
-Browser wechselst, startest du wieder mit dem Leuchtring. Ein Klick auf den
-Ladezustand öffnet die Skala.
+Browser wechselst, startest du wieder mit dem Leuchtring. Den Ladezustand
+liest du direkt am Prozentwert ab.
 
 In den **Gerätedetails** findest du Energiezähler, Zellkalibrierung,
 Systemdaten und den Speicherschalter. Ein- und Ausschalten musst du bestätigen.
 
 <details>
-<summary>Energiezähler, Ladezyklen und nächsten Kalibrierungstermin ansehen</summary>
+<summary>Energiezähler und nächsten Kalibrierungstermin ansehen</summary>
 
-![Geöffnete Gerätedetails mit Energiezählern, 235 Ladezyklen und der Beispielseriennummer DEMO-2026](docs/images/vue-geraetedetails-desktop-light-de.png)
+![Gerätedetails mit Speicherkapazität, geladener und entladener Energie sowie Zellkalibrierung](docs/images/vue-geraetedetails-desktop-light-de.png)
 
 </details>
 
@@ -654,7 +667,6 @@ Automatiken. Die globale Ladegrenze gilt weiterhin.
 | Preisdaten fehlen | Prüfe den Preis-Sensor, die Einheit und ob die Vorschau den aktuellen Zeitpunkt umfasst. |
 | Eine Prognose fehlt | Die Ladepause benötigt den Rest des heutigen Tages, die dynamische Bedarfsplanung den morgigen Ertrag und die PV-Start-Planung eine Zeitreihe. |
 | Die PV-Leistung bleibt bei 0 W | Der Hersteller unterstützt den Messwert vollständig mit dem ADW200. |
-| Hinter Ladezyklen steht „Errechnet“ | Wenn der Gerätezähler fehlt, teilt die Übersicht die geladene Gesamtenergie durch die Speicherkapazität. |
 
 **Ein Bilanzneustart löscht bisherige Ergebnisse.** Die Aktion `sax_power.restart_economics_accounting`
 setzt nach Bestätigung die Geldsummen und Tagesbilanzen zurück. Die

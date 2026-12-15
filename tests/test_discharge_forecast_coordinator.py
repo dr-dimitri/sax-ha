@@ -113,7 +113,6 @@ async def test_regular_poll_publishes_forecast_without_additional_io(
     coordinator: SaxPowerCoordinator,
 ) -> None:
     coordinator._async_read_basic = AsyncMock(return_value={"soc": 60})
-    coordinator._async_read_battery_cycles = AsyncMock(return_value=None)
 
     async def extended() -> dict[str, Any]:
         coordinator._high_sample_revision += 1

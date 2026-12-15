@@ -59,19 +59,14 @@ test.afterEach(({ page }) => {
   expect(pageErrors.get(page)).toEqual([]);
 });
 
-test("retired discharge status is absent", async ({ page }) => {
-  await expect(
-    page.locator("sax-power-vue-panel .electricity-charge-status"),
-  ).toHaveCount(0);
-});
-
 // REQ-VUE-ELECTRICITY-TARIFF: the overview groups prices and charging, and
 // inspecting prices or settings never implicitly enables grid charging.
-test("time-of-use groups prices and grid charging into compact responsive cards", async ({
+test("time-of-use groups prices and grid charging into compact responsive cards @matrix", async ({
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
   const panel = page.locator("sax-power-vue-panel");
+  await expect(panel.locator(".electricity-charge-status")).toHaveCount(0);
   await panel.locator("nav a[href$='/stromtarif']").click();
   await expect(panel.locator(".electricity-master")).toHaveCount(0);
   await expect(panel.locator(".tariff-plan > header h2")).toHaveText(
@@ -220,7 +215,7 @@ test("activation waits for confirmation and preserves the previous setting on fa
   await expect(panel).toHaveAttribute("data-tariff-configure-requests", "3");
 });
 
-test("charging choices explain their effects and preserve the confirmed method when the solar source is missing", async ({
+test("charging choices explain their effects and preserve the confirmed method when the solar source is missing @matrix", async ({
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");

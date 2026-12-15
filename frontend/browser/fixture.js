@@ -442,8 +442,8 @@ async function waitForActionRelease() {
 async function callService(domain, service, data, target) {
   writes += 1;
   actions.textContent = `${writes}: ${domain}.${service} ${JSON.stringify({ ...data, ...target })}`;
+  // REQ-VUE-ENTITY-BINDING: pending tests explicitly hold and release the reply.
   await waitForActionRelease();
-  await new Promise((resolve) => setTimeout(resolve, 150));
   if (rejectNext) {
     rejectNext = false;
     throw new Error("Simulated service failure");

@@ -35,7 +35,8 @@ jobs:
       - name: Repository auschecken
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          # Only the release check needs the base commit and stable tags.
+          fetch-depth: ${{ matrix.check == 'quality' && github.event_name == 'pull_request' && '0' || '1' }}
 
       - name: Python einrichten
         uses: actions/setup-python@v7
@@ -48,7 +49,7 @@ jobs:
         run: python -m pip install --requirement "${{ matrix.requirements }}"
 
       - name: Release-Metadaten des Pull Requests prüfen
-        if: github.event_name == 'pull_request'
+        if: matrix.check == 'quality' && github.event_name == 'pull_request'
         env:
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: >-
@@ -58,9 +59,11 @@ jobs:
           --manifest custom_components/sax_power/manifest.json
 
       - name: Ruff ausführen
+        if: matrix.check == 'quality'
         run: ruff check custom_components scripts tests
 
       - name: Black prüfen
+        if: matrix.check == 'quality'
         run: black --check custom_components scripts tests
 
       - name: Tests ausführen
@@ -106,7 +109,7 @@ jobs:
           fi
 
       - name: Chromium für die Dashboard-Abnahme installieren
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps --only-shell chromium
 
       - name: Alle Dashboard-Ansichten im Browser prüfen
         run: >-

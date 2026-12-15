@@ -1,16 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
-test.beforeEach(async ({ page }, info) => {
+async function openConsumption(page: Page, info: TestInfo) {
   await page.goto("/sax-power-vue/laden?consumption");
   if (info.project.name.endsWith("en")) await page.locator("#language").click();
   if (info.project.name.includes("dark")) await page.locator("#theme").click();
   await page.locator(".electricity-consumption").press("Enter");
   await expect(page.locator(".consumption-chart svg")).toBeVisible();
-});
+}
 
-test("consumption settings are confirmed, cancellable and recover on failure", async ({
+test("consumption settings are confirmed, cancellable and recover on failure @logic", async ({
   page,
-}) => {
+}, info) => {
+  await openConsumption(page, info);
   const panel = page.locator("sax-power-vue-panel");
   const [recording, planning] = [0, 1].map((i) =>
     panel.getByRole("switch").nth(i),
@@ -50,9 +51,10 @@ test("consumption settings are confirmed, cancellable and recover on failure", a
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("real chart and local exports share the selected night and measurements", async ({
+test("real chart and local exports share the selected night and measurements @webkit", async ({
   page,
-}) => {
+}, info) => {
+  await openConsumption(page, info);
   const panel = page.locator("sax-power-vue-panel");
   const plot = panel.locator(".consumption-plot");
   await expect(panel.locator(".status-metric")).toContainText(/2[,.]49 kWh/);
@@ -116,7 +118,7 @@ test("real chart and local exports share the selected night and measurements", a
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("read-only access preserves the table and prohibits changes", async ({
+test("read-only access preserves the table and prohibits changes @logic", async ({
   page,
 }) => {
   await page.goto("/sax-power-vue/verbrauchsprognose?consumption&read-only");

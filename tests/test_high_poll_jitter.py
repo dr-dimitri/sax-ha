@@ -50,40 +50,22 @@ async def _tick(coordinator: SaxPowerCoordinator, time: float) -> dict[str, Any]
         return await coordinator._async_update_data()
 
 
-async def _jittered_minute(coordinator: SaxPowerCoordinator) -> dict[str, Any]:
+async def test_jittered_ticks_integrate_all_high_samples_and_build_forecast(
+    live_coordinator: SaxPowerCoordinator,
+) -> None:
+    """REQ-HIGH-INTERVAL-REGISTERS: one TCP series feeds both consumers."""
     # HA schedules a two-second cadence; Basic/LOW reads and the event loop
     # introduce different delays before the HIGH-block check on each tick.
     for tick in range(33):
-        data = await _tick(coordinator, _START + 2 * tick + _DELAYS[tick % 4])
+        data = await _tick(live_coordinator, _START + 2 * tick + _DELAYS[tick % 4])
         if tick < 30:
             assert data["discharge_forecast"] is None
-    return data
-
-
-async def test_jittered_ha_ticks_read_each_due_high_sample(
-    live_coordinator: SaxPowerCoordinator,
-) -> None:
-    """REQ-HIGH-INTERVAL-REGISTERS: Small tick jitter must not halve polling."""
-    data = await _jittered_minute(live_coordinator)
     assert data["storage_power_active"] == 1200
     assert data["smartmeter_power"] == 300
     assert live_coordinator._high_sample_revision == 33
-
-
-async def test_jittered_high_samples_integrate_the_whole_measured_minute(
-    live_coordinator: SaxPowerCoordinator,
-) -> None:
-    """REQ-GRID-ENERGY: Real decoded samples account for the full elapsed time."""
-    data = await _jittered_minute(live_coordinator)
+    # REQ-GRID-ENERGY and REQ-DISCHARGE-FORECAST use the same elapsed time.
     assert live_coordinator._grid_imported_kwh == pytest.approx(300 * 64 / 3600000)
     assert data["energy_exported_to_grid"] == 0
-
-
-async def test_jittered_high_samples_build_a_discharge_forecast(
-    live_coordinator: SaxPowerCoordinator,
-) -> None:
-    """REQ-DISCHARGE-FORECAST: A minute of valid TCP samples builds history."""
-    data = await _jittered_minute(live_coordinator)
     assert data["discharge_forecast"] is not None
     assert data["discharge_forecast_attributes"]["average_discharge_w"] == 1200
     assert data["discharge_forecast_attributes"][

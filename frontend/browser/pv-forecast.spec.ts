@@ -1,14 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
-test.beforeEach(async ({ page }, info) => {
+async function openSourceEditor(page: Page, info: TestInfo) {
   await page.goto("/sax-power-vue/pv-prognose?solar-source");
   if (info.project.name.endsWith("en")) await page.locator("#language").click();
   if (info.project.name.includes("dark")) await page.locator("#theme").click();
-});
+}
 
 test("internal forecast and external sensors keep separate settings and a confirmed display", async ({
   page,
-}) => {
+}, info) => {
+  await openSourceEditor(page, info);
   const panel = page.locator("sax-power-vue-panel");
   const editor = panel.locator(".pv-source");
   const source = editor.getByRole("radio");
@@ -77,7 +78,7 @@ test("internal forecast and external sensors keep separate settings and a confir
   await expect(source.last()).toBeChecked();
 });
 
-test("read-only view exposes the daily forecast without controls for the source", async ({
+test("read-only view exposes the daily forecast without controls for the source @logic", async ({
   page,
 }) => {
   await page.goto("/sax-power-vue/pv-prognose?pv-internal&pv-readonly");
@@ -86,9 +87,10 @@ test("read-only view exposes the daily forecast without controls for the source"
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("the saved internal source supplies charging rules and pause without selecting another sensor", async ({
+test("the saved internal source supplies charging rules and pause without selecting another sensor @logic", async ({
   page,
-}) => {
+}, info) => {
+  await openSourceEditor(page, info);
   const panel = page.locator("sax-power-vue-panel");
   await panel.getByRole("radio").first().check();
   await panel.locator("[name=pv_kwp_0]").fill("6.4");

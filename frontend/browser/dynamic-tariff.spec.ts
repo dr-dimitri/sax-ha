@@ -10,6 +10,8 @@ async function prepareMasterTariff(
   enabled: boolean,
   english: boolean,
 ) {
+  await page.goto("/sax-power-vue/allgemein");
+  if (english) await page.locator("#language").click();
   const panel = page.locator("sax-power-vue-panel");
   const master = panel.locator(".electricity-master input");
   const mode = tariff === "dynamic" ? "dynamic" : "timed";
@@ -21,7 +23,6 @@ async function prepareMasterTariff(
       : english
         ? "Time of use"
         : "Zeitvariabel";
-  await panel.locator("nav a[href$='/allgemein']").click();
   await page.locator(`#tariff-${mode}`).click();
   if (!enabled) await page.locator("#tariff-off").click();
   await panel.locator("nav a[href$='/stromtarif']").click();
@@ -34,37 +35,32 @@ async function prepareMasterTariff(
 }
 
 async function screenshot(page: Page, testInfo: TestInfo, name: string) {
-  const path = testInfo.outputPath(`${name}.png`);
-  await page.screenshot({ path, fullPage: true });
-  await testInfo.attach(name, { path, contentType: "image/png" });
-  if (
-    name.startsWith("dynamic-overview") ||
-    name.startsWith("dynamic-guided")
-  ) {
-    const panelPath = testInfo.outputPath(`${name}-panel.png`);
-    await page.locator("sax-power-vue-panel").screenshot({ path: panelPath });
-    await testInfo.attach(`${name}-panel`, {
-      path: panelPath,
-      contentType: "image/png",
-    });
-  }
+  await testInfo.attach(name, {
+    body: await page.locator("sax-power-vue-panel").screenshot(),
+    contentType: "image/png",
+  });
 }
 
-test.beforeEach(async ({ page }, testInfo) => {
+test.beforeEach(({ page }) => {
   const errors: string[] = [];
   pageErrors.set(page, errors);
   page.on("pageerror", (error) => errors.push(error.message));
+});
+
+async function openDynamicTariff(page: Page, testInfo: TestInfo) {
   await page.goto("/sax-power-vue/allgemein");
   if (testInfo.project.name.endsWith("en"))
     await page.locator("#language").click();
   if (testInfo.project.name.includes("dark"))
     await page.locator("#theme").click();
   await page.locator("#tariff-dynamic").click();
-  await page.locator("sax-power-vue-panel nav a[href$='/stromtarif']").click();
-  await expect(
-    page.locator("sax-power-vue-panel .electricity-active strong"),
-  ).toHaveText(testInfo.project.name.endsWith("en") ? "Dynamic" : "Dynamisch");
-});
+  const panel = page.locator("sax-power-vue-panel");
+  await panel.locator("nav a[href$='/stromtarif']").click();
+  await expect(panel.locator(".electricity-active strong")).toHaveText(
+    testInfo.project.name.endsWith("en") ? "Dynamic" : "Dynamisch",
+  );
+  return panel;
+}
 
 test.afterEach(({ page }) => {
   expect(pageErrors.get(page)).toEqual([]);
@@ -201,7 +197,7 @@ test("automatic grid charging acknowledges clicks immediately while HA confirms 
 // before the periodic profile refresh, so its next click uses the current state.
 for (const tariff of ["time_of_use", "dynamic"] as const) {
   for (const externalEnabled of [false, true]) {
-    test(`${tariff} master follows external ${externalEnabled ? "off-to-on" : "on-to-off"} changes and sends the inverse on its next click`, async ({
+    test(`${tariff} master follows external ${externalEnabled ? "off-to-on" : "on-to-off"} changes and sends the inverse on its next click @logic`, async ({
       page,
     }, testInfo) => {
       const { panel, master, mode, tariffName } = await prepareMasterTariff(
@@ -246,7 +242,7 @@ for (const tariff of ["time_of_use", "dynamic"] as const) {
     // REQ-VUE-ENTITY-BINDING: external HA updates can arrive after the backend
     // accepted a write but before its older WebSocket acknowledgement returns;
     // the confirming read also needs pending feedback and duplicate prevention.
-    test(`${tariff} master preserves newer external ${externalEnabled ? "on" : "off"} state across a delayed write acknowledgement`, async ({
+    test(`${tariff} master preserves newer external ${externalEnabled ? "on" : "off"} state across a delayed write acknowledgement @logic`, async ({
       page,
     }, testInfo) => {
       const { panel, master, mode } = await prepareMasterTariff(
@@ -358,7 +354,7 @@ test("guided charging methods explain their effects and reveal relevant settings
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
-  const panel = page.locator("sax-power-vue-panel");
+  const panel = await openDynamicTariff(page, testInfo);
   await panel.locator("nav a[href$='/laden']").click();
   const charging = panel.locator(".electricity-charging");
   const settings = charging.locator(".dynamic-charging-settings");
@@ -540,7 +536,7 @@ test("dynamic prices keep advanced values and show progress while saving and cha
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
-  const panel = page.locator("sax-power-vue-panel");
+  const panel = await openDynamicTariff(page, testInfo);
   const prices = panel.locator(".electricity-prices");
   const before = panel.locator(".status-card__facts");
   await prices.locator("header .editor-actions > button:first-child").click();
@@ -650,11 +646,11 @@ test("dynamic prices keep advanced values and show progress while saving and cha
   await expect(panel).toHaveAttribute("data-tariff-configure-requests", "2");
 });
 
-test("dynamic setup matches the time-of-use groups and keeps price detail optional", async ({
+test("dynamic setup matches the time-of-use groups and keeps price detail optional @matrix", async ({
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
-  const panel = page.locator("sax-power-vue-panel");
+  const panel = await openDynamicTariff(page, testInfo);
   await expect(panel.locator(".electricity-prices h2")).toHaveText(
     english ? "Prices & times" : "Preise & Zeiten",
   );

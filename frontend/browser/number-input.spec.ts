@@ -5,12 +5,20 @@ async function typeNumber(input: Locator, value: string) {
   await input.focus();
   await input.press("ControlOrMeta+A");
   await input.press("Backspace");
-  await input.pressSequentially(value, { delay: 20 });
+  await input.pressSequentially(value);
+}
+
+async function openPanel(page: Page, path = "allgemein") {
+  const project = test.info().project.name;
+  await page.goto(`/sax-power-vue/${path}`);
+  if (project.endsWith("en")) await page.locator("#language").click();
+  if (project.includes("dark")) await page.locator("#theme").click();
+  return page.locator("sax-power-vue-panel");
 }
 
 async function priceControls(page: Page, english: boolean) {
+  const panel = await openPanel(page);
   await page.locator("#tariff-dynamic").click();
-  const panel = page.locator("sax-power-vue-panel");
   await panel.locator("nav a[href$='/laden']").click();
   await panel
     .locator(
@@ -61,21 +69,10 @@ async function reopenCharging(page: Page) {
   if (await extra.count()) await extra.click();
 }
 
-test.beforeEach(async ({ page }, testInfo) => {
-  await page.goto("/sax-power-vue/allgemein");
-  if (testInfo.project.name.endsWith("en"))
-    await page.locator("#language").click();
-  if (testInfo.project.name.includes("dark"))
-    await page.locator("#theme").click();
-});
-
 test("dynamic number fields have full touch targets when entering Charging directly", async ({
   page,
-}, testInfo) => {
-  await page.goto("/sax-power-vue/laden?dynamic-plan");
-  if (testInfo.project.name.endsWith("en"))
-    await page.locator("#language").click();
-  const panel = page.locator("sax-power-vue-panel");
+}) => {
+  const panel = await openPanel(page, "laden?dynamic-plan");
   await panel.locator(".electricity-rules header button").first().click();
   const inputs = panel
     .locator(".dynamic-charging-editor")
@@ -92,7 +89,7 @@ test("dynamic number fields have full touch targets when entering Charging direc
 
 // REQ-VUE-ENTITY-BINDING / #259: native number inputs have intermediate
 // states that assigning a complete .value cannot reproduce.
-test("typed negative and decimal prices reach HA unchanged in both price controls", async ({
+test("typed negative and decimal prices reach HA unchanged in both price controls @webkit-both", async ({
   page,
 }, testInfo) => {
   const controls = await priceControls(
@@ -102,7 +99,7 @@ test("typed negative and decimal prices reach HA unchanged in both price control
   const actions = page.locator("#actions");
   let writes = 0;
   for (const { key, input, apply } of controls) {
-    for (const value of ["-4.5", "-5", "0.5", "12.5", "-0.5"]) {
+    for (const value of ["0.5", "-5", "12.5", "-0.5"]) {
       const before = await actions.innerText();
       await typeNumber(input, value);
       await expect(input).toHaveValue(value);
@@ -118,7 +115,7 @@ test("typed negative and decimal prices reach HA unchanged in both price control
   }
 });
 
-test("cursor corrections and replacing selections preserve other digits and signs", async ({
+test("cursor corrections and replacing selections preserve other digits and signs @webkit-both", async ({
   page,
 }, testInfo) => {
   const controls = await priceControls(
@@ -169,7 +166,7 @@ test("cursor corrections and replacing selections preserve other digits and sign
   }
 });
 
-test("empty, incomplete, out-of-range and off-step prices show a field error without writing", async ({
+test("empty, incomplete, out-of-range and off-step prices show a field error without writing @webkit-both", async ({
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
@@ -201,51 +198,9 @@ test("empty, incomplete, out-of-range and off-step prices show a field error wit
   }
 });
 
-test("typed prices retain drafts and confirmed values across pending, failure and retry", async ({
-  page,
-}, testInfo) => {
-  const english = testInfo.project.name.endsWith("en");
-  const [{ input, apply, form }] = await priceControls(page, english);
-  await typeNumber(input, "-0.5");
-  await page.locator("#hold-action").click();
-  await page.locator("#failure").click();
-  await apply.click({ clickCount: 2 });
-  await expect(form).toHaveAttribute("aria-busy", "true");
-  await expect(form.getByRole("status")).toHaveText(
-    english
-      ? "Sending change to Home Assistant …"
-      : "Änderung wird an Home Assistant gesendet …",
-  );
-  await expect(input).toBeDisabled();
-  await expect(apply).toBeDisabled();
-  await expect(form.locator(".entity-control__value")).toContainText("-5");
-  await expect(page.locator("#actions")).toHaveText(
-    '1: sax_power.set_charging_settings {"device_id":"demo-device","price_charge_max_price":-0.5}',
-  );
-  await page.locator("#release-action").click();
-  await expect(form.getByRole("alert")).toBeVisible();
-  await expect(input).toHaveValue("-0.5");
-  await expect(input).toBeEnabled();
-  await expect(form.locator(".entity-control__value")).toContainText("-5");
-  await page.locator("#hold-action").click();
-  await apply.click();
-  await expect(form.locator(".entity-control__value")).toContainText("-5");
-  await page.locator("#release-action").click();
-  await reopenCharging(page);
-  await expect(form).toHaveAttribute("aria-busy", "false");
-  await expect(form.getByRole("alert")).toHaveCount(0);
-  await expect(input).toHaveValue("-0.5");
-  await expect(form.locator(".entity-control__value")).toContainText(
-    english ? "-0.5" : "-0,5",
-  );
-  await expect(page.locator("#actions")).toHaveText(
-    '2: sax_power.set_charging_settings {"device_id":"demo-device","price_charge_max_price":-0.5}',
-  );
-});
-
 // REQ-VUE-ELECTRICITY-TARIFF: retry must send the failed draft; pending
 // cancellation must not replace it with the confirmed previous value.
-test("all dynamic number drafts survive delayed failure and retry while cancellation is blocked", async ({
+test("all dynamic number drafts survive delayed failure and retry while cancellation is blocked @webkit", async ({
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
@@ -298,18 +253,22 @@ test("all dynamic number drafts survive delayed failure and retry while cancella
       has: page.getByRole("spinbutton", { name: label, exact: true }),
     });
     const confirmed = await form.locator(".entity-control__value").innerText();
+    if (key === "price_charge_max_price") expect(confirmed).toContain("-5");
     await typeNumber(input, value!);
     await page.locator("#hold-action").click();
     await page.locator("#failure").click();
-    await apply.click();
+    await apply.click({ clickCount: 2 });
+    await expect(form).toHaveAttribute("aria-busy", "true");
     const request = `${++writes}: sax_power.set_charging_settings ${JSON.stringify({ device_id: "demo-device", [key]: Number(value) })}`;
     await expect(actions).toHaveText(request);
     const cancel = charging.locator(
       ".electricity-charging-editor .editor-actions button:last-child",
     );
     await expect(cancel).toBeDisabled();
-    await expect(form.getByRole("status")).toContainText(
-      english ? "Sending change" : "Änderung wird",
+    await expect(form.getByRole("status")).toHaveText(
+      english
+        ? "Sending change to Home Assistant …"
+        : "Änderung wird an Home Assistant gesendet …",
     );
     await expect(input).toHaveValue(value!);
     await expect(input).toBeDisabled();
@@ -325,13 +284,16 @@ test("all dynamic number drafts survive delayed failure and retry while cancella
     await expect(form.getByRole("alert")).toBeVisible();
     await expect(input).toHaveValue(value!);
     await expect(input).toBeEnabled();
-    await expect(form.getByRole("alert")).toBeVisible();
     await expect(form.locator(".entity-control__value")).toHaveText(confirmed);
+    await page.locator("#hold-action").click();
     await apply.click();
+    await expect(form.locator(".entity-control__value")).toHaveText(confirmed);
+    await page.locator("#release-action").click();
     await expect(actions).toHaveText(
       `${++writes}: sax_power.set_charging_settings ${JSON.stringify({ device_id: "demo-device", [key]: Number(value) })}`,
     );
     await reopenCharging(page);
+    await expect(form).toHaveAttribute("aria-busy", "false");
     await expect(input).toBeEnabled();
     await expect(input).toHaveValue(value!);
     await expect(form.getByRole("alert")).toHaveCount(0);
@@ -341,7 +303,7 @@ test("all dynamic number drafts survive delayed failure and retry while cancella
   }
 });
 
-test("native partial drafts survive invalid Apply and cancellation restores confirmed values", async ({
+test("native partial drafts survive invalid Apply and cancellation restores confirmed values @webkit-both", async ({
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
@@ -390,10 +352,10 @@ test("native partial drafts survive invalid Apply and cancellation restores conf
   }
 });
 
-test("the charge limit stays open on failure and collapses after a successful retry", async ({
+test("the charge limit stays open on failure and collapses after a successful retry @logic", async ({
   page,
 }) => {
-  const limit = page.locator("sax-power-vue-panel .storage-limit");
+  const limit = (await openPanel(page)).locator(".storage-limit");
   const summary = limit.locator("summary");
   const input = limit.getByRole("spinbutton");
   const apply = limit.locator('button[type="submit"]');
@@ -417,10 +379,10 @@ test("the charge limit stays open on failure and collapses after a successful re
   await expect(page.locator("#actions")).toContainText("2: number.set_value");
 });
 
-test("max SOC and solar forecast threshold remain usable with keyboard entry", async ({
+test("max SOC and solar forecast threshold remain usable with keyboard entry @webkit @logic", async ({
   page,
 }) => {
-  const panel = page.locator("sax-power-vue-panel");
+  const panel = await openPanel(page);
   for (const [index, [path, key, value]] of [
     ["allgemein", "max_soc", "75"],
     ["netzdienliches-laden", "grid_serving_forecast_threshold", "12"],
@@ -461,7 +423,7 @@ test("global SOC remains directly editable and displays the restored confirmed t
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
-  const panel = page.locator("sax-power-vue-panel");
+  const panel = await openPanel(page);
   await panel.locator("nav a[href$='/laden']").click();
   await panel
     .locator(
@@ -520,7 +482,7 @@ test("charge target and start reject crossed drafts and save valid SOC values to
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
-  const panel = page.locator("sax-power-vue-panel");
+  const panel = await openPanel(page);
   const charging = panel.locator(".electricity-charging");
   await panel.locator("nav a[href$='/laden']").click();
   await charging.locator("header .editor-actions > button:first-child").click();
@@ -581,9 +543,8 @@ test("bridge minimum and SOC buffer validate and save together after retry", asy
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
-  await page.goto("/sax-power-vue/laden?bridge-plan");
-  if (english) await page.locator("#language").click();
-  const charging = page.locator("sax-power-vue-panel .electricity-charging");
+  const panel = await openPanel(page, "laden?bridge-plan");
+  const charging = panel.locator(".electricity-charging");
   const apply = charging.locator("header .editor-actions > button:first-child");
   await apply.click();
   const minimum = charging.getByRole("spinbutton", {

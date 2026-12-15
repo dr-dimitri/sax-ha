@@ -35,7 +35,7 @@ async function typeTime(input: Locator, value: string) {
   await input.press("Tab");
 }
 for (const type of ["time_of_use", "dynamic"] as const) {
-  test(`${type}: fixed daily start rejects incomplete keyboard input and saves midnight explicitly`, async ({
+  test(`${type}: fixed daily start rejects incomplete keyboard input and saves midnight explicitly @webkit-both`, async ({
     page,
   }, testInfo) => {
     const english = testInfo.project.name.endsWith("en");
@@ -111,19 +111,9 @@ for (const type of ["time_of_use", "dynamic"] as const) {
       path,
       contentType: "image/png",
     });
-    if (
-      !english &&
-      ["desktop-light-de", "mobile-light-de"].includes(testInfo.project.name)
-    )
-      await page.screenshot({
-        path: `/tmp/sax-fixed-time-${type}-${testInfo.project.name}.png`,
-        fullPage: true,
-      });
     await apply.click();
     await expect(heading).toHaveText(expected("23:45"));
     await expect(panel).toHaveAttribute("data-tariff-configure-requests", "2");
-    if (testInfo.project.name === "desktop-light-de")
-      await charging.screenshot({ path: `/tmp/sax-startzeit-${type}.png` });
   });
   test(`${type}: first activation saves time and a target below the old SOC start threshold together`, async ({
     page,
@@ -195,7 +185,7 @@ for (const type of ["time_of_use", "dynamic"] as const) {
     await expect(master).toBeChecked();
     await expect(plan.locator(".charge-plan h2")).toContainText("01:30");
   });
-  test(`${type}: delayed and failed saves preserve the confirmed time, prevent duplicates and switch methods atomically`, async ({
+  test(`${type}: delayed and failed saves preserve the confirmed time, prevent duplicates and switch methods atomically @webkit`, async ({
     page,
   }, testInfo) => {
     const english = testInfo.project.name.endsWith("en");

@@ -7,6 +7,13 @@ from pathlib import Path
 import pytest
 
 
+def pytest_xdist_auto_num_workers(config: pytest.Config) -> int | None:
+    """Avoid starting idle workers for a single file or test with loadfile."""
+    if len(config.args) == 1 and config.args[0].partition("::")[0].endswith(".py"):
+        return 0
+    return None
+
+
 @pytest.fixture
 def hass_config_dir(tmp_path: Path) -> str:
     """Isolate real HA storage writes from other tests and the source tree."""

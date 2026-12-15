@@ -1807,7 +1807,6 @@ async def test_stop_sun_charge_retries_failed_smartmeter_reset(hass) -> None:
         "ic_timeout": 300,
     }
     await coordinator.async_start_sun_charge(0)
-    await asyncio.sleep(0.1)
     client.write_register.reset_mock()
     client.write_register.side_effect = [failure, success]
 
@@ -1896,7 +1895,6 @@ async def test_inactive_grid_serving_retries_failed_smartmeter_reset(hass) -> No
             await coordinator.async_set_grid_serving_enabled(True)
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
             assert coordinator.grid_serving_active is True
 
             client.write_register.reset_mock()
@@ -2069,7 +2067,6 @@ async def test_enforce_grid_charge_starts_when_soc_below_min_soc(hass, minimum) 
     try:
         with _patched_now(2):
             await coordinator.async_set_timed_charge_enabled(True)
-        await asyncio.sleep(0.1)
 
         assert coordinator._timed_charge_active is True
         client.write_register.assert_any_await(
@@ -2107,7 +2104,6 @@ async def test_timed_charge_min_soc_hysteresis_continues_until_max_soc(hass) -> 
         with _patched_now(2):
             # SOC unterschreitet 40 % -> startet und armt die Hysterese.
             await coordinator.async_set_timed_charge_enabled(True)
-            await asyncio.sleep(0.1)
             assert coordinator._timed_charge_active is True
 
             # SOC steigt wieder über 40 %, ist aber noch unter "Max. SOC"
@@ -2405,7 +2401,6 @@ async def test_enforce_grid_charge_clamps_at_max_soc_even_without_timed_charge(
 
     try:
         await coordinator._async_enforce_grid_charge({"soc": 85})
-        await asyncio.sleep(0.1)
 
         assert coordinator.max_soc_clamped is True
         assert coordinator.sun_charge_active is True
@@ -2473,7 +2468,6 @@ async def test_enforce_grid_charge_max_soc_clamp_holds_on_single_grid_import_cyc
                 "smartmeter_power": SMARTMETER_PV_SURPLUS_THRESHOLD_WATT + 50,
             }
         )
-        await asyncio.sleep(0.1)
 
         assert coordinator.max_soc_clamped is True
         assert coordinator.sun_charge_active is True
@@ -2895,18 +2889,15 @@ async def test_enforce_grid_charge_max_soc_clamp_resets_grid_import_counter(
     try:
         coordinator._high_sample_revision += 1
         await coordinator._async_enforce_grid_charge(grid_import_data)
-        await asyncio.sleep(0.1)
         assert coordinator._max_soc_grid_import_wait_cycles == 1
 
         coordinator._high_sample_revision += 1
         await coordinator._async_enforce_grid_charge(no_import_data)
-        await asyncio.sleep(0.1)
         assert coordinator._max_soc_grid_import_wait_cycles == 0
         assert coordinator.max_soc_clamped is True
 
         coordinator._high_sample_revision += 1
         await coordinator._async_enforce_grid_charge(grid_import_data)
-        await asyncio.sleep(0.1)
         assert coordinator._max_soc_grid_import_wait_cycles == 1
         assert coordinator.max_soc_clamped is True
     finally:
@@ -2931,7 +2922,6 @@ async def test_enforce_grid_charge_max_soc_clamp_ignores_missing_smartmeter_powe
     try:
         for _ in range(3):
             await coordinator._async_enforce_grid_charge({"soc": 85})
-            await asyncio.sleep(0.1)
 
         assert coordinator.max_soc_clamped is True
         assert coordinator.sun_charge_active is True
@@ -2964,7 +2954,6 @@ async def test_enforce_grid_charge_max_soc_clamp_stays_within_charge_window(
     try:
         with _patched_now(2):
             await coordinator._async_enforce_grid_charge({"soc": 90})
-        await asyncio.sleep(0.1)
 
         assert coordinator.max_soc_clamped is True
         assert coordinator.sun_charge_active is True
@@ -3009,14 +2998,12 @@ async def test_enforce_grid_charge_max_soc_clamp_releases_after_charge_window_en
     try:
         with _patched_now(2):
             await coordinator._async_enforce_grid_charge({"soc": 90})
-        await asyncio.sleep(0.1)
         assert coordinator._max_soc_hold_is_window_bound is True
 
         client.write_register.reset_mock()
         with _patched_now(6):  # nach Fensterende (Netzladung Ende = 5:00)
             for _ in range(5):
                 await coordinator._async_enforce_grid_charge({"soc": 90})
-        await asyncio.sleep(0.1)
 
         assert coordinator.max_soc_clamped is False
         assert coordinator.sun_charge_active is False
@@ -3079,7 +3066,6 @@ async def test_enforce_grid_charge_does_not_start_with_pv_surplus_above_threshol
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
         await coordinator.async_set_timed_charge_enabled(True)
-        await asyncio.sleep(0.1)
 
     assert coordinator._timed_charge_active is False
     assert coordinator.sun_charge_active is False
@@ -3111,7 +3097,6 @@ async def test_enforce_grid_charge_stops_when_pv_surplus_exceeds_threshold_mid_w
     try:
         with _patched_now(2):
             await coordinator.async_set_timed_charge_enabled(True)
-            await asyncio.sleep(0.1)
             assert coordinator.sun_charge_active is True
 
             # Simuliert den nächsten Poll-Zyklus (_async_update_data), bei
@@ -3123,7 +3108,6 @@ async def test_enforce_grid_charge_stops_when_pv_surplus_exceeds_threshold_mid_w
             )
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
 
             assert coordinator._timed_charge_active is True
             assert coordinator.sun_charge_active is True
@@ -3133,7 +3117,6 @@ async def test_enforce_grid_charge_stops_when_pv_surplus_exceeds_threshold_mid_w
             # Netzladung.
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
 
             assert coordinator._timed_charge_active is False
             assert coordinator.sun_charge_active is False
@@ -3172,20 +3155,17 @@ async def test_enforce_grid_charge_pv_surplus_hysteresis_resets_on_drop(
     try:
         with _patched_now(2):
             await coordinator.async_set_timed_charge_enabled(True)
-            await asyncio.sleep(0.1)
 
             coordinator.data["smartmeter_power"] = -(
                 SMARTMETER_PV_SURPLUS_THRESHOLD_WATT + 50
             )
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
             assert coordinator._timed_charge_pv_surplus_cycles == 1
 
             coordinator.data["smartmeter_power"] = 0
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
             assert coordinator._timed_charge_pv_surplus_cycles == 0
             assert coordinator._timed_charge_active is True
             assert coordinator.sun_charge_active is True
@@ -3226,7 +3206,6 @@ async def test_enforce_grid_charge_starts_at_or_below_pv_surplus_threshold(
     try:
         with _patched_now(2):
             await coordinator.async_set_timed_charge_enabled(True)
-            await asyncio.sleep(0.1)
 
             assert coordinator._timed_charge_active is True
             assert coordinator.sun_charge_active is True
@@ -3252,7 +3231,6 @@ async def test_enforce_grid_charge_starts_when_smartmeter_power_missing(hass) ->
     try:
         with _patched_now(2):
             await coordinator.async_set_timed_charge_enabled(True)
-            await asyncio.sleep(0.1)
 
             assert coordinator._timed_charge_active is True
             assert coordinator.sun_charge_active is True
@@ -3677,7 +3655,6 @@ async def test_enforce_grid_charge_grid_serving_switches_to_setpoint_and_stops_c
         with _patched_now(12):
             coordinator._high_sample_revision += 1
             await coordinator.async_set_grid_serving_enabled(True)
-            await asyncio.sleep(0.1)
 
             assert coordinator.grid_serving_active is False
             assert coordinator.sun_charge_active is False
@@ -3685,7 +3662,6 @@ async def test_enforce_grid_charge_grid_serving_switches_to_setpoint_and_stops_c
 
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-        await asyncio.sleep(0.1)
 
         assert coordinator.grid_serving_active is True
         assert coordinator._timed_charge_active is False
@@ -3737,7 +3713,6 @@ async def test_grid_serving_deactivation_restores_smartmeter_after_task_stopped(
             await coordinator.async_set_grid_serving_enabled(True)
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
             assert coordinator.grid_serving_active is True
 
             task = coordinator._sun_charge_task
@@ -3836,7 +3811,6 @@ async def test_grid_serving_deactivation_wins_over_concurrent_activation(hass) -
             await asyncio.sleep(0)
             allow_start.set()
             await asyncio.gather(activation, deactivation)
-            await asyncio.sleep(0.1)
 
         assert coordinator.grid_serving_enabled is False
         assert coordinator.grid_serving_active is False
@@ -3897,7 +3871,6 @@ async def test_enforce_grid_charge_grid_serving_holds_during_wait_cycles(
             # bevor der Sollwertvorgabemodus überhaupt aktiv wird.
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
             assert coordinator._grid_serving_setpoint_active is True
             assert coordinator._grid_serving_wait_cycles == PV_SURPLUS_HYSTERESIS_CYCLES
 
@@ -3926,14 +3899,12 @@ async def test_enforce_grid_charge_grid_serving_holds_during_wait_cycles(
             # Aufruf unter dem Schwellwert reicht noch nicht.
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
             assert coordinator.grid_serving_active is True
             assert coordinator.sun_charge_active is True
             assert coordinator._grid_serving_release_confirm_cycles == 1
 
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
             assert coordinator.grid_serving_active is False
             assert coordinator.sun_charge_active is False
     finally:
@@ -3979,7 +3950,6 @@ async def test_enforce_grid_charge_grid_serving_import_protection_overrides_wait
             await coordinator.async_set_grid_serving_enabled(True)
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
             assert coordinator._grid_serving_setpoint_active is True
             assert coordinator._grid_serving_wait_cycles == PV_SURPLUS_HYSTERESIS_CYCLES
 
@@ -4009,7 +3979,6 @@ async def test_enforce_grid_charge_grid_serving_import_protection_overrides_wait
                     await coordinator._async_enforce_grid_charge(coordinator.data)
                 assert coordinator._grid_serving_wait_cycles == 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
             assert coordinator.grid_serving_active is False
             assert coordinator.sun_charge_active is False
             assert coordinator._grid_serving_setpoint_active is False
@@ -4032,7 +4001,6 @@ async def test_enforce_grid_charge_grid_serving_import_protection_overrides_wait
 
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
             assert coordinator._grid_serving_setpoint_active is True
             assert coordinator.sun_charge_active is True
     finally:
@@ -4074,20 +4042,16 @@ async def test_enforce_grid_charge_grid_serving_stays_stopped_while_feed_in_high
             # löst den Sollwertvorgabemodus tatsächlich aus.
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
             write_count_after_trigger = client.write_register.await_count
 
             for _ in range(3):
                 coordinator._high_sample_revision += 1
                 await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
 
             assert coordinator.grid_serving_active is True
             assert coordinator.sun_charge_active is True
-            # Solange sich am Zustand nichts ändert, schreibt Schritt b
-            # selbst nichts erneut - nur der ohnehin laufende periodische
-            # Refresh (weit außerhalb der 0.1s Sleep-Zeit hier) würde den
-            # gehaltenen 0-%-Sollwert erneut schreiben.
+            # REQ-GRID-SERVING-CHARGE: Nur der periodische Refresh darf
+            # den unveränderten 0-%-Sollwert erneut schreiben.
             assert client.write_register.await_count == write_count_after_trigger
             client.write_register.assert_any_await(
                 address=REG_SUN_IC_POWER_SETPOINT_PCT,
@@ -4145,7 +4109,6 @@ async def test_enforce_grid_charge_grid_serving_restarts_dead_write_task_while_h
             await coordinator.async_set_grid_serving_enabled(True)
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
 
             assert coordinator._grid_serving_setpoint_active is True
             assert coordinator.sun_charge_active is True
@@ -4166,7 +4129,6 @@ async def test_enforce_grid_charge_grid_serving_restarts_dead_write_task_while_h
             # dieser Zweig muss selbstheilend neu starten.
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
             assert coordinator._grid_serving_setpoint_active is True
             assert coordinator.sun_charge_active is True
 
@@ -4175,7 +4137,6 @@ async def test_enforce_grid_charge_grid_serving_restarts_dead_write_task_while_h
             for _ in range(PV_SURPLUS_HYSTERESIS_CYCLES):
                 coordinator._high_sample_revision += 1
                 await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
             assert coordinator._grid_serving_wait_cycles == 0
 
             coordinator._sun_charge_task.cancel()
@@ -4187,7 +4148,6 @@ async def test_enforce_grid_charge_grid_serving_restarts_dead_write_task_while_h
 
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
 
         assert coordinator.grid_serving_active is True
         assert coordinator._grid_serving_setpoint_active is True
@@ -4304,19 +4264,16 @@ async def test_enforce_grid_charge_grid_serving_reverts_to_nullregelung_below_th
             coordinator._grid_serving_setpoint_active = True
             coordinator._grid_serving_wait_cycles = 0
             await coordinator.async_start_sun_charge(0)
-            await asyncio.sleep(0.1)
 
             # Ein einzelner Zyklus unter dem Schwellwert reicht wegen der
             # Hysterese noch nicht aus.
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
             assert coordinator.grid_serving_active is True
             assert coordinator.sun_charge_active is True
 
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
 
         assert coordinator.grid_serving_active is False
         assert coordinator.sun_charge_active is False
@@ -4351,7 +4308,6 @@ async def test_enforce_grid_charge_grid_serving_inactive_without_sax_charge_powe
     with _patched_now(12):
         coordinator._high_sample_revision += 1
         await coordinator.async_set_grid_serving_enabled(True)
-        await asyncio.sleep(0.1)
 
     assert coordinator.grid_serving_active is False
     assert coordinator.sun_charge_active is False
@@ -4377,7 +4333,6 @@ async def test_enforce_grid_charge_grid_serving_inactive_when_storage_power_miss
     with _patched_now(12):
         coordinator._high_sample_revision += 1
         await coordinator.async_set_grid_serving_enabled(True)
-        await asyncio.sleep(0.1)
 
     assert coordinator.grid_serving_active is False
     assert coordinator.sun_charge_active is False
@@ -4408,11 +4363,9 @@ async def test_enforce_grid_charge_grid_serving_holds_when_feed_in_unknown(
             coordinator._grid_serving_setpoint_active = True
             coordinator._grid_serving_wait_cycles = 0
             await coordinator.async_start_sun_charge(0)
-            await asyncio.sleep(0.1)
 
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-            await asyncio.sleep(0.1)
 
         assert coordinator.grid_serving_active is True
         assert coordinator.sun_charge_active is True
@@ -4436,7 +4389,6 @@ async def test_enforce_grid_charge_grid_serving_inactive_outside_window(hass) ->
     with _patched_now(20):
         coordinator._high_sample_revision += 1
         await coordinator.async_set_grid_serving_enabled(True)
-        await asyncio.sleep(0.1)
 
     assert coordinator.grid_serving_active is False
     assert coordinator.sun_charge_active is False
@@ -4490,7 +4442,6 @@ async def test_enforce_grid_charge_max_soc_lock_takes_priority_over_grid_serving
         with _patched_now(12):
             coordinator._high_sample_revision += 1
             await coordinator.async_set_grid_serving_enabled(True)
-        await asyncio.sleep(0.1)
 
         assert coordinator.max_soc_clamped is True
         assert coordinator.grid_serving_active is False
@@ -4648,7 +4599,6 @@ async def test_enforce_grid_charge_timed_charge_and_grid_serving_are_mutually_ex
             await coordinator._async_enforce_grid_charge(
                 {**coordinator.data, "smartmeter_power": 0}
             )
-            await asyncio.sleep(0.1)
             assert coordinator._timed_charge_active is True
             assert coordinator.grid_serving_active is False
 
@@ -4657,7 +4607,6 @@ async def test_enforce_grid_charge_timed_charge_and_grid_serving_are_mutually_ex
             # beenden.
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(grid_serving_data)
-            await asyncio.sleep(0.1)
             assert coordinator._timed_charge_active is True
             assert coordinator.grid_serving_active is False
 
@@ -4667,7 +4616,6 @@ async def test_enforce_grid_charge_timed_charge_and_grid_serving_are_mutually_ex
             # eigene Hysterese (noch nicht bestätigt).
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(grid_serving_data)
-            await asyncio.sleep(0.1)
             assert coordinator._timed_charge_active is False
             assert coordinator.grid_serving_active is False
 
@@ -4676,7 +4624,6 @@ async def test_enforce_grid_charge_timed_charge_and_grid_serving_are_mutually_ex
             # übernimmt aktiv.
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(grid_serving_data)
-            await asyncio.sleep(0.1)
             assert coordinator._timed_charge_active is False
             assert coordinator.grid_serving_active is True
     finally:
@@ -4753,7 +4700,6 @@ async def test_enforce_grid_charge_timed_charge_active_in_active_month(hass) -> 
         # Im Zeitfenster (2 Uhr) UND im Dezember - einer der aktiven Monate.
         with _patched_now(2, month=12):
             await coordinator._async_enforce_grid_charge(coordinator.data)
-        await asyncio.sleep(0.1)
 
         assert coordinator._timed_charge_active is True
         assert coordinator.sun_charge_active is True
@@ -4820,7 +4766,6 @@ async def test_enforce_grid_charge_grid_serving_active_in_selected_month(hass) -
             await coordinator._async_enforce_grid_charge(coordinator.data)
             coordinator._high_sample_revision += 1
             await coordinator._async_enforce_grid_charge(coordinator.data)
-        await asyncio.sleep(0.1)
 
         assert coordinator.grid_serving_active is True
         assert coordinator.sun_charge_active is True

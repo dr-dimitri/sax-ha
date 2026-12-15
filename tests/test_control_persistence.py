@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from datetime import time as dt_time
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -710,18 +711,11 @@ async def test_unreadable_store_neither_migrates_nor_gets_overwritten(
     assert hass_storage[f"{STORAGE_KEY_PREFIX}.entry"] == original
 
 
-async def test_deliberate_change_after_a_store_read_error_stays_unpersisted(
-    hass, hass_storage
+async def test_reload_after_a_store_read_error_persists_again(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
 ) -> None:
-    """Finding (Review von PR #118): Eine einzelne Einstellungsänderung
-    darf nach einem Lesefehler NICHT den vollständigen (unbekannten)
-    Snapshot überschreiben - auch nicht mittelbar über eine spätere
-    Änderung. Die Schreibsperre gilt deshalb für die gesamte Lebensdauer
-    dieser Coordinator-Instanz; der Anwender sieht Max. SOC 65 % nur im
-    Arbeitsspeicher, während Netzladung/Zeitfenster/Preisparameter im Store
-    unangetastet bleiben. Erst ein Neuladen des Config Entry (neue Instanz,
-    neuer Ladeversuch) kann die Sperre aufheben - siehe
-    test_reload_after_a_store_read_error_persists_again."""
+    """REQ-CONTROL-CONFIG-BOOTSTRAP: Erst ein erfolgreicher Reload hebt
+    die Schreibsperre nach einem Lesefehler auf."""
     _seed_store(hass_storage, "entry", ACTIVE_WINDOW_PAYLOAD)
     original = dict(hass_storage[f"{STORAGE_KEY_PREFIX}.entry"])
     coordinator = _make_coordinator(hass, _make_client(), "entry")
@@ -741,25 +735,17 @@ async def test_deliberate_change_after_a_store_read_error_stays_unpersisted(
 
     assert hass_storage[f"{STORAGE_KEY_PREFIX}.entry"] == original
 
-
-async def test_reload_after_a_store_read_error_persists_again(
-    hass, hass_storage
-) -> None:
-    """Gegenprobe: Eine FRISCHE Coordinator-Instanz (wie sie ein Neuladen
-    des Config Entry erzeugt) liest den Store erneut - gelingt das
-    diesmal, greift die Schreibsperre nicht mehr."""
-    _seed_store(hass_storage, "entry", ACTIVE_WINDOW_PAYLOAD)
-    coordinator = _make_coordinator(hass, _make_client(), "entry")
-    _patched_reads(coordinator)
-
-    await coordinator.async_load_control_state()
+    restarted = _make_coordinator(hass, _make_client(), "entry")
+    _patched_reads(restarted)
+    await restarted.async_load_control_state()
+    assert restarted.control_config_status is ControlConfigLoadStatus.LOADED
+    assert restarted.max_soc == 90
     with _patched_now(8):
-        await coordinator.async_refresh()
-        await coordinator.async_finish_bootstrap()
-        await coordinator.async_set_max_soc(65)
+        await restarted.async_refresh()
+        await restarted.async_finish_bootstrap()
+        await restarted.async_set_max_soc(65)
 
-    await coordinator.async_shutdown()
-
+    await restarted.async_shutdown()
     assert hass_storage[f"{STORAGE_KEY_PREFIX}.entry"]["data"]["max_soc"] == 65
 
 
@@ -860,24 +846,6 @@ async def test_finish_bootstrap_is_idempotent(hass, hass_storage) -> None:
         await coordinator.async_finish_bootstrap()
 
     client.write_register.assert_not_awaited()
-
-
-async def test_setting_change_after_bootstrap_is_persisted(hass, hass_storage) -> None:
-    """Nach dem Bootstrap landet jede Änderung im Store - beim Entladen
-    sofort, nicht erst über den Sammel-Timer."""
-    _seed_store(hass_storage, "entry", ACTIVE_WINDOW_PAYLOAD)
-    coordinator = _make_coordinator(hass, _make_client(), "entry")
-    _patched_reads(coordinator)
-
-    await coordinator.async_load_control_state()
-    with _patched_now(8):
-        await coordinator.async_refresh()
-        await coordinator.async_finish_bootstrap()
-        await coordinator.async_set_max_soc(65)
-
-    await coordinator.async_shutdown()
-
-    assert hass_storage[f"{STORAGE_KEY_PREFIX}.entry"]["data"]["max_soc"] == 65
 
 
 # -- Migrationspfad der Plattform-Entities ---------------------------------

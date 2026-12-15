@@ -67,7 +67,7 @@ for (const type of ["time_of_use", "dynamic"] as const) {
   });
 }
 
-test("missing window price has a local error, focus and a themed border until corrected", async ({
+test("missing window price has a local error, focus and a themed border until corrected @webkit", async ({
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
@@ -151,7 +151,7 @@ async function enterTime(page: Page, field: Locator, time: string) {
   await expect(field).toHaveValue(time);
 }
 
-test("two separate low tariffs accept keyboard entry while HA states update", async ({
+test("two separate low tariffs accept keyboard entry while HA states update @webkit @logic", async ({
   page,
 }) => {
   await page.goto("/sax-power-vue/stromtarif");
@@ -187,7 +187,7 @@ test("two separate low tariffs accept keyboard entry while HA states update", as
   );
 });
 
-test("partial hours stay visibly incomplete and numeric times normalize on blur", async ({
+test("partial hours stay visibly incomplete and numeric times normalize on blur @webkit @logic", async ({
   page,
 }) => {
   await page.goto("/sax-power-vue/stromtarif");
@@ -234,7 +234,7 @@ test("partial hours stay visibly incomplete and numeric times normalize on blur"
 
 for (const notification of ["change", "submit"] as const) {
   // Cover a DOM value committed without an input event as well as real typing.
-  test(`time values committed through ${notification} are saved from the visible fields`, async ({
+  test(`time values committed through ${notification} are saved from the visible fields @webkit @logic`, async ({
     page,
   }) => {
     await page.goto("/sax-power-vue/stromtarif");
@@ -271,7 +271,7 @@ for (const notification of ["change", "submit"] as const) {
 }
 
 // REQ-VUE-TARIFF-EDITOR: exercise the bundled UI against the simulated HA API.
-test("tariff editor saves cents explicitly and remains compact after editing on desktop and mobile", async ({
+test("tariff editor saves cents explicitly and remains compact after editing on desktop and mobile @matrix", async ({
   page,
 }, testInfo) => {
   const english = testInfo.project.name.endsWith("en");
@@ -284,11 +284,16 @@ test("tariff editor saves cents explicitly and remains compact after editing on 
   const panel = page.locator("sax-power-vue-panel");
   const tariff = panel.locator(".tariff-plan");
   await expect(tariff).toBeVisible();
+  await expect(tariff.locator("form")).toHaveCount(0);
   const compactHeight = (await tariff.boundingBox())!.height;
   const edit = tariff.getByRole("button", {
     name: english ? "Edit" : "Bearbeiten",
     exact: true,
   });
+  if (testInfo.project.name.startsWith("mobile")) {
+    await page.setViewportSize({ width: 320, height: 844 });
+    expect((await edit.boundingBox())!.height).toBeLessThanOrEqual(48);
+  }
   await edit.click();
   const base = tariff.locator('[name="base_price"]');
   const feed = tariff.locator('[name="feed_in_price"]');
@@ -332,12 +337,13 @@ test("tariff editor saves cents explicitly and remains compact after editing on 
     ).toBe(true);
     await expect(save).toBeVisible();
     if (width <= 400) {
-      const widths = await tariff
-        .locator(".tariff-plan__time")
-        .evaluateAll((inputs) =>
-          inputs.map((input) => input.getBoundingClientRect().width),
-        );
-      expect(widths.every((inputWidth) => inputWidth >= 150)).toBe(true);
+      const fields = tariff.locator("input:visible,select:visible");
+      for (const field of await fields.all()) {
+        const box = (await field.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        expect(box.width).toBeGreaterThanOrEqual(150);
+      }
     }
     await testInfo.attach(`tariff-editor-${width}-${testInfo.project.name}`, {
       body: await page.screenshot({ fullPage: true }),
@@ -375,6 +381,12 @@ test("tariff editor saves cents explicitly and remains compact after editing on 
     .click();
   await expect(edit).toBeFocused();
   await expect(tariff).not.toContainText("99,00");
+  await expect(panel.locator(".electricity-current-price")).toContainText(
+    english ? "31.25" : "31,25",
+  );
+  expect(
+    await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
   await panel.locator("nav a[href='/sax-power-vue/ersparnis']").click();
   await expect(tariff).toHaveCount(0);
   await panel.locator("nav a[href$='/stromtarif']").click();

@@ -34,21 +34,18 @@ def accumulate_energy_samples(
         accumulate_energy_sample(coordinator, data)
         return
     at = previous + 2
-    while at < target:
-        moment = target_wall - timedelta(seconds=target - at)
-        with (
-            patch("custom_components.sax_power.coordinator.monotonic", return_value=at),
-            patch(
-                "custom_components.sax_power.coordinator.dt_util.now",
-                return_value=moment,
-            ),
-            patch(
-                "custom_components.sax_power.coordinator.dt_util.utcnow",
-                return_value=dt_util.as_utc(moment),
-            ),
-        ):
+    moment = target_wall
+    # REQ-ENERGY-DASHBOARD: keep every HIGH sample, but install the clocks
+    # once for the series instead of creating three mocks per two-second tick.
+    with (
+        patch.object(coordinator_module, "monotonic", lambda: at),
+        patch.object(dt_util, "now", lambda: moment),
+        patch.object(dt_util, "utcnow", lambda: dt_util.as_utc(moment)),
+    ):
+        while at < target:
+            moment = target_wall - timedelta(seconds=target - at)
             accumulate_energy_sample(coordinator, data)
-        at += 2
+            at += 2
     accumulate_energy_sample(coordinator, data)
 
 

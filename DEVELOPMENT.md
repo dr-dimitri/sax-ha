@@ -684,9 +684,27 @@ npm ci
 npm run check
 npm test
 npm run build
-npx playwright install chromium webkit
+npx playwright install --only-shell chromium webkit
 npm run test:browser
 ```
+
+Die [Playwright-Konfiguration](frontend/playwright.config.ts) führt jeden
+Browsertest auf dem deutschen Desktop mit hellem Theme in Chromium aus.
+Standardmäßig prüft sie denselben Ablauf auch auf dem englischen Smartphone
+mit dunklem Theme. Die Kennzeichnungen im Testtitel steuern den Umfang.
+
+| Kennzeichnung | Wann verwenden |
+| --- | --- |
+| `@logic` | Der Ablauf hängt weder von Sprache noch von der Bildschirmgröße ab. Ein Chromium-Lauf reicht aus. |
+| `@matrix` | Alle vier Chromium-Varianten sind wichtig, etwa bei der Prüfung der acht Seiten, der Bedienflächen oder des Textumbruchs. |
+| `@webkit` | WebKit auf macOS prüft zusätzlich die deutsche Variante, etwa für Zeitfelder oder browserabhängige Layouts. |
+| `@webkit-both` | WebKit prüft zusätzlich Deutsch und Englisch, etwa bei nativen Zahleneingaben. |
+
+Mit `npm run test:browser -- --list` lässt sich die Zuordnung vorab prüfen.
+Für die getrennte Abnahme der Eingabefelder unter macOS
+`npm run test:browser -- --project='webkit-*'` ausführen. Fehlerfälle
+behalten einen Screenshot und einen Trace mit DOM-Zuständen. Verzögerte
+Antworten steuern die Tests mit `#hold-action` und `#release-action`.
 
 Nach Quellenänderungen das neu gebaute Bundle mit einchecken. CI baut aus dem
 Lockfile erneut und vergleicht die ausgelieferten Assets mit dem Git-Stand.
@@ -2960,6 +2978,13 @@ Für HA 2026.11.2 in einer **separaten** Python-3.14-Umgebung
 Diese Version bringt die offiziellen Fixtures aus `pytest-homeassistant` mit.
 Für die Mindestversion stellt `pytest-homeassistant-custom-component` die
 Fixtures bereit. Beide Pakete verwenden dieselben Fixture-Namen.
+
+`pytest-xdist` verteilt die Tests auf bis zu vier Prozesse. Alle Tests
+einer Datei bleiben im selben Prozess, damit sich die Modbus-Simulatoren
+mit festen Ports in `test_integration_live.py` nicht überschneiden.
+Bei Angabe einer einzelnen Testdatei oder Testfunktion startet pytest
+direkt im Hauptprozess. Für die Fehlersuche führt `pytest -v -n 0` auch
+die gesamte Suite seriell aus.
 
 Bei künftigen Läufen genügt (ggf. nach erneutem `pip install`, falls sich
 `requirements_test.txt` geändert hat):

@@ -13,7 +13,8 @@ select = ["E", "F", "W", "I", "UP", "B"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 # HA 2026.11 must install its httpx alias before respx imports httpx.
-addopts = "-p no:respx"
+# REQ-VUE-PARITY: keep tests sharing a simulator port in the same worker.
+addopts = "-p no:respx -n auto --maxprocesses=4 --dist=loadfile"
 testpaths = ["tests"]
 # Absicherung gegen hängende Tests (z. B. freezegun + asyncio.sleep in
 # Hintergrund-Tasks, siehe tests/test_coordinator.py _patched_now).

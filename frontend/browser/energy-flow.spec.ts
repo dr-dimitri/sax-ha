@@ -147,47 +147,60 @@ test("the shortcut shows the same demand and HA solar time as the consumption pa
   await expect(page.locator("#actions")).toHaveText("Keine Aktion");
 });
 
-test("the forecast fits narrow screens and stays put as power changes", async ({
-  page,
-}, info) => {
-  await page.goto("/sax-power-vue/allgemein?consumption&bridge-plan");
-  if (info.project.name.endsWith("en")) await page.locator("#language").click();
-  const panel = page.locator("sax-power-vue-panel");
-  const link = panel.locator(".overview-links a[href$='/verbrauchsprognose']");
-  await expect(link).toContainText("07:15");
-  for (const width of info.project.name.startsWith("mobile")
-    ? [320, 366, 390]
-    : [728, 850, 972, 1058, 1150, 1440]) {
-    await page.setViewportSize({ width, height: 1000 });
-    const size = await link.boundingBox();
-    expect(
-      await link
-        .locator(".overview-value")
-        .evaluate((el) => el.scrollWidth - el.clientWidth),
-      String(width),
-    ).toBeLessThanOrEqual(1);
-    expect(
-      await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
-    ).toBeLessThanOrEqual(1);
-    if (width <= 390) expect(size!.height).toBeLessThanOrEqual(76);
-    const layout = await overviewLayout(panel);
-    await readings(panel, {
-      demo_charge_power: "0",
-      demo_discharge_power: "530",
-    });
-    await expect(panel.locator(".overview-output")).toContainText("530 W");
+// REQ-VUE-GENERAL: several viewport changes in a single WebKit session can
+// exhaust the CI timeout. Keep the same assertions for every width.
+for (const { group, mobile, desktop } of [
+  { group: "narrow", mobile: [320], desktop: [728, 850] },
+  { group: "medium", mobile: [366], desktop: [972, 1058] },
+  { group: "wide", mobile: [390], desktop: [1150, 1440] },
+]) {
+  test(`the forecast fits ${group} screens and stays put as power changes`, async ({
+    page,
+  }, info) => {
+    await page.goto("/sax-power-vue/allgemein?consumption&bridge-plan");
+    if (info.project.name.endsWith("en"))
+      await page.locator("#language").click();
+    const panel = page.locator("sax-power-vue-panel");
+    const link = panel.locator(
+      ".overview-links a[href$='/verbrauchsprognose']",
+    );
     await expect(link).toContainText("07:15");
-    expect(await link.boundingBox()).toEqual(size);
-    expect(await overviewLayout(panel)).toEqual(layout);
-    await readings(panel, {
-      demo_charge_power: "1820",
-      demo_discharge_power: "0",
-    });
-    await expect(panel.locator(".overview-output")).toContainText(/1[,.]82 kW/);
-    expect(await overviewLayout(panel)).toEqual(layout);
-  }
-  await expect(page.locator("#actions")).toHaveText("Keine Aktion");
-});
+    for (const width of info.project.name.startsWith("mobile")
+      ? mobile
+      : desktop) {
+      await page.setViewportSize({ width, height: 1000 });
+      const size = await link.boundingBox();
+      expect(
+        await link
+          .locator(".overview-value")
+          .evaluate((el) => el.scrollWidth - el.clientWidth),
+        String(width),
+      ).toBeLessThanOrEqual(1);
+      expect(
+        await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      if (width <= 390) expect(size!.height).toBeLessThanOrEqual(76);
+      const layout = await overviewLayout(panel);
+      await readings(panel, {
+        demo_charge_power: "0",
+        demo_discharge_power: "530",
+      });
+      await expect(panel.locator(".overview-output")).toContainText("530 W");
+      await expect(link).toContainText("07:15");
+      expect(await link.boundingBox()).toEqual(size);
+      expect(await overviewLayout(panel)).toEqual(layout);
+      await readings(panel, {
+        demo_charge_power: "1820",
+        demo_discharge_power: "0",
+      });
+      await expect(panel.locator(".overview-output")).toContainText(
+        /1[,.]82 kW/,
+      );
+      expect(await overviewLayout(panel)).toEqual(layout);
+    }
+    await expect(page.locator("#actions")).toHaveText("Keine Aktion");
+  });
+}
 
 test("all battery images share live routes, with net EV supply and reduced motion", async ({
   page,

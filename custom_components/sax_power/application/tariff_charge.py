@@ -1,4 +1,4 @@
-"""Fixed SOC charging from REQ-TIME-OF-USE-CHARGE-SOURCE."""
+"""Tariff window identities for REQ-TIME-OF-USE-CHARGE-SOURCE."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ def tariff_charge_state(
     active_months: Set[int],
     *,
     below_base_price: bool = False,
+    bridge: bool = False,
 ) -> TimedChargeState | None:
     """Bind a latch to the tariff and the actual occurrence, never legacy times."""
     if now.month not in active_months:
@@ -44,13 +45,13 @@ def tariff_charge_state(
         boundary += timedelta(days=1)
     # Persist the exact tariff occurrence so a former manual window, tariff
     # edit, or repeated DST hour cannot restore unrelated permission.
-    # Keep existing persisted identities compatible while separating the
-    # all-low mode even when both methods select the same occurrence.
-    identity = (
-        (config, start, end, "all_low_tariffs")
-        if below_base_price
-        else (config, start, end)
-    )
+    # REQ-BRIDGE-CHARGE: Keep existing stored identities compatible, but never
+    # transfer a discharge hold to another method in the same tariff window.
+    identity: tuple[object, ...] = (config, start, end)
+    if below_base_price:
+        identity += ("all_low_tariffs",)
+    elif bridge:
+        identity += ("bridge",)
     source = hashlib.sha256(repr(identity).encode()).hexdigest()
     return TimedChargeState(
         start.astimezone(now.tzinfo).time(),

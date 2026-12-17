@@ -3570,12 +3570,38 @@ requirement_vue_energy_flow:
     umgerechnet. Hausverbrauch ist PV-Summe plus vorzeichenbehaftete
     Netzleistung (Bezug positiv) plus Entladung abzüglich Speicherladung
     und Wallboxsaldo (Laden positiv). PV ohne Messung, unvollständige
-    Summen, gleichzeitige Speicherladung und Entladung oder eine negative
-    Restleistung erlauben keine Zuordnung. Bekannte Einzelwerte bleiben
-    sichtbar. Mehrere gleichzeitige Quellen und Abnehmer erhalten einen
-    Hinweis auf die rechnerische Zuordnung. Dabei bedienen PV, Fahrzeug,
-    Speicher und Netz in dieser Reihenfolge Haus, Speicher, Fahrzeug und
-    Netzeinspeisung. Die Zuordnung beeinflusst keine Ladeentscheidung.
+    Summen oder gleichzeitige Speicherladung und Entladung erlauben keine
+    Zuordnung. Bekannte Einzelwerte bleiben sichtbar.
+
+    Die Netz- und Speicherleistungen des SAX sind am Netzanschlusspunkt
+    die feste Referenz. Bei vollständigen Messungen und einer Restleistung
+    von −100 W bis 0 W bleiben alle Messwerte
+    erhalten. Der Hausverbrauch beträgt dann 0 W. Positive Restleistung
+    zählt unabhängig von ihrer Höhe als Hausverbrauch.
+
+    Bei mehr als 100 W Fehlbetrag prüft die Übersicht, ob genau ein
+    externer Sensor die Abweichung erklären kann. Wechselrichter,
+    PV-Zähler und bidirektionale Wallboxen können rechnerisch mehr
+    Leistung liefern. Eine reine Ladestation kommt nur infrage, wenn
+    ihre Lastreduktion bis auf null den Fehlbetrag auf höchstens 100 W
+    senken kann. Bei eindeutiger Zuordnung entfällt nur dieser Messwert.
+    Die übrigen Wallboxen bleiben im Saldo. Ist die Zuordnung mehrdeutig
+    oder unmöglich, bleiben alle Messwerte sichtbar. Ein Statushinweis
+    nennt die überschrittene Schwelle und das betroffene Gerät oder die
+    unklare Ursache. Der Hausverbrauch bleibt bei ungeklärtem Fehlbetrag
+    offen. Lässt er sich nur einschließlich einer ausgeblendeten Wallbox
+    berechnen, lautet die Beschriftung Haus + Auto. Die Anzeige folgt
+    jeder Messwertänderung ohne gespeicherten Fehlerzustand.
+
+    Mehrere gleichzeitige Quellen und Abnehmer erhalten einen Hinweis auf
+    die rechnerische Zuordnung. Dabei bedienen PV, Fahrzeug, Speicher und
+    Netz in dieser Reihenfolge Haus, Speicher, Fahrzeug und Netzeinspeisung.
+    Bei Fehlbeträgen bleibt für die Fahrzeugladung nur die nach SAX-Ladung
+    und Einspeisung verfügbare Leistung. Berechenbare Wege bleiben sichtbar.
+    Bei einer Abweichung über 100 W zeigen graue Pfeile mit Fragezeichen
+    und eine Textalternative die Speicherladung oder Einspeisung, der
+    keine Quelle zugeordnet werden kann. Die Zuordnung beeinflusst keine
+    Ladeentscheidung.
 
     Der nicht blockierende WebSocket-Befehl sax_power/dashboard/energy_flow/save
     prüft Adminrechte, Revision, eindeutige externe Leistungssensoren und
@@ -3593,10 +3619,13 @@ requirement_vue_energy_flow:
     - "tests/test_dashboard_energy_flow.py prüft die gemeinsame Konfiguration,
        Leserechte, veraltete Entwürfe, ungültige Quellen und Abschluss."
     - "frontend/tests/energy-flow.test.ts prüft Einheiten, Flussrichtungen,
-       PV-Ladung, Netzladung, Fahrzeugabgabe, gemischte Salden und Ausfälle."
+       PV-Ladung, Netzladung, Fahrzeugabgabe, gemischte Salden, Ausfälle,
+       Fehlbeträge knapp unter, genau bei und knapp über 100 W sowie
+       eindeutige und mehrdeutige Abweichungen."
     - "frontend/browser/energy-flow.spec.ts prüft den separaten Assistenten,
        die Bearbeitung bei geschlossenen Gerätedetails,
-       Barrierefreiheit, Gerätesymbole und aktuelle Messwerte im Bundle.
+       Barrierefreiheit, Gerätesymbole, aktuelle Messwerte, Hinweise auf
+       Deutsch und Englisch und die automatische Rückkehr zur normalen Anzeige.
        Der Test vergleicht die Abmessungen und Positionen bei Leistungswechseln
        mit und ohne Zusatzgeräte sowie den Wechsel zur erweiterten Anordnung
        nach bestätigter Speicherung."

@@ -2,6 +2,7 @@
 import { computed, inject } from "vue";
 import { SAX_DASHBOARD_KEY } from "../ha";
 import {
+  BALANCE_TOLERANCE_W,
   displayPower,
   type EnergyBalance,
   type Endpoint,
@@ -27,6 +28,9 @@ const expanded = computed(() => pv.value || ev.value);
 const labels = computed(() => {
   const returning = (balance.value.ev ?? 0) < 0;
   const many = (sources.value?.wallboxes.length ?? 0) > 1;
+  const includesCar =
+    balance.value.deviation?.kind === "ev" && balance.value.home !== null;
+  const home = de.value ? "Hausverbrauch" : "Home use";
   return {
     pv: de.value ? "PV-Produktion" : "Solar production",
     ev: de.value
@@ -34,7 +38,8 @@ const labels = computed(() => {
       : (many ? "Chargers" : "Charger") + (returning ? " · Supply" : ""),
     battery: de.value ? "Speicher" : "Battery",
     grid: props.gridLabel,
-    home: de.value ? "Hausverbrauch" : "Home use",
+    unknown: de.value ? "Quelle unbekannt" : "Unknown source",
+    home: includesCar ? (de.value ? "Haus + Auto" : "Home + EV") : home,
   };
 });
 const nodes = computed(() => {
@@ -82,22 +87,60 @@ const triangle: Record<string, string> = {
   "grid-home": "M108 255H240H366",
 };
 function geometry(route: Route) {
+  // REQ-VUE-ENERGY-FLOW: Start unmatched SAX flows in open space,
+  // so the arrow cannot be mistaken for a measured PV or vehicle supply.
+  if (route.from === "unknown") {
+    const grid = route.to === "grid";
+    const x = grid ? 24 : expanded.value ? 110 : 85;
+    const y = expanded.value ? 224 : grid ? 106 : 94;
+    return {
+      d: grid ? `M${x + 6} ${y + 15}l14 31 14 31` : `M${x + 16} ${y}h27h32`,
+      reverse: false,
+      origin: { x, y },
+    };
+  }
   const paths = expanded.value ? curves : triangle;
   const forward = paths[route.from + "-" + route.to];
   return {
     d: forward || paths[route.to + "-" + route.from],
     reverse: !forward,
+    origin: null,
   };
 }
 const paths = computed(() =>
   balance.value.routes.map((route) => ({ ...route, ...geometry(route) })),
 );
 const note = computed(() => {
-  if (balance.value.estimated && !balance.value.pv)
+  const { deviation, estimated } = balance.value;
+  if (deviation) {
+    const difference = de.value
+      ? `Abweichung über ${BALANCE_TOLERANCE_W} W`
+      : `Difference over ${BALANCE_TOLERANCE_W} W`;
+    if (deviation.kind === "unclear") {
+      if (!expanded.value) return difference;
+      const cause = de.value ? "Ursache unklar" : "Cause unclear";
+      const estimate = de.value ? "Wege geschätzt" : "Estimated flows";
+      return [difference, cause, ...(estimated ? [estimate] : [])].join(" · ");
+    }
+    const number =
+      (sources.value?.wallboxes.length ?? 0) > 1 && deviation.kind === "ev"
+        ? " " + (deviation.index + 1)
+        : "";
+    const device =
+      deviation.kind === "pv"
+        ? de.value
+          ? "PV-Wert"
+          : "Solar reading"
+        : (de.value ? "Wallbox" : "Charger") + number;
+    return de.value
+      ? `${device} ausgeblendet · ${difference}`
+      : `${device} hidden · ${difference}`;
+  }
+  if (estimated && (!balance.value.pv || !balance.value.home))
     return de.value
       ? "Rechnerische Verteilung auf die Verbraucher"
       : "Estimated distribution among loads";
-  if (balance.value.estimated)
+  if (estimated)
     return de.value
       ? "Rechnerische Verteilung · PV zuerst für das Haus"
       : "Estimated distribution · Solar supplies the home first";
@@ -156,6 +199,19 @@ const note = computed(() => {
               Math.max(0.68, 1.66 - Math.sqrt(route.watts) * 0.014) + 's',
           }"
         >
+          <text
+            v-if="route.origin"
+            :x="route.origin.x"
+            :y="route.origin.y"
+            fill="currentColor"
+            text-anchor="middle"
+            dominant-baseline="central"
+            stroke="none"
+            font-size="26"
+            font-weight="600"
+          >
+            ?
+          </text>
           <path :d="route.d" stroke-width="14" opacity=".1" />
           <path :d="route.d" stroke-width="5" opacity=".68" />
           <path :d="route.d" stroke-width="1.5" stroke="white" opacity=".55" />
@@ -213,7 +269,7 @@ const note = computed(() => {
         {{ displayPower(path.watts, hass) }}.
       </span>
     </div>
-    <small class="energy-note">{{ note }}</small>
+    <small class="energy-note" role="status">{{ note }}</small>
   </div>
 </template>
 
@@ -304,6 +360,9 @@ const note = computed(() => {
 }
 .energy-route--ev {
   color: #9563ea;
+}
+.energy-route--unknown {
+  color: var(--sax-muted);
 }
 .energy-pulses {
   stroke-width: 9;

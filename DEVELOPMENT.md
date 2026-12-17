@@ -166,10 +166,28 @@ Panelbreite auch bei wechselnder Flussrichtung und Messlücken stabil.
 Watt um. Positive Netzleistung ist Bezug, positive Wallboxleistung nach
 Vorzeichenkorrektur ist Ladung. Der Hausverbrauch ergibt sich aus
 PV-Leistung plus Netzleistung plus Speicherentladung abzüglich
-Speicherladung und Wallboxsaldo. Die Summe ist bei fehlenden Eingängen
-unbekannt. Sind mehrere Zuordnungen möglich, verteilt die Darstellung die
-Quellen in der Reihenfolge PV, Fahrzeug, Speicher, Netz auf Haus, Speicher,
-Fahrzeug und Netz und kennzeichnet die Schätzung.
+Speicherladung und Wallboxsaldo. Bei fehlenden Eingängen bleiben die Summe
+und die berechneten Wege offen. Sind mehrere Zuordnungen möglich, verteilt
+die Darstellung die Quellen in der Reihenfolge PV, Fahrzeug, Speicher, Netz
+auf Haus, Speicher, Fahrzeug und Netz und kennzeichnet die Schätzung.
+
+Für `REQ-VUE-ENERGY-FLOW` bleiben die SAX-Werte für Netz und Speicher fest.
+Eine Restleistung von −100 W bis 0 W ergibt 0 W Hausverbrauch.
+Bei größerem Fehlbetrag prüft `findDeviation`, welche Einzelmessung die
+Bilanz innerhalb der Toleranz erklären könnte. PV-Sensoren und
+bidirektionale Wallboxen können rechnerisch zusätzliche Leistung liefern.
+Bei einer reinen Ladestation muss die Bilanz spätestens ohne ihre Last
+innerhalb der Toleranz liegen. Nur bei genau einem Kandidaten entfällt
+dessen Wert. Die übrigen Wallboxen bilden dann den angezeigten Saldo.
+Ein berechenbarer Rest einschließlich der ausgeblendeten Wallbox heißt
+**Haus + Auto**. Fehlende Erzeugung und mehrdeutige Abweichungen lassen
+den Hausverbrauch offen.
+
+Für die Pfeile hat die vom SAX gemessene Ladung oder Einspeisung Vorrang
+vor der Fahrzeugladung. Bei einer Abweichung über 100 W kennzeichnet
+`unknown` den Anteil der SAX-Leistung ohne zuordenbare Quelle. Der
+angezeigte Fahrzeugmesswert bleibt von der Begrenzung der Pfeile unabhängig.
+Jede Aktualisierung berechnet die Zuordnung neu.
 
 `GeneralView.vue` zeigt Administratoren die Karte `EnergySettings.vue` direkt
 über den Gerätedetails. Der separate Einstieg in den Einrichtungsassistenten

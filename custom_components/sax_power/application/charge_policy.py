@@ -48,11 +48,9 @@ def tariff_automation_controls(
     )
 
 
-def timed_discharge_hold_active(
-    *, now: datetime, enabled: bool, price_enabled: bool, expires_at: datetime | None
-) -> bool:
-    """Keep the measured timed-charge hold separate from every price strategy."""
-    return enabled and not price_enabled and expires_at is not None and now < expires_at
+def timed_discharge_hold_active(*, now: datetime, expires_at: datetime | None) -> bool:
+    """REQ-TIMED-SOC-CHARGE: only the recorded tariff end releases the hold."""
+    return expires_at is not None and now < expires_at
 
 
 def timed_charge_start_allowed(current_soc: int | float, minimum: int | None) -> bool:

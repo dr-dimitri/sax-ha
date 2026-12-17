@@ -93,24 +93,27 @@ async def test_failed_device_phase_retains_reset_request_and_recovers_on_poll(
     assert coordinator._timed_charge_enabled
 
 
-async def test_failed_stop_is_retried_on_next_poll(
+async def test_failed_hold_after_disable_is_retried(
     charge_system: tuple[SaxPowerCoordinator, MagicMock],
 ) -> None:
-    """REQ-TIMED-SOC-CHARGE: an accepted disable retries a failed reset."""
+    """REQ-TIMED-SOC-CHARGE: a failed hold retains the zero-power request."""
     coordinator, client = charge_system
     await _confirm_grid_charge(coordinator)
     client.write_register.side_effect = ModbusException("Rücksetzung abgelehnt")
 
-    await coordinator.async_set_timed_charge_enabled(False)
+    with pytest.raises(HomeAssistantError):
+        await coordinator.async_set_timed_charge_enabled(False)
 
     assert coordinator._sun_charge_reset_required
     assert not coordinator.sun_charge_active
     assert not coordinator._timed_charge_enabled
 
     client.write_register.side_effect = None
+    expire_sun_comm_backoff(coordinator)
     await _evaluate(coordinator)
 
-    assert not coordinator._sun_charge_reset_required
+    assert coordinator._sun_charge_timed_discharge
+    assert coordinator._sun_charge_power == 0
     assert not coordinator._timed_charge_enabled
 
 
@@ -173,7 +176,10 @@ async def test_periodic_setpoint_failure_preserves_hold_and_recovers_on_poll(
 
     assert coordinator._timed_discharge_state == proof
     assert not coordinator.sun_charge_active
-    assert coordinator.data["ic_control_mode"] == SUN_IC_CONTROL_MODE_SMARTMETER
+    assert coordinator.data["ic_control_mode"] == SUN_IC_CONTROL_MODE_SETPOINT
+    client.write_register.assert_awaited_with(
+        address=REG_SUN_IC_POWER_SETPOINT_PCT, value=0, device_id=100
+    )
 
     client.write_register.side_effect = None
     expire_sun_comm_backoff(coordinator)
@@ -227,10 +233,10 @@ async def test_periodic_expiry_reset_failure_is_retried(
     assert not coordinator.sun_charge_active
 
 
-async def test_successful_tariff_change_resets_device(
+async def test_tariff_change_ends_charging_but_keeps_zero_hold(
     charge_system: tuple[SaxPowerCoordinator, MagicMock],
 ) -> None:
-    """REQ-VUE-ELECTRICITY-TARIFF: superseding a writer resets it safely."""
+    """REQ-VUE-ELECTRICITY-TARIFF: a new tariff cannot revoke existing protection."""
     coordinator, client = charge_system
     await _confirm_grid_charge(coordinator)
     client.write_register.reset_mock()
@@ -241,14 +247,17 @@ async def test_successful_tariff_change_resets_device(
     if (task := coordinator._month_control_task) is not None:
         await asyncio.wait_for(task, 1)
 
-    assert not coordinator.sun_charge_active
-    assert not coordinator._sun_charge_reset_required
+    assert coordinator.sun_charge_active and coordinator._sun_charge_timed_discharge
+    assert not coordinator._timed_charge_active
     assert coordinator._tariff_control_revision == coordinator._tariff_source_revision
-    client.write_register.assert_awaited_with(
-        address=REG_SUN_IC_CONTROL_MODE,
-        value=SUN_IC_CONTROL_MODE_SMARTMETER,
-        device_id=100,
-    )
+    assert client.write_register.await_args_list == [
+        call(
+            address=REG_SUN_IC_CONTROL_MODE,
+            value=SUN_IC_CONTROL_MODE_SETPOINT,
+            device_id=100,
+        ),
+        call(address=REG_SUN_IC_POWER_SETPOINT_PCT, value=0, device_id=100),
+    ]
 
 
 async def test_sunspec_read_failure_preserves_basic_data_until_recovery(

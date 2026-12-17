@@ -161,7 +161,7 @@ async def test_pending_writers_and_locks_can_be_inspected_without_waiting(
 
 
 @pytest.mark.parametrize("same_source", [True, False])
-def test_window_and_discharge_proof_preserve_their_tariff_binding(
+def test_window_and_proof_report_their_original_sources(
     coordinator: SaxPowerCoordinator, same_source: bool
 ) -> None:
     """REQ-DIAGNOSTICS: old tariff proof must remain distinguishable from active."""
@@ -205,7 +205,7 @@ def test_window_and_discharge_proof_preserve_their_tariff_binding(
     assert timed["restore_window"] == timed["window"]
     assert timed["persisted_window"] == timed["window"]
     assert timed["discharge_hold"]["source"] == source
-    assert timed["discharge_hold_active"] is same_source
+    assert timed["discharge_hold_active"] is True
     assert timed["last_window_end"] == state.expires_at.isoformat()
     assert snapshot["writer"]["active_deadline"] == state.expires_at.isoformat()
     assert snapshot["grid_serving"]["setpoint_active"] is True

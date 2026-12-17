@@ -1,4 +1,4 @@
-"""REQ-TIMED-SOC-CHARGE: Preisstrategien behalten ihre eigene Entladelogik."""
+"""REQ-TIMED-SOC-CHARGE: price plans must respect prior discharge holds."""
 
 from __future__ import annotations
 
@@ -33,6 +33,7 @@ from custom_components.sax_power.domain.registers import to_unsigned16
 from custom_components.sax_power.price_optimizer import PricePlan, PriceSlot
 
 NOW = datetime(2026, 9, 5, 12, tzinfo=UTC)
+PROOF = TimedDischargeState(NOW + timedelta(hours=2))
 STRATEGIES = (PRICE_STRATEGY_ABSOLUTE, PRICE_STRATEGY_RELATIVE, PRICE_STRATEGY_SMART)
 
 
@@ -98,9 +99,7 @@ async def timed_hold(
             "custom_components.sax_power.coordinator.dt_util.utcnow", return_value=NOW
         ),
     ):
-        await coordinator._async_set_timed_discharge_state(
-            TimedDischargeState(expires_at=NOW + timedelta(hours=2))
-        )
+        await coordinator._async_set_timed_discharge_state(PROOF)
         await coordinator._async_enforce_grid_charge(coordinator.data)
         assert coordinator._sun_charge_timed_discharge is True
         client.write_register.reset_mock()
@@ -118,13 +117,13 @@ async def _enable_price(
     with patch.object(coordinator.price_planner, "evaluate", return_value=plan):
         assert await coordinator.async_set_price_charge_enabled(True, force=True)
     assert coordinator.timed_charge_enabled is False
-    assert coordinator._timed_discharge_state is None
-    assert await coordinator._timed_discharge_store.async_load() is None
-    assert coordinator._sun_charge_timed_discharge is False
+    assert coordinator._timed_discharge_state == PROOF
+    assert await coordinator._timed_discharge_store.async_load() == PROOF
+    assert coordinator._sun_charge_timed_discharge is not plan.charge_now
 
 
 @pytest.mark.parametrize("strategy", STRATEGIES)
-async def test_price_charge_replaces_timed_hold_and_never_records_grid_proof(
+async def test_price_charge_does_not_replace_confirmed_expiry(
     timed_hold, strategy: str
 ) -> None:
     """Alle Preisstrategien laden trotz früherer Sperre bis zum globalen Ziel."""
@@ -149,26 +148,22 @@ async def test_price_charge_replaces_timed_hold_and_never_records_grid_proof(
     for _ in range(PV_SURPLUS_HYSTERESIS_CYCLES + 1):
         _fresh_grid_sample(coordinator)
         await coordinator._async_enforce_grid_charge(coordinator.data)
-        assert coordinator._timed_discharge_state is None
+        assert coordinator._timed_discharge_state == PROOF
         assert coordinator._timed_charge_grid_measured is False
         assert coordinator._timed_charge_confirmation_cycles == 0
         assert coordinator.price_charge_active is True
 
 
 @pytest.mark.parametrize("release", ["neutral_price", "pv_surplus"])
-async def test_price_neutral_band_uses_its_own_release_conditions(
-    timed_hold, release: str
-) -> None:
-    """Die Neutralpreiszone darf vor Ablauf der früheren Netzladesperre enden."""
+async def test_end_of_price_pause_keeps_prior_hold(timed_hold, release: str) -> None:
+    """Die Neutralpreiszone kann enden, die Entladesperre bleibt wirksam."""
     coordinator, client = timed_hold
     plan = PricePlan(status=PRICE_STATUS_WAITING, charge_now=False, current_price=0.30)
     await _enable_price(coordinator, PRICE_STRATEGY_ABSOLUTE, plan)
     assert coordinator.price_charge_status == PRICE_STATUS_PAUSED_NEUTRAL_BAND
     assert coordinator.sun_charge_active is True
-    client.write_register.assert_awaited_with(
-        address=REG_SUN_IC_POWER_SETPOINT_PCT, value=0, device_id=100
-    )
-    client.write_register.reset_mock()
+    assert coordinator._sun_charge_power == 0
+    client.write_register.assert_not_awaited()
     if release == "neutral_price":
         coordinator.price_planner.plan = PricePlan(
             status=PRICE_STATUS_WAITING, charge_now=False, current_price=0.45
@@ -183,20 +178,14 @@ async def test_price_neutral_band_uses_its_own_release_conditions(
         await coordinator._async_enforce_grid_charge(coordinator.data)
 
     assert coordinator.price_charge_status == expected_status
-    assert coordinator.sun_charge_active is False
-    assert coordinator._timed_discharge_state is None
-    client.write_register.assert_awaited_once_with(
-        address=REG_SUN_IC_CONTROL_MODE,
-        value=SUN_IC_CONTROL_MODE_SMARTMETER,
-        device_id=100,
-    )
+    assert coordinator.sun_charge_active and coordinator._sun_charge_timed_discharge
+    assert coordinator._timed_discharge_state == PROOF
+    client.write_register.assert_not_awaited()
 
 
 @pytest.mark.parametrize("strategy", STRATEGIES)
-async def test_price_max_soc_hold_ends_with_price_slot_not_old_timed_window(
-    timed_hold, strategy: str
-) -> None:
-    """REQ-DYNAMIC-PRICE-CHARGE: Das globale Ziel hält nur den eigenen Preis-Slot."""
+async def test_end_of_price_slot_keeps_prior_hold(timed_hold, strategy: str) -> None:
+    """REQ-DYNAMIC-PRICE-CHARGE: Die Entladesperre überdauert den Preis-Slot."""
     coordinator, client = timed_hold
     await _enable_price(coordinator, strategy, _charging_plan())
     coordinator.data["soc"] = 80
@@ -216,7 +205,7 @@ async def test_price_max_soc_hold_ends_with_price_slot_not_old_timed_window(
 
     assert coordinator.max_soc_clamped is True
     assert coordinator.price_charge_active is False
-    assert coordinator._timed_discharge_state is None
+    assert coordinator._timed_discharge_state == PROOF
     client.write_register.assert_not_awaited()
     coordinator.price_planner.plan = PricePlan(
         status=PRICE_STATUS_WAITING, charge_now=False, current_price=0.45
@@ -225,17 +214,30 @@ async def test_price_max_soc_hold_ends_with_price_slot_not_old_timed_window(
     await coordinator._async_enforce_grid_charge(coordinator.data)
 
     assert coordinator.max_soc_clamped is False
-    assert coordinator.sun_charge_active is False
+    assert coordinator.sun_charge_active and coordinator._sun_charge_timed_discharge
     assert coordinator._max_soc_hold_is_price_slot_bound is False
     assert coordinator.price_charge_status == PRICE_STATUS_WAITING
-    client.write_register.assert_awaited_once_with(
-        address=REG_SUN_IC_CONTROL_MODE,
-        value=SUN_IC_CONTROL_MODE_SMARTMETER,
-        device_id=100,
-    )
+    client.write_register.assert_not_awaited()
+    with (
+        patch(
+            "custom_components.sax_power.coordinator.dt_util.now",
+            return_value=PROOF.expires_at,
+        ),
+        patch(
+            "custom_components.sax_power.coordinator.dt_util.utcnow",
+            return_value=PROOF.expires_at,
+        ),
+    ):
+        await coordinator._async_enforce_grid_charge(coordinator.data)
+        assert not coordinator.sun_charge_active
+        client.write_register.assert_awaited_once_with(
+            address=REG_SUN_IC_CONTROL_MODE,
+            value=SUN_IC_CONTROL_MODE_SMARTMETER,
+            device_id=100,
+        )
 
 
-async def test_enabled_price_mode_clears_stale_proof_even_with_both_flags_set(
+async def test_both_enabled_flags_cannot_revoke_protection(
     timed_hold,
 ) -> None:
     """Ein widersprüchlicher Altzustand erzeugt keine neue Netzladesperre."""
@@ -248,28 +250,33 @@ async def test_enabled_price_mode_clears_stale_proof_even_with_both_flags_set(
     for _ in range(PV_SURPLUS_HYSTERESIS_CYCLES + 2):
         _fresh_grid_sample(coordinator)
         await coordinator._async_enforce_grid_charge(coordinator.data)
-        assert coordinator._timed_discharge_state is None
+        assert coordinator._timed_discharge_state == PROOF
         assert coordinator._timed_charge_grid_measured is False
         assert coordinator._timed_charge_confirmation_cycles == 0
 
     assert coordinator._timed_charge_active is True
     assert coordinator.price_charge_status == PRICE_STATUS_PAUSED_TIMED_CHARGE
-    assert await coordinator._timed_discharge_store.async_load() is None
+    assert await coordinator._timed_discharge_store.async_load() == PROOF
 
 
-async def test_disabling_timed_charge_releases_existing_hold_immediately(
-    timed_hold,
+async def test_manual_stop_does_not_interrupt_existing_hold(
+    timed_hold: tuple[SaxPowerCoordinator, MagicMock],
 ) -> None:
-    """Das Abschalten löscht den Netzladebeleg und quittiert die Nullregelung."""
+    """Manual charging may take over but must return directly to zero."""
     coordinator, client = timed_hold
-
     assert await coordinator.async_set_timed_charge_enabled(False)
+    await coordinator.async_start_grid_charge(-500)
+    client.write_register.reset_mock()
+    await coordinator.async_stop_grid_charge()
 
-    assert coordinator._timed_discharge_state is None
-    assert await coordinator._timed_discharge_store.async_load() is None
-    assert coordinator.sun_charge_active is False
-    client.write_register.assert_awaited_once_with(
-        address=REG_SUN_IC_CONTROL_MODE,
-        value=SUN_IC_CONTROL_MODE_SMARTMETER,
-        device_id=100,
-    )
+    assert coordinator._timed_discharge_state == PROOF
+    assert await coordinator._timed_discharge_store.async_load() == PROOF
+    assert coordinator.sun_charge_active and not coordinator.grid_charge_active
+    assert client.write_register.await_args_list == [
+        call(
+            address=REG_SUN_IC_CONTROL_MODE,
+            value=SUN_IC_CONTROL_MODE_SETPOINT,
+            device_id=100,
+        ),
+        call(address=REG_SUN_IC_POWER_SETPOINT_PCT, value=0, device_id=100),
+    ]

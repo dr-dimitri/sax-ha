@@ -8,7 +8,10 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.sax_power.application.timed_discharge import TimedDischargeState
+from custom_components.sax_power.application.timed_discharge import (
+    DYNAMIC_SOURCE,
+    TimedDischargeState,
+)
 from custom_components.sax_power.infrastructure.timed_discharge_store import (
     TimedDischargeStateStore,
 )
@@ -142,6 +145,36 @@ async def test_legacy_protection_without_source_remains_restorable(
     assert await store.async_load() == TimedDischargeState(
         datetime(2026, 9, 15, 4, tzinfo=UTC), None
     )
+
+
+@pytest.mark.parametrize(
+    ("source", "target"),
+    [
+        (None, 90),
+        ("a" * 64, 90),
+        (DYNAMIC_SOURCE, -1),
+        (DYNAMIC_SOURCE, 101),
+        (DYNAMIC_SOURCE, True),
+        (DYNAMIC_SOURCE, "90"),
+    ],
+)
+async def test_invalid_price_target_cannot_be_saved_or_restored(
+    hass: HomeAssistant, source: str | None, target: object
+) -> None:
+    store = TimedDischargeStateStore(hass, "invalid_target")
+    expiry = datetime(2026, 9, 15, 4, tzinfo=UTC)
+    store._store.async_load = AsyncMock(
+        return_value={
+            "expires_at": expiry.isoformat(),
+            "source": source,
+            "completed_target_soc": target,
+        }
+    )
+    store._store.async_save = AsyncMock()
+    assert await store.async_load() is None
+    with pytest.raises(ValueError, match="Preis-Ladeziel"):
+        await store.async_save(TimedDischargeState(expiry, source, target))
+    store._store.async_save.assert_not_called()
 
 
 @pytest.mark.parametrize(

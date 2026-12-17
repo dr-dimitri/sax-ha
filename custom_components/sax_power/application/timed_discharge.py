@@ -1,12 +1,14 @@
-"""Pure expiry state for discharge protection after confirmed timed charging."""
+"""Expiry of discharge protection after measured grid charging."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from datetime import time as dt_time
 
 from ..domain.scheduling import is_time_in_window
+
+DYNAMIC_SOURCE = "dynamic"
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,6 +17,16 @@ class TimedDischargeState:
 
     expires_at: datetime
     source: str | None = None
+    completed_target_soc: int | None = None
+
+    def update_price_target(self, target: int, reached: bool) -> TimedDischargeState:
+        """REQ-DYNAMIC-PRICE-CHARGE: a replan cannot undo a reached target."""
+        if reached:
+            return replace(self, completed_target_soc=target)
+        if self.completed_target_soc is not None and target > self.completed_target_soc:
+            # A higher target (including calibration) can authorize new charging.
+            return replace(self, completed_target_soc=None)
+        return self
 
 
 def completed_window_extended(

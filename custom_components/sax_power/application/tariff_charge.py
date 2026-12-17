@@ -45,8 +45,8 @@ def tariff_charge_state(
         boundary += timedelta(days=1)
     # Persist the exact tariff occurrence so a former manual window, tariff
     # edit, or repeated DST hour cannot restore unrelated permission.
-    # REQ-BRIDGE-CHARGE: Keep existing stored identities compatible, but never
-    # transfer a discharge hold to another method in the same tariff window.
+    # REQ-BRIDGE-CHARGE: Distinguish charging permissions by method. The
+    # separate discharge protection retains its own original expiry.
     identity: tuple[object, ...] = (config, start, end)
     if below_base_price:
         identity += ("all_low_tariffs",)

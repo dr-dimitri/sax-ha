@@ -1083,6 +1083,44 @@ class SaxPricePlanner:
         )
         return self.plan
 
+    def discharge_hold_end(
+        self, now: datetime, *, price_charge: bool
+    ) -> datetime | None:
+        """REQ-DYNAMIC-PRICE-CHARGE: freeze whole supplier intervals, not a budget.
+
+        Equal or cheaper prices, consecutive selected intervals and the configured
+        protection band form one low-price period. A gap ends the known period.
+        Daily and manual charging must not inherit an inactive price strategy.
+        """
+        slots = self._price_slots or (self.plan.slots if price_charge else ())
+        current = next((slot for slot in slots if slot.overlaps(now)), None)
+        if current is None:
+            return None
+        limit = current.price
+        if (
+            price_charge
+            and self.coordinator.price_charge_strategy == PRICE_STRATEGY_ABSOLUTE
+        ):
+            maximum = self.coordinator.price_charge_max_price
+            if maximum is not None:
+                limit = max(limit, maximum)
+        neutral = self.coordinator.price_charge_neutral_price
+        end = _instant(current.end)
+        for slot in slots:
+            start = _instant(slot.start)
+            if start < end:
+                continue
+            if start != end:
+                break
+            if not (
+                slot.price <= limit
+                or (neutral is not None and slot.price < neutral)
+                or (price_charge and self.plan.active_slot(start) is not None)
+            ):
+                break
+            end = _instant(slot.end)
+        return end
+
     def _evaluate_price_charge(
         self, now: datetime, slots: Sequence[PriceSlot], entity_id: str | None
     ) -> PricePlan:

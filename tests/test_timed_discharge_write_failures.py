@@ -22,10 +22,10 @@ from custom_components.sax_power.infrastructure.timed_discharge_store import (
 
 from .test_timed_discharge_coordinator import (
     EXPIRES,
+    NOW,
     _confirm_grid_charge,
     _evaluate,
     _make_coordinator,
-    _reach_target_with_pv,
 )
 from .test_timed_discharge_coordinator import charge_system as charge_system
 
@@ -172,6 +172,13 @@ async def test_stop_during_write_retains_final_write_retry(hass: HomeAssistant) 
         hass.set_state(CoreState.running)
 
 
+async def _seed_expired_hold(coordinator: SaxPowerCoordinator) -> None:
+    """Only expired proof can be removed when automation is switched off."""
+    coordinator._timed_charge_enabled = True
+    coordinator.data["soc"] = 60
+    await coordinator._async_set_timed_discharge_state(TimedDischargeState(NOW))
+
+
 @pytest.mark.parametrize("released", [False, True])
 async def test_unchanged_control_cycle_retries_failed_protection_storage(
     hass: HomeAssistant,
@@ -182,7 +189,7 @@ async def test_unchanged_control_cycle_retries_failed_protection_storage(
     coordinator, _client = charge_system
     store = coordinator._timed_discharge_store
     if released:
-        await _reach_target_with_pv(coordinator)
+        await _seed_expired_hold(coordinator)
     with patch.object(
         store._store,
         "_async_write_data",
@@ -212,7 +219,7 @@ async def test_clean_reload_flushes_failed_latest_protection_state(
     coordinator, client = charge_system
     store = coordinator._timed_discharge_store
     if released:
-        await _reach_target_with_pv(coordinator)
+        await _seed_expired_hold(coordinator)
     with patch.object(
         store._store,
         "_async_write_data",
@@ -243,7 +250,7 @@ async def test_software_ack_and_latest_state_survive_slow_protection_storage(
 ) -> None:
     """REQ-VUE-ENTITY-BINDING: a store write cannot delay accepted switches."""
     coordinator, _client = charge_system
-    await _reach_target_with_pv(coordinator)
+    await _seed_expired_hold(coordinator)
     store = coordinator._timed_discharge_store
     entered = asyncio.Event()
     release = asyncio.Event()
@@ -286,7 +293,7 @@ async def test_failed_old_shutdown_cannot_overwrite_reloaded_owner(
 ) -> None:
     """REQ-SETUP-ROLLBACK: retired protection owners cannot flush after reload."""
     coordinator, _client = charge_system
-    await _reach_target_with_pv(coordinator)
+    await _seed_expired_hold(coordinator)
     old_store = coordinator._timed_discharge_store
     with patch.object(
         old_store._store,

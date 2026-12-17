@@ -234,8 +234,9 @@ SOC steht für den Ladezustand des Speichers.
 - **Ladestart unter** legt beim festen Ziel fest, wann die Netzladung beginnen darf.
 
 Erreicht der Speicher die globale Grenze, pausieren Laden und Entladen.
-Im Ladefenster gilt das bis zum Ende des Fensters. Außerhalb gibt anhaltender
-Netzbezug den Speicher wieder für den Hausverbrauch frei.
+Anhaltender Netzbezug kann den Speicher außerhalb des Ladefensters wieder
+für den Hausverbrauch freigeben. Eine laufende [Entladesperre nach
+Netzladung](#entladesperre-nach-netzladung) bleibt dabei erhalten.
 
 **Warum lädt der Speicher manchmal bis 100 %?** Am dritten Kalendertag nach der
 letzten Vollladung kann die Zellkalibrierung die Grenzen vorübergehend auf 100 %
@@ -437,6 +438,26 @@ siehst du nach dem Speichern unter **Laden**.
 
 [Regeleditor auf dem Smartphone ansehen](docs/images/vue-stromtarif-ladearten-mobile-dark-en.png)
 
+### Entladesperre nach Netzladung
+
+Ist der SAX um 02:45 Uhr fertig geladen und endet der Niedrigtarif um
+05:00 Uhr, deckt das Netz bis 05:00 Uhr den restlichen Hausverbrauch.
+Überschüssiger Solarstrom kann den Speicher bis zur **Gesamtgrenze** laden.
+
+Das gilt für **alle Laderegeln**, auch für **Feste Startzeit** und
+manuelles Laden. Die Integration speichert das Tarifende, sobald zwei
+aufeinanderfolgende Messungen Netzbezug und Batterieladung bestätigen.
+Ein neuer Ladeplan, ein manueller Stopp, das Ausschalten der Netzautomatik
+und ein Regel- oder Tarifwechsel heben die Sperre nicht auf. Nach einem
+Neustart gilt die gespeicherte Frist weiter.
+
+Beim zeitvariablen Tarif zählt das zusammenhängende Niedrigtariffenster.
+Beim dynamischen Tarif zählen die bekannten, direkt aufeinanderfolgenden
+günstigen [Preisintervalle](#dynamisch-laden). Ohne erkennbares Tarifende
+kann die Integration keine Frist setzen. Fällt die Verbindung zum SAX aus,
+kehrt er nach seinem Geräte-Timeout von höchstens 300 Sekunden selbständig
+zur SmartMeter-Regelung zurück.
+
 ### Zeitvariabel laden
 
 Bei **Festes Ziel** zählt nur der günstigste Tagespreis. Im Beispiel gilt
@@ -528,13 +549,9 @@ Fenster, wird keine teurere Zeit gewählt. Reicht die
 Ladung nicht aus, zeigt die Karte die erwartete Lücke. **Ladung läuft**
 erscheint erst, wenn der Speicher tatsächlich lädt.
 
-Nach gemessener Netzladung bleibt die Entladung bis zum Ende des
-Niedrigtarifs gesperrt. Erreicht der Speicher sein berechnetes Ziel
-zum Beispiel um 01:15 Uhr und endet der Niedrigtarif um 05:00 Uhr,
-deckt das Netz bis 05:00 Uhr den verbleibenden Hausverbrauch.
-Überschüssiger Solarstrom kann den Speicher weiter bis zur
-**Gesamtgrenze** laden. Schaltest du die Netzautomatik aus, endet die
-Entladesperre vorzeitig.
+Das berechnete Ladeende kann vor dem Tarifende liegen. Auch wenn der Plan
+neu berechnet wird, gilt die [Entladesperre bis zum ursprünglichen
+Tarifende](#entladesperre-nach-netzladung).
 
 [Ladeplan auf dem Smartphone ansehen](docs/images/vue-laden-mobile-dark-en.png)
 
@@ -610,6 +627,15 @@ Für **Günstigste Stunden** und **Nach Bedarf** brauchst du eine
 Preisvorschau. Begrenze die **Maximale Ladezeit je 24 Stunden**.
 Auch die günstigsten Stunden können teuer sein. Eine feste Preisobergrenze
 gibt es bei diesen beiden Ladearten nicht.
+
+Die [Entladesperre](#entladesperre-nach-netzladung) umfasst das ganze
+Preisintervall beim Ladestart, auch wenn nur ein Teil zum Laden benötigt
+wird. Direkt anschließende Intervalle zählen dazu, wenn sie gleich günstig
+oder günstiger sind, zum ursprünglichen Ladeplan gehören oder unter der
+eingestellten Schonungsgrenze liegen. Bei **Preisgrenze** zählen auch
+Preise bis einschließlich dieser Grenze. Eine Lücke beendet die bekannte
+Preisfolge. Ein späterer Ausfall des Preissensors verkürzt die gespeicherte
+Frist nicht.
 
 Mit **Keine automatische Ladung** bleibt die automatische Netzladung auch
 bei eingeschalteter Netzautomatik aus.

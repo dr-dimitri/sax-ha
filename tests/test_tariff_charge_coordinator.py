@@ -248,7 +248,7 @@ async def test_month_change_ends_tariff_permission_at_midnight(
     assert not coordinator._timed_charge_active
 
 
-async def test_tariff_edit_revokes_old_latch_and_hold(
+async def test_tariff_edit_revokes_old_latch_but_preserves_original_hold(
     coordinator: SaxPowerCoordinator,
 ) -> None:
     await _evaluate(coordinator)
@@ -261,7 +261,9 @@ async def test_tariff_edit_revokes_old_latch_and_hold(
     await _evaluate(coordinator, soc=30)
     assert not coordinator._timed_charge_active
     assert not coordinator._timed_charge_armed
-    assert coordinator._timed_discharge_state is None
+    assert coordinator._timed_discharge_state == TimedDischargeState(
+        window.expires_at, window.source
+    )
     await _evaluate(coordinator, soc=10)
     assert coordinator._timed_charge_active
     assert coordinator._tariff_charge_deadline == NOW.replace(hour=7)
@@ -271,7 +273,7 @@ async def test_tariff_edit_revokes_old_latch_and_hold(
 
 
 @pytest.mark.parametrize("tariff_proof", [False, True])
-async def test_restore_requires_exact_tariff_identity(
+async def test_only_charge_permission_requires_exact_tariff_identity(
     coordinator: SaxPowerCoordinator, tariff_proof: bool
 ) -> None:
     state = coordinator._active_tariff_charge_state(NOW)
@@ -286,7 +288,7 @@ async def test_restore_requires_exact_tariff_identity(
     )
     await _evaluate(coordinator, soc=30)
     assert coordinator._timed_charge_active is tariff_proof
-    assert (coordinator._timed_discharge_state is not None) is tariff_proof
+    assert coordinator._timed_discharge_is_active(NOW)
 
 
 async def test_return_to_legacy_does_not_inherit_tariff_completion(

@@ -833,7 +833,7 @@ async def test_measured_bridge_expiring_during_ack_preserves_proof(
     )
 
 
-async def test_bridge_hold_survives_restart_but_not_method_change(
+async def test_bridge_hold_survives_restart_and_method_change(
     coordinator: SaxPowerCoordinator,
 ) -> None:
     """REQ-BRIDGE-CHARGE: preserve the tariff proof independently of the plan."""
@@ -868,9 +868,13 @@ async def test_bridge_hold_survives_restart_but_not_method_change(
         assert restored._sun_charge_power == -500
         restored.options[CONF_BRIDGE_CHARGE_ENABLED] = False
         await _evaluate(restored, now, _data(now, soc=20, observation=False))
-        assert restored._timed_discharge_state is None
-        assert not restored.sun_charge_active
-        assert await restored._timed_discharge_store.async_load() is None
+        assert restored._timed_discharge_state == coordinator._timed_discharge_state
+        assert restored.sun_charge_active
+        assert restored._sun_charge_timed_discharge
+        assert (
+            await restored._timed_discharge_store.async_load()
+            == restored._timed_discharge_state
+        )
     finally:
         await restored.async_shutdown()
 
@@ -961,13 +965,15 @@ async def test_changed_permissions_invalidate_running_plan(
     assert coordinator._bridge_charge_deadline is None
 
 
-async def test_new_mode_clears_legacy_discharge_hold(
+async def test_new_mode_keeps_legacy_discharge_hold(
     coordinator: SaxPowerCoordinator,
 ) -> None:
     coordinator._timed_discharge_state = TimedDischargeState(NOW + timedelta(hours=6))
     await _evaluate(coordinator, NOW, _data(NOW, soc=60))
-    assert coordinator._timed_discharge_state is None
-    assert not coordinator._timed_discharge_is_active(NOW)
+    assert coordinator._timed_discharge_is_active(NOW)
+    coordinator.async_start_sun_charge.assert_awaited_with(
+        0, timed_discharge_hold=True, data=coordinator.data
+    )
 
 
 async def test_writer_enforces_expiry_without_poll(

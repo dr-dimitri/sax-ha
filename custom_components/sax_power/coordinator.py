@@ -10,7 +10,7 @@ from dataclasses import asdict, replace
 from datetime import date, datetime, timedelta
 from datetime import time as dt_time
 from time import monotonic
-from typing import Any
+from typing import Any, Literal
 
 from homeassistant.components import persistent_notification
 from homeassistant.core import HomeAssistant
@@ -65,6 +65,7 @@ from .application.tariff_profiles import (
 )
 from .application.timed_charge import TimedChargeState
 from .application.timed_discharge import (
+    DYNAMIC_SOURCE,
     TimedDischargeState,
     completed_window_extended,
     window_end,
@@ -433,6 +434,9 @@ def _grid_serving_pause_status(
     )
 
 
+type _GridChargeOwner = Literal["manual", "daily", "timed", "price"]
+
+
 class _SunChargeWriteError(HomeAssistantError):
     """A setpoint sequence failure already logged by the write boundary."""
 
@@ -600,6 +604,8 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._timed_charge_pv_surplus_cycles = 0
         self._timed_discharge_store = TimedDischargeStateStore(hass, entry_id)
         self._timed_discharge_state: TimedDischargeState | None = None
+        self._grid_charge_owner: _GridChargeOwner | None = None
+        self._grid_charge_window: TimedDischargeState | None = None
         self._timed_discharge_last_window_end: datetime | None = None
         self._timed_discharge_last_source: str | None = None
         self._timed_charge_grid_measured = False
@@ -1181,7 +1187,9 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ):
             # REQ-FIXED-TIME-GRID-CHARGE: Disk latency cannot prolong the
             # physical charge; retain the global zero-power cap if reached.
-            if current_soc is not None and current_soc >= self.effective_max_soc:
+            if self._timed_discharge_is_active(dt_util.utcnow()):
+                await self.async_start_sun_charge(0, timed_discharge_hold=True)
+            elif current_soc is not None and current_soc >= self.effective_max_soc:
                 await self.async_start_sun_charge(0)
             else:
                 await self.async_stop_sun_charge()
@@ -4383,7 +4391,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 raise
 
     async def async_stop_grid_charge(self) -> None:
-        """Widerrufe den Auftrag und bestätige erst den quittierten Reset."""
+        """Widerrufe den Auftrag und bestätige erst den quittierten Folgezustand."""
         async with self._charge_control_lock:
             self._raise_if_shutdown()
             manual_charge_requested = self._grid_charge_power is not None
@@ -4395,6 +4403,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
             if not manual_charge_requested and not orphaned_reset_required:
                 return
+            await self._async_update_timed_discharge_proof(dt_util.utcnow())
             self._grid_charge_power = None
             # Ein unvollständiger Start kann den Auftrag bereits verworfen
             # haben, obwohl Modus 1 quittiert und sein Rollback fehlgeschlagen
@@ -4421,8 +4430,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     # deshalb schreibt die Schleife pro Zyklus beide Register neu (nicht nur
     # den Sollwert), mit einem Intervall, das sicher unterhalb des vom Gerät
     # gemeldeten Timeouts liegt (siehe _sun_ic_write_interval). Beim Stoppen
-    # wird Register 40051 aktiv zurück auf 0 (SmartMeter-Nullregelung)
-    # gesetzt, statt nur passiv auf den Timeout zu warten.
+    # ohne Entladesperre wird Register 40051 aktiv auf 0 zurückgesetzt.
     #
     # Vorzeichenkonvention für Register 40049 laut modbus.pdf nicht
     # dokumentiert. Hier analog zum Basic-Mode-P-Sollwert (Register 41) und
@@ -4682,6 +4690,13 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Ab der quittierten Modusumschaltung bleibt der Rücksetzauftrag für
         # die spätere Freigabe bestehen; bei einer unvollständigen Sequenz
         # löscht ihn ausschließlich ein quittierter Modus-0-Rollback.
+        refreshing_zero = (
+            requested_power == 0
+            and self._sun_charge_power == 0
+            and self._sun_charge_timed_discharge
+            and self._sun_charge_reset_required
+            and self._last_observed_ic_control_mode == SUN_IC_CONTROL_MODE_SETPOINT
+        )
         self._sun_charge_reset_required = True
         self._record_ic_control_mode(SUN_IC_CONTROL_MODE_SETPOINT)
         try:
@@ -4697,31 +4712,36 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # REQ-EXTENDED-MODE-RESILIENCE: Eine während des ACKs entfallene
             # Freigabe ist ein regulärer Abbruch, kein Schreibfehler.
             revoked = isinstance(setpoint_error, _ChargePermissionRevoked)
-            if (
-                revoked
-                and self._bridge_charge_deadline is not None
-                and self._tariff_control_revision == self._tariff_source_revision
-                and not self._shutdown_started
-                and self._timed_discharge_is_active(dt_util.utcnow())
-            ):
-                # REQ-BRIDGE-CHARGE: Mode 1 is already acknowledged. Revoke
-                # only the charge, then let the worker reconcile the hold.
+            if self._timed_discharge_is_active(dt_util.utcnow()):
+                # REQ-TIMED-SOC-CHARGE: a revoked order or failed setpoint
+                # must first fall back to zero in the acknowledged mode.
                 try:
                     await self.async_write_extended_register(
                         REG_SUN_IC_POWER_SETPOINT_PCT, 0
                     )
                 except HomeAssistantError as hold_error:
-                    # A failed zero still needs the normal mode-0 rollback.
+                    # Preserve a previously confirmed zero. Only roll back if
+                    # a non-zero or unknown setpoint could still be active.
+                    if refreshing_zero:
+                        backoff = self._note_sun_comm_failure(hold_error)
+                        message = f"0 W nicht erneut bestätigt: {hold_error}{backoff}"
+                        _LOGGER.error(message)
+                        raise _SunChargeWriteError(message) from hold_error
                     setpoint_error = hold_error
                     revoked = False
                 else:
                     self._sun_charge_power = 0
                     self._sun_charge_timed_discharge = True
                     self._timed_charge_active = False
-                    if not self._shutdown_started:
+                    if revoked and not self._shutdown_started:
                         self._async_schedule_month_control_change()
-                    message = f"Netzladung auf 0 W zurückgenommen ({setpoint_error})"
-                    _LOGGER.info(message)
+                    cause = (
+                        "Ladefreigabe entfallen"
+                        if revoked
+                        else "Register 40049 fehlgeschlagen"
+                    )
+                    message = f"{cause}, auf 0 W zurückgenommen ({setpoint_error})"
+                    _LOGGER.log(logging.INFO if revoked else logging.ERROR, message)
                     raise _SunChargeWriteError(message) from setpoint_error
             cause = (
                 f"Ladefreigabe während der Sequenz entfallen ({setpoint_error})"
@@ -4782,7 +4802,20 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         remaining = self._sun_comm_backoff_remaining()
         if remaining is None:
             return
-        if self._sun_charge_reset_required:
+        if self._timed_discharge_is_active(dt_util.utcnow()):
+            if (
+                self._sun_charge_reset_required
+                and self._last_observed_ic_control_mode == SUN_IC_CONTROL_MODE_SETPOINT
+                and self._sun_charge_power < 0
+            ):
+                # REQ-EXTENDED-MODE-RESILIENCE: cancel an outstanding charge
+                # in the acknowledged mode even during the mode-1 backoff.
+                await self.async_write_extended_register(
+                    REG_SUN_IC_POWER_SETPOINT_PCT, 0
+                )
+                self._sun_charge_power = 0
+                self._sun_charge_timed_discharge = True
+        elif self._sun_charge_reset_required:
             # REQ-EXTENDED-MODE-RESILIENCE: Die Rückkehr in die
             # SmartMeter-Nullregelung wird auch während der Wartezeit
             # weiter versucht; ihr Fehler bleibt beim Rücksetzauftrag.
@@ -4881,6 +4914,8 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self, *, failed_power: int | None = None
     ) -> None:
         """Avoid publishing activity after an incomplete device sequence."""
+        self._grid_charge_owner = None
+        self._grid_charge_window = None
         self._timed_charge_active = False
         self._grid_serving_active = False
         # REQ-GRID-SERVING-CHARGE: A transient write failure ends confirmed
@@ -4917,6 +4952,11 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         Fehlgeschlagene Rücksetzungen werden beim nächsten Takt wiederholt.
         Explizite manuelle Stopps melden sie zusätzlich dem Serviceaufrufer.
         """
+        if self._timed_discharge_is_active(dt_util.utcnow()):
+            # Never pass through SmartMeter mode between a manual stop and
+            # its successor. A real device ACK is still mandatory.
+            await self.async_start_sun_charge(0, timed_discharge_hold=True)
+            return
         if (
             not require_confirmation
             and self._sun_charge_commanded_mode is None
@@ -5455,6 +5495,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # an unrelated SOC hold without an intermediate SmartMeter reset.
         async with self._sun_charge_write_lock:
             await self._async_cancel_sun_charge_task()
+            self._track_grid_charge(None, dt_util.utcnow())
             self._tariff_control_revision = self._tariff_source_revision
 
     def reconcile_charge_time_source(self) -> None:
@@ -5567,9 +5608,10 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         if state is not None:
             remaining = state.expires_at - dt_util.utcnow()
-            if (state.source is not None and remaining > timedelta(0)) or (
-                -timedelta(hours=25) <= remaining <= timedelta(hours=25)
-            ):
+            # A tariff can cover both forecast days or span a skipped expensive
+            # DST interval. Never restore an unbounded timestamp from storage.
+            maximum = timedelta(hours=49 if state.source is not None else 25)
+            if -timedelta(hours=25) <= remaining <= maximum:
                 self._timed_discharge_last_window_end = state.expires_at
                 self._timed_discharge_last_source = state.source
                 if remaining > timedelta(0):
@@ -5578,15 +5620,6 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_set_timed_discharge_state(
         self, state: TimedDischargeState | None, *, retain_expiry: bool = False
     ) -> None:
-        # REQ-TIME-OF-USE-CHARGE-SOURCE: A revoked tariff proof with a future
-        # expiry would become active again on reload. Only keep past markers.
-        if (
-            retain_expiry
-            and self._timed_discharge_last_source is not None
-            and self._timed_discharge_last_window_end is not None
-            and self._timed_discharge_last_window_end > dt_util.utcnow()
-        ):
-            retain_expiry = False
         if (
             self._timed_discharge_state == state
             and (
@@ -5605,37 +5638,74 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._timed_discharge_last_window_end = None
             self._timed_discharge_last_source = None
         try:
-            await self._timed_discharge_store.async_save(
-                TimedDischargeState(
+            snapshot = state
+            if snapshot is None and self._timed_discharge_last_window_end is not None:
+                snapshot = TimedDischargeState(
                     self._timed_discharge_last_window_end,
                     self._timed_discharge_last_source,
                 )
-                if self._timed_discharge_last_window_end is not None
-                else None
-            )
+            await self._timed_discharge_store.async_save(snapshot)
         except HomeAssistantError, OSError, ValueError:
             _LOGGER.exception("Netzlade-Entladesperre konnte nicht gespeichert werden")
 
-    def _timed_discharge_is_active(self, now: datetime) -> bool:
-        if self.fixed_time_charge_enabled or self._timed_discharge_state is None:
-            return False
-        if self.timed_charge_uses_tariff:
-            window = self._active_tariff_charge_state(now)
+    def _grid_charge_protection_window(
+        self, now: datetime, owner: _GridChargeOwner
+    ) -> TimedDischargeState | None:
+        """REQ-TIMED-SOC-CHARGE: capture a deadline before the plan can change."""
+        config = self.tariff_provider.config
+        if config.tariff_type is TariffType.TIME_OF_USE:
+            # Months and profitability gate new orders only. A cheap night can
+            # continue into a month where charging is disabled.
+            config = replace(config, charge_efficiency_percent=None)
+            window = tariff_charge_state(
+                config,
+                dt_util.as_local(now),
+                ALL_MONTHS,
+                below_base_price=self.all_low_tariffs_charge_enabled
+                or owner in ("manual", "daily"),
+                bridge=self.bridge_charge_enabled,
+            )
+            if window is None and owner in ("manual", "daily"):
+                window = tariff_charge_state(config, dt_util.as_local(now), ALL_MONTHS)
+            return (
+                TimedDischargeState(window.expires_at, window.source)
+                if window
+                else None
+            )
+        if config.tariff_type is TariffType.DYNAMIC or owner == "price":
+            end = self.price_planner.discharge_hold_end(
+                now, price_charge=owner == "price"
+            )
+            return TimedDischargeState(end, DYNAMIC_SOURCE) if end else None
+        if self._timed_window_completed(now):
+            return None
+        end = window_end(now, self._timed_charge_start, self._timed_charge_end)
+        return TimedDischargeState(end) if end else None
+
+    def _track_grid_charge(self, owner: _GridChargeOwner | None, now: datetime) -> None:
+        """Only fresh measurements after this owner's acknowledged start count."""
+        if owner == self._grid_charge_owner:
+            if owner is None:
+                return
             if (
-                window is None
-                or window.source != self._timed_discharge_state.source
-                or window.expires_at != self._timed_discharge_state.expires_at
+                self._grid_charge_window is not None
+                and now < self._grid_charge_window.expires_at
             ):
-                return False
-        elif (
-            self.bridge_charge_enabled or self._timed_discharge_state.source is not None
-        ):
-            return False
+                return
+        window = self._grid_charge_protection_window(now, owner) if owner else None
+        if owner != self._grid_charge_owner or window != self._grid_charge_window:
+            self._grid_charge_owner = owner
+            self._grid_charge_window = window
+            self._timed_charge_start_revision = self._high_sample_revision
+            self._timed_charge_started_at = monotonic()
+            self._timed_charge_confirmation_cycles = 0
+            self._timed_charge_grid_measured = False
+
+    def _timed_discharge_is_active(self, now: datetime) -> bool:
+        state = self._timed_discharge_state
         return timed_discharge_hold_active(
-            now=now,
-            enabled=self._timed_charge_enabled,
-            price_enabled=self._price_charge_enabled,
-            expires_at=self._timed_discharge_state.expires_at,
+            now=now.astimezone(dt_util.UTC),
+            expires_at=state.expires_at if state is not None else None,
         )
 
     def _timed_discharge_measurements_fresh(self) -> bool:
@@ -5660,23 +5730,17 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
 
     async def _async_update_timed_discharge_proof(self, now: datetime) -> None:
-        """Count each HIGH sample once, only after a timed command owned it."""
-        if (
-            not self._timed_charge_enabled
-            or self._price_charge_enabled
-            or self.fixed_time_charge_enabled
-            or (self.bridge_charge_enabled and not self.timed_charge_uses_tariff)
-        ):
-            await self._async_set_timed_discharge_state(None)
-            self._timed_charge_grid_measured = False
-            self._timed_charge_confirmation_cycles = 0
-            self._timed_discharge_last_sample_revision = self._high_sample_revision
-            return
+        """REQ-TIMED-SOC-CHARGE: capture evidence once for all grid writers."""
         if not self._timed_discharge_is_active(now):
-            await self._async_set_timed_discharge_state(None, retain_expiry=True)
+            await self._async_set_timed_discharge_state(
+                None,
+                retain_expiry=self._timed_charge_enabled
+                and not self._price_charge_enabled,
+            )
         else:
             await self._async_set_timed_discharge_state(self._timed_discharge_state)
-        if self._timed_window_completed(now):
+        window = self._grid_charge_window
+        if window is None or now.astimezone(dt_util.UTC) >= window.expires_at:
             self._timed_charge_grid_measured = False
             self._timed_charge_confirmation_cycles = 0
             return
@@ -5690,10 +5754,8 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         storage = self._high_data.get("storage_power_active")
         grid = self._high_data.get("smartmeter_power")
         self._timed_charge_grid_measured = (
-            self._timed_charge_active
-            and self.sun_charge_active
+            self.sun_charge_active
             and not self._sun_charge_timed_discharge
-            and self._grid_charge_power is None
             and self._sun_charge_power < 0
             and self._high_sample_control_mode == SUN_IC_CONTROL_MODE_SETPOINT
             and self._high_sample_revision > self._timed_charge_start_revision
@@ -5711,12 +5773,11 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         confirmed = self._cycles_confirmed(
             "_timed_charge_confirmation_cycles", self._timed_charge_grid_measured
         )
-        if confirmed and self._timed_discharge_state is None:
-            window = self._timed_charge_window_state(now, completed=False)
-            if window is not None:
-                await self._async_set_timed_discharge_state(
-                    TimedDischargeState(window.expires_at, window.source)
-                )
+        # REQ-TIMED-SOC-CHARGE: only a separately measured charge can add
+        # protection. An overlapping shorter period cannot release the first.
+        current = self._timed_discharge_state
+        if confirmed and (current is None or window.expires_at > current.expires_at):
+            await self._async_set_timed_discharge_state(window)
 
     @property
     def timed_charge_enabled(self) -> bool:
@@ -6545,7 +6606,6 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.fixed_time_charge_enabled and self._fixed_time_charge_writing
             ):
                 self._timed_charge_active = False
-                self._timed_charge_confirmation_cycles = 0
         self._timed_charge_window = timed_window_state
         restore_state = self._timed_charge_restore_state
         if restore_state is not None and (
@@ -6582,7 +6642,6 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if await self._async_update_cell_calibration(current_soc):
             self.price_planner.evaluate()
         command_revision_before = self._sun_charge_command_revision
-        timed_was_active = self._timed_charge_active
         await self._async_update_timed_discharge_proof(now)
         timed_hold_active = self._timed_discharge_is_active(dt_util.utcnow())
 
@@ -6672,7 +6731,6 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._timed_charge_source_config = None
             await self.async_stop_sun_charge()
             self._clear_sun_charge_active_flags()
-            await self._async_set_timed_discharge_state(None)
             await self._async_persist_timed_charge_state(None)
             return
         smartmeter_power = data.get("smartmeter_power")
@@ -6792,12 +6850,30 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # REQ-DYNAMIC-PRICE-CHARGE: Die Hysterese schützt das erreichte
             # Ziel, darf aber weder eine Zielerhöhung noch Kalibrierung sperren.
             self._max_soc_hold_is_price_slot_bound = False
-        price_slot_hold_active = (
-            self._max_soc_hold_is_price_slot_bound
-            and price_plan.charge_now
-            and not self.fixed_time_charge_enabled
+        proof = self._timed_discharge_state
+        price_hold = (
+            timed_hold_active
+            and proof is not None
+            and proof.source == DYNAMIC_SOURCE
+            and self._price_strategy_selected
+        )
+        if price_hold and proof is not None:
+            proof = proof.update_price_target(target_soc, soc_reached)
+        price_slot_hold_active = self._grid_charge_power is None and (
+            (
+                self._max_soc_hold_is_price_slot_bound
+                and price_plan.charge_now
+                and not self.fixed_time_charge_enabled
+            )
+            or (
+                price_hold
+                and proof is not None
+                and proof.completed_target_soc is not None
+            )
         )
         max_soc_hold_active = soc_reached or price_slot_hold_active
+        if max_soc_hold_active:
+            self._price_charge_deadline = None
         self._grid_serving_forecast_kwh = grid_serving_forecast_kwh
         self._grid_serving_forecast_allowed = grid_serving_forecast_allowed
         self._grid_serving_window_active = grid_serving_window_active
@@ -6823,10 +6899,10 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if max_soc_hold_active:
             in_timed_window = policy.timed_window_active or timed_hold_active
             in_grid_serving_window = policy.grid_serving_window_active
-            in_price_slot = (
+            in_price_slot = price_hold or (
                 price_plan.charge_now
                 and not self.fixed_time_charge_enabled
-                and not in_timed_window
+                and not policy.timed_window_active
                 and not in_grid_serving_window
             )
             if (
@@ -6848,7 +6924,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     and (state := self._active_tariff_charge_state(now)) is not None
                     else None
                 )
-                if not price_slot_hold_active:
+                if not price_slot_hold_active or price_hold:
                     self._max_soc_hold_is_price_slot_bound = in_price_slot
                 if self._max_soc_hold_is_price_slot_bound:
                     self._max_soc_price_slot_target = target_soc
@@ -7035,17 +7111,20 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     if manual_charge_active_now
                     else "pv_surplus" if pv_surplus_active else "soc_limit"
                 )
-        if self._timed_charge_active and not timed_was_active:
-            self._timed_charge_start_revision = self._high_sample_revision
-            self._timed_charge_started_at = monotonic()
-            self._timed_charge_confirmation_cycles = 0
-            self._timed_charge_grid_measured = False
         self._grid_serving_active = grid_serving_active_now
         self._price_charge_active = (
             price_should_charge
             and not max_soc_hold_active
             and not manual_charge_active_now
         )
+        owner: _GridChargeOwner | None = None
+        if manual_charge_active_now:
+            owner = "manual"
+        elif self._timed_charge_active:
+            owner = "daily" if self.fixed_time_charge_enabled else "timed"
+        elif self._price_charge_active:
+            owner = "price"
+        self._track_grid_charge(owner, now)
         self._price_charge_status = self._price_charge_status_text(
             price_plan,
             charging=self._price_charge_active,
@@ -7056,6 +7135,8 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             grid_serving_window_active=grid_serving_window_active,
         )
         self._max_soc_clamped = max_soc_clamped_now
+        if proof != self._timed_discharge_state:
+            await self._async_set_timed_discharge_state(proof)
         if completed_state is not None:
             # Stopping a charge at its target takes precedence over a disk ACK.
             await self._async_persist_timed_charge_state(completed_state)
@@ -7787,7 +7868,20 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 pass
             self._shutdown_task = asyncio.current_task()
             try:
-                if reset_device:
+                if reset_device and self._timed_discharge_is_active(dt_util.utcnow()):
+                    # Preserve the hold through reload. The SAX watchdog
+                    # bounds unattended zero power if HA never comes back.
+                    await self._async_cancel_sun_charge_task()
+                    try:
+                        async with self._sun_charge_write_lock:
+                            await self._async_write_sun_charge_setpoint_unlocked(
+                                0, timed_discharge_hold=True
+                            )
+                    except HomeAssistantError as err:
+                        _LOGGER.warning(
+                            "Entladesperre beim Beenden nicht bestätigt: %s", err
+                        )
+                elif reset_device:
                     await self.async_stop_sun_charge()
                 else:
                     await self._async_cancel_sun_charge_task()

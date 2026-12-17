@@ -1264,8 +1264,8 @@ Die reine Ladepolicy bildet die feste Uhrzeit auf dieselbe priorisierte
 Netzladung und denselben SunSpec-Writer ab. Sie ignoriert Min.-SOC, Preisplan
 und Bedarfsprognose; der jeweilige Tarifhauptschalter, die Netzlademonate,
 PV-Überschussprüfung und Sicherheitsgrenzen bleiben wirksam. Ziel ist
-`effective_timed_charge_max_soc`, auch im dynamischen Tarif. Die bisherige
-fenstergebundene Entladesperre wird für diese Ladeweise nicht aufgebaut.
+`effective_timed_charge_max_soc`, auch im dynamischen Tarif. Nach gemessener
+Netzladung gilt die Entladesperre bis zum ermittelten Niedrigtarifende.
 Konfigurationsannahme und Geräteabgleich verwenden weiterhin Quellenrevision
 und gemeinsamen Worker, damit alte periodische Writer nach einer Änderung
 keine überholten Freigaben verwenden.
@@ -1385,12 +1385,13 @@ keine Freigabe und keinen Rückfall auf `timed_charge_start`/`timed_charge_end`.
 `application/tariff_charge.py::tariff_charge_state` adaptiert
 `domain/tariff.py::low_tariff_window` zu einem `TimedChargeState` für die
 tarifgebundenen Ladeweisen. Ist der Folgemonat deaktiviert, begrenzt der
-Adapter den Abschnitt am lokalen Monatswechsel. Die persistierte `source` bindet
-Ladehysterese und Entladesperre über eine SHA256-Identität des vollständigen
+Adapter die Ladefreigabe am lokalen Monatswechsel. Die persistierte `source` bindet
+die Ladehysterese über eine SHA256-Identität des vollständigen
 Tarifs, der Ladeweise und des absoluten Abschnitts an genau diese Auswahl.
-Laufzeitzustände ohne `source` werden beim Wechsel zu `TIME_OF_USE` verworfen,
-auch bei zufällig gleichen Uhrzeiten; eine erneute Min.-SOC-Auswertung ist
-erforderlich. Neue Zustände dürfen nur bei exakt passender Identität gelten.
+Ladefreigaben ohne `source` werden beim Wechsel zu `TIME_OF_USE` verworfen,
+auch bei zufällig gleichen Uhrzeiten. Eine erneute Min.-SOC-Auswertung ist
+erforderlich. Nur eine passende Identität kann die Ladefreigabe wiederherstellen.
+Die Entladesperre gilt unabhängig davon bis zur gespeicherten Tarifgrenze.
 
 Die alten Konfigurationswerte bleiben für andere Tarifarten unverändert
 gespeichert. Im `TIME_OF_USE`-Modus sind sie unwirksam und nicht bearbeitbar;
@@ -1499,8 +1500,8 @@ Sollwertmodus. Endet die Ladefreigabe während einer Gerätebestätigung,
 nimmt der Schreiber den Sollwert im bereits bestätigten Modus 1 auf 0 W
 zurück. Scheitert das, greift die Rücksetzung auf Modus 0. Die folgenden
 Zyklen berücksichtigen wieder PV-Überschuss.
-Ein Neustart übernimmt nur die zur aktuellen Ladeweise und Tarifphase
-passende Sperre. Die bestehenden Schutz- und Prioritätsregeln für manuelle
+Ein Neustart übernimmt die Sperre auch nach einem Wechsel der Ladeweise
+oder des Tarifs. Die bestehenden Schutz- und Prioritätsregeln für manuelle
 Ladung, PV-Überschuss und Max-SOC gelten weiterhin. Bei fälliger Zellkalibrierung
 steigen `effective_max_soc` und `effective_timed_charge_max_soc` auf 100 %;
 dies erweitert die Obergrenzen der Verbrauchsplanung. Bedarf, Mindestmenge,
@@ -2076,8 +2077,9 @@ Reihenfolge/Priorität in `_async_enforce_grid_charge`:
    Eigenverbrauchsdeckung. Wird der Zielwert in einem ausgewählten
    Preis-Ladeslot erreicht, hält `_max_soc_hold_is_price_slot_bound` diesen
    Zustand auch bei einem kleinen SOC-Abfall bis `price_plan.charge_now`
-   wieder `False` wird. So kann derselbe Slot keinen zweiten Ladezyklus
-   starten; am Slotende folgt aktiv die SmartMeter-Nullregelung. Endet eine
+   wieder `False` wird. Nach bestätigter Netzladung schützt zusätzlich
+   `completed_target_soc` das erreichte Ziel bis zum Tarifende. So kann
+   eine Neuplanung keinen zweiten Ladezyklus zum selben Ziel starten. Endet eine
    gebundene Sperre bei weiterhin erreichtem SOC, hält der vorhandene
    Freigabe-Latch die Nullregelung beim Entladen stabil - auch nach
    zeitgesteuerten und netzdienlichen Fenstern. Erneute Batterieladung ab
@@ -2100,8 +2102,8 @@ Reihenfolge/Priorität in `_async_enforce_grid_charge`:
    Ablaufzeit dieses Fensters. Endet/pausiert die Netzladung vorher, hält
    der gemeinsame Writer die Entladung gesperrt und erlaubt über
    `min(0, storage_power_active + smartmeter_power)` weiterhin PV-Laden.
-   Dieser Haltezustand greift vor der netzdienlichen Regelung; er ist bei
-   aktiviertem preisoptimiertem Laden immer inaktiv und wird verworfen.
+   Dieser Haltezustand greift bei allen Netzladearten vor der netzdienlichen
+   Regelung und vor einer Rückkehr zur SmartMeter-Nullregelung.
    Bei aktivierter Verbrauchsplanung (`REQ-BRIDGE-CHARGE`) ersetzt deren
    begrenzter Auftrag die feste Startschwellenentscheidung. Die Entladesperre
    folgt auch hier dem Tarifende. Bei Kalibrierungsfälligkeit
@@ -2158,10 +2160,11 @@ Reihenfolge/Priorität in `_async_enforce_grid_charge`:
    Preisdeadline begrenzt zusätzlich den periodischen Writer und wird vor
    und nach den Gerätequittierungen geprüft. Am Ende bestätigt der gemeinsame
    Geräte-Worker den passenden Folgezustand. Die Preisfenster-SOC-Sperre
-   merkt das erreichte effektive Ziel; eine Zielerhöhung über den aktuellen
-   SOC gibt nur diese alte Sperre frei und durchläuft erneut die Policy.
-   Regressionen: `tests/test_price_charge_deadline.py` und
-   `tests/test_price_soc_target.py`.
+   merkt das erreichte effektive Ziel. Eine Zielerhöhung über den aktuellen
+   SOC erlaubt eine neue Ladeentscheidung. Die Entladesperre nach gemessener
+   Netzladung behält ihre ursprüngliche Frist. Die Regressionstests stehen in
+   `tests/test_price_charge_deadline.py`, `tests/test_price_soc_target.py`
+   und `tests/test_grid_discharge_hold.py`.
 5. **Sonst**: Task wird gestoppt, Register 40051 zurück auf 0
    (SmartMeter-Nullregelung), Zustandsmaschine zurückgesetzt.
 
@@ -2221,8 +2224,8 @@ starten), Live-Änderungen über den Schalter validieren immer.
 Beide Register werden periodisch neu geschrieben (Intervall aus dem
 geräteseitig gemeldeten Timeout, Register 40050, abgeleitet via
 `_sun_ic_write_interval`, gedeckelt auf 30s), da das Gerät den Sollwert
-sonst verwirft. Beim Stoppen wird Register 40051 aktiv auf 0 zurückgesetzt
-statt nur passiv auf den Timeout zu warten (siehe
+sonst verwirft. Beim Stoppen ohne Entladesperre wird Register 40051 aktiv
+auf 0 zurückgesetzt (siehe
 `SaxPowerCoordinator.async_stop_sun_charge`) - dabei werden sowohl
 `asyncio.CancelledError` als auch `HomeAssistantError` beim Awaiten des
 abgebrochenen Tasks abgefangen, da pymodbus eine Cancellation, die einen
@@ -2231,10 +2234,11 @@ laufenden Write trifft, als `ModbusIOException` (und damit als
 
 Auch `start_grid_charge` und `stop_grid_charge` verwenden ausschließlich
 den gemeinsamen SunSpec-Schreibpfad; Register 41 wird dabei nicht verändert.
-Der explizite manuelle Stopp verwendet `require_confirmation=True`: Erst
-nach quittiertem Modus-0-Reset darf der Service erfolgreich antworten und
-eine berechtigte Automatik übernehmen. Bei Fehler bleiben Auftrag und Writer
-widerrufen, der Reset bleibt für erneute Versuche vorgemerkt. Hintergrund-
+Der explizite manuelle Stopp verwendet `require_confirmation=True`. Bei
+aktiver Entladesperre bestätigt das Gerät 0 W in Modus 1, sonst Modus 0.
+Erst dann darf der Service erfolgreich antworten und eine berechtigte
+Automatik übernehmen. Bei Fehler bleiben Auftrag und Writer widerrufen.
+Der nächste Steuerlauf versucht den Folgezustand erneut. Hintergrund-
 und Shutdown-Resets bleiben bestmöglich und blockieren weder gültige
 Messdaten noch das Aufräumen. Siehe `REQ-MANUAL-GRID-CHARGE` und
 `tests/test_manual_stop_response.py`.
@@ -2320,29 +2324,45 @@ werden protokolliert und bei der nächsten gültigen Auswertung erneut
 versucht; die laufende Steuerung bleibt wirksam. Bei einem Neustart vor
 erfolgreicher Persistenz ist nur der lesbare gespeicherte Stand verfügbar.
 
-**Entladesperre nach Netzladung:** `application/timed_discharge.py` bestimmt
-die konkrete UTC-Ablaufzeit des aktiven lokalen Fensters (auch über
-Mitternacht und bei Zeitumstellung). Zwei frische HIGH-Messungen mit
-Netzbezug über 50 W und Batterieladung über 50 W setzen den Nachweis; beide
-müssen nach dem bestätigten zeitgesteuerten Start begonnen haben und den
-Steuermodus 1 melden. Eigene Messrevisionen, Messbeginn/-alter und die
-unveränderte Modusrückmeldung verhindern Nachweise durch wiederverwendete
-Setter-Daten oder optimistische Register-Updates. Ein reiner Ladeauftrag,
-PV-Laden oder preisoptimiertes/manuelles Laden setzt keinen Nachweis.
+**Entladesperre nach Netzladung**
+
+`_track_grid_charge` merkt sich beim bestätigten Start eines manuellen,
+täglichen, tarif- oder preisgesteuerten Auftrags die Messrevision und das
+Ende der günstigen Phase in UTC. Zwei aufeinanderfolgende frische HIGH-Messungen
+mit Modus 1, Netzbezug über 50 W und Batterieladung über 50 W bestätigen die
+Netzladung. Beide Messungen müssen nach dem Start begonnen haben. Bei einem
+Wechsel des Auftrags beginnt die Zählung neu. Reine PV-Ladung, wiederverwendete
+Messwerte und optimistische Register-Updates erzeugen keinen Nachweis.
+
+- Bei `TIME_OF_USE` bestimmt `tariff_charge_state` die zusammenhängende
+  Tarifphase ohne Begrenzung durch Monatsauswahl oder Wirkungsgrad.
+  Für manuelles und tägliches Laden zählen Zeiten unter dem Standardpreis
+  oder ersatzweise die günstigste Preisstufe.
+- Bei dynamischen Preisen schließt `SaxPricePlanner.discharge_hold_end`
+  das laufende Anbieterintervall vollständig ein. Lückenlose Folgeintervalle
+  zählen bei gleichem oder niedrigerem Preis, unter dem Neutralpreis oder
+  bei ursprünglicher Planauswahl dazu. Bei der absoluten Strategie gilt
+  zusätzlich die inklusive Preisgrenze. Ein gekürztes Ladebudget oder ein
+  später leerer Plan verkürzt die gespeicherte Frist nicht.
+- Für bisherige lokale Zeitfenster bestimmt `window_end` die UTC-Grenze.
+  Ohne bekannte Tarif- oder Fenstergrenze entsteht keine neue Sperre.
 
 `infrastructure/timed_discharge_store.py` speichert die bestätigte Ablaufzeit
-je Config Entry, bei Tarifladung zusätzlich die `source`-Identität. Vor dem
-ersten Steuerlauf werden ungültige Zustände verworfen. Die 25-Stunden-Grenze
-gilt für Legacy-Fenster; Tarifzustände werden gegen die exakte Quelle und
-Ablaufzeit geprüft. Eine durch übersprungene teure Abschnitte bei der
-Sommerzeitumstellung verlängerte Niedertarifphase darf länger gültig sein.
-Eine abgelaufene Frist aktiviert keine Sperre; bis zu 25 Stunden alte
+je Config Entry. Bei Tarifladung enthält der Datensatz die `source`-Identität,
+bei dynamischen Preisen `dynamic` und gegebenenfalls das erreichte
+`completed_target_soc`. Damit kann eine Neuplanung nach leichtem SOC-Abfall
+keine erneute Preisladung zum selben Ziel auslösen. Vor dem ersten Steuerlauf
+werden ungültige Zustände verworfen. Die maximale Restzeit beträgt 25 Stunden
+für bisherige Zeitfenster und 49 Stunden für Tarife mit Zeitumstellung oder
+zwei Vorschautagen. Eine abgelaufene Frist aktiviert keine Sperre. Bis zu 25 Stunden alte
 Fristen bleiben lediglich als Endmarker bekannt, damit ein nachträglich
 verlängertes Fenster denselben Ladezyklus auch nach Neustart nicht neu
 startet oder erneut an die globale Max-SOC-Sperre bindet. Das nächste
-reguläre Fenster bleibt möglich. Geänderte Uhrzeiten oder Monatsauswahlen
-verlängern diese Frist nicht. Ausschalten der Netzladung und Wechsel zum
-preisoptimierten Laden verwerfen den Nachweis und geben diese Sperre frei.
+reguläre Fenster bleibt möglich. Ausschalten, Regel- oder Tarifwechsel,
+Monatsauswahl, geänderte Uhrzeiten und neue Preispläne lassen die Frist
+unverändert. Erst zwei frische Messungen eines weiteren Auftrags können
+die Frist bis zum späteren der beiden Tarifenden verlängern. Beim Reload
+fordert der Coordinator direkt 0 W an.
 Der Store schreibt aktive und inaktive Datensätze atomar und bestätigt sie
 durch Rücklesen. Der neueste nicht bestätigte Zustand bleibt für weitere
 Steuerzyklen und den Shutdown-Flush offen, auch wenn der RAM-Zustand bereits
@@ -2350,8 +2370,6 @@ identisch ist. `FINAL_WRITE` übernimmt während des HA-Stopps; beim regulären
 Unload werden ausstehende Listener vom bisherigen Store-Besitzer entfernt.
 `tests/test_timed_discharge_write_failures.py` prüft beide Übergangsrichtungen,
 unveränderte Steuerzyklen, langsame Dateizugriffe und saubere Reloads.
-Die Preisplanung, Neutralpreiszone und Preis-Slot-Bindung nutzen weiterhin
-ihre eigene Logik und die bisherige Writer-Kadenz.
 
 Im Haltezustand berechnet `application/charge_policy.py` aus Batterie- und
 Netzleistung einen ausschließlich nichtpositiven PV-Sollwert. Fehlende,
@@ -2360,9 +2378,16 @@ Messwerte ergeben 0 W, ebenso ein
 erreichtes globales SOC-Ziel. Der Halte-Writer prüft alle zwei Sekunden
 zusätzlich die absolute Frist, auch wenn Basic-Lesefehler die normale
 Steuerentscheidung verhindern. Sein 0-%-Fallback bleibt ohne gelesene
-Leistungsreferenz/Skalierung schreibbar; der validierte SunSpec-Pfad und
-dessen Modus-Rollback bleiben erhalten. Die Regelung kann auf schnelle
-Last-/PV-Änderungen erst beim nächsten Mess-/Steuertakt reagieren.
+Leistungsreferenz oder Skalierung schreibbar. Entfällt die Ladefreigabe
+während einer Gerätebestätigung oder scheitert der Sollwert, versucht der
+Schreiber bei aktiver Sperre zuerst 0 W in Modus 1. Scheitert auch das,
+bleibt ein zuvor bestätigter Nullwert erhalten. Bei einem möglicherweise
+noch aktiven Ladebefehl oder unbekannten Sollwert greift die sichere
+Rücksetzung auf Modus 0. Während der Kommunikationswartezeit kann der
+Schreiber einen negativen Sollwert in bestätigtem Modus 1 auf 0 W setzen.
+Bei Verbindungsausfall begrenzt Register 40050 die Wirkung auf höchstens
+300 Sekunden. Die Regelung reagiert auf Last- und PV-Änderungen im nächsten
+Mess- und Steuertakt.
 
 Der frühere Sensor `timed_charge_discharge_status` und seine Statusberechnung
 sind entfernt. Beim Einrichten entfernt die bestehende Registry-Bereinigung
@@ -2735,8 +2760,8 @@ Ergebnisse mit `async_update_listeners()`. Sie ersetzen keinen erfolgreichen
 Messdaten-Refresh und verändern dessen Verfügbarkeit nicht. Nach einem
 Basic-Lesefehler sperrt der Coordinator negative Sollwerte bis zur erneuten
 Auswertung eines erfolgreich gelesenen SOC unter dem Steuer-Lock. Der
-Schreibpfad prüft dieselbe Sperre; ein bestätigter zeitgesteuerter
-Netzladenachweis darf währenddessen nur mit 0 W gehalten werden. Auch eine
+Schreibpfad prüft dieselbe Sperre. Bei bestätigter Netzladung hält er
+währenddessen für alle Ladearten 0 W. Auch eine
 bereits angewendete Max-SOC-Sperre bleibt bei 0 W; bekannte Fenster- und
 Preis-Slotgrenzen gelten weiterhin, alte Leistungsmessungen lösen keine
 neue Freigabe aus (Details: REQ-TIMED-SOC-CHARGE, Issue #167).

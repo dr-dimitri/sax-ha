@@ -47,29 +47,15 @@ def test_timed_hold_only_requests_available_pv_power(storage, grid, expected) ->
 
 
 @pytest.mark.parametrize(
-    ("enabled", "price_enabled", "seconds_left", "expected"),
-    [
-        (True, False, 1, True),
-        (True, False, 0, False),
-        (True, False, -1, False),
-        (True, True, 60, False),
-        (False, False, 60, False),
-    ],
+    ("seconds_left", "expected"), [(1, True), (0, False), (-1, False), (None, False)]
 )
-def test_timed_hold_eligibility_is_independent_of_price(
-    enabled, price_enabled, seconds_left, expected
+def test_discharge_hold_needs_only_a_live_expiry(
+    seconds_left: int | None, expected: bool
 ) -> None:
-    """REQ-TIMED-SOC-CHARGE: price mode and disabling never retain this hold."""
+    """REQ-TIMED-SOC-CHARGE: neither automation flags nor plans own this hold."""
     now = datetime(2026, 9, 5, tzinfo=UTC)
-    assert (
-        timed_discharge_hold_active(
-            now=now,
-            enabled=enabled,
-            price_enabled=price_enabled,
-            expires_at=now + timedelta(seconds=seconds_left),
-        )
-        is expected
-    )
+    end = now + timedelta(seconds=seconds_left) if seconds_left is not None else None
+    assert timed_discharge_hold_active(now=now, expires_at=end) is expected
 
 
 def _inputs() -> ChargePolicyInput:

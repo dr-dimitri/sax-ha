@@ -132,7 +132,10 @@ async def test_failed_hold_setpoint_preserves_proof_and_recovers_on_next_poll(
 
     assert coordinator._timed_discharge_state == TimedDischargeState(EXPIRES)
     assert coordinator.sun_charge_active is False
-    assert coordinator.data["ic_control_mode"] == SUN_IC_CONTROL_MODE_SMARTMETER
+    assert coordinator.data["ic_control_mode"] == SUN_IC_CONTROL_MODE_SETPOINT
+    client.write_register.assert_awaited_with(
+        address=REG_SUN_IC_POWER_SETPOINT_PCT, value=0, device_id=100
+    )
 
     client.write_register.side_effect = None
     expire_sun_comm_backoff(coordinator)
@@ -141,7 +144,7 @@ async def test_failed_hold_setpoint_preserves_proof_and_recovers_on_next_poll(
     assert coordinator.sun_charge_active is True
 
 
-async def test_failed_disable_reset_is_not_reported_as_successful_release(
+async def test_failed_expiry_reset_is_not_reported_as_successful_release(
     charge_system: tuple[SaxPowerCoordinator, MagicMock],
 ) -> None:
     """REQ-TIMED-SOC-CHARGE: retry the release without resurrecting charging."""
@@ -149,14 +152,32 @@ async def test_failed_disable_reset_is_not_reported_as_successful_release(
     await _reach_target_with_pv(coordinator)
     client.write_register.side_effect = ModbusException("Reset fehlgeschlagen")
 
-    await coordinator.async_set_timed_charge_enabled(False)
+    with (
+        patch(
+            "custom_components.sax_power.coordinator.dt_util.now", return_value=EXPIRES
+        ),
+        patch(
+            "custom_components.sax_power.coordinator.dt_util.utcnow",
+            return_value=EXPIRES,
+        ),
+    ):
+        await _evaluate(coordinator)
 
     assert coordinator._timed_discharge_state is None
     assert coordinator._sun_charge_reset_required is True
     assert coordinator.sun_charge_active is False
 
     client.write_register.side_effect = None
-    await _evaluate(coordinator)
+    with (
+        patch(
+            "custom_components.sax_power.coordinator.dt_util.now", return_value=EXPIRES
+        ),
+        patch(
+            "custom_components.sax_power.coordinator.dt_util.utcnow",
+            return_value=EXPIRES,
+        ),
+    ):
+        await _evaluate(coordinator)
     assert coordinator._sun_charge_reset_required is False
     assert coordinator.sun_charge_active is False
 
@@ -331,31 +352,21 @@ async def test_unconfirmed_charge_reaching_target_releases_normal_operation(
     )
 
 
-async def test_disabling_releases_immediately_and_reenabling_is_no_measurement(
+async def test_disabling_and_reenabling_preserves_confirmed_hold(
     hass: HomeAssistant, charge_system: tuple[SaxPowerCoordinator, MagicMock]
 ) -> None:
     coordinator, client = charge_system
     await _reach_target_with_pv(coordinator)
     client.write_register.reset_mock()
-
-    await coordinator.async_set_timed_charge_enabled(False)
-
-    assert coordinator._timed_discharge_state is None
-    assert coordinator.sun_charge_active is False
-    client.write_register.assert_awaited_once_with(
-        address=REG_SUN_IC_CONTROL_MODE,
-        value=SUN_IC_CONTROL_MODE_SMARTMETER,
-        device_id=100,
-    )
-    assert (
-        await TimedDischargeStateStore(hass, coordinator.entry_id).async_load() is None
-    )
-
-    await coordinator.async_set_timed_charge_enabled(True)
-    for _ in range(3):
+    for enabled in (False, True):
+        await coordinator.async_set_timed_charge_enabled(enabled)
         await _evaluate(coordinator)
-    assert coordinator._timed_discharge_state is None
-    assert coordinator.sun_charge_active is False
+        assert coordinator._timed_discharge_state == TimedDischargeState(EXPIRES)
+        assert coordinator.sun_charge_active and coordinator._sun_charge_timed_discharge
+        assert await TimedDischargeStateStore(
+            hass, coordinator.entry_id
+        ).async_load() == TimedDischargeState(EXPIRES)
+    client.write_register.assert_not_awaited()
 
 
 async def test_window_end_releases_protection_and_does_not_carry_into_next_day(
@@ -504,6 +515,14 @@ async def test_basic_outage_preserves_confirmed_charge_as_zero_hold(
             await coordinator._async_sun_charge_loop()
     else:
         await coordinator.async_set_timed_charge_enabled(False)
+        assert coordinator._timed_discharge_state == TimedDischargeState(EXPIRES)
+        assert coordinator._sun_charge_power == 0
+        client.write_register.assert_not_awaited()
+        with patch(
+            "custom_components.sax_power.coordinator.dt_util.utcnow",
+            return_value=EXPIRES,
+        ):
+            await _evaluate(coordinator)
 
     assert coordinator._timed_discharge_state is None
     assert not coordinator.sun_charge_active

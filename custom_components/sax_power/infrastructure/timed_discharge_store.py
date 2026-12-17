@@ -13,7 +13,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 
 from ..application.timed_charge import is_tariff_source
-from ..application.timed_discharge import TimedDischargeState
+from ..application.timed_discharge import DYNAMIC_SOURCE, TimedDischargeState
 from ..const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -61,9 +61,9 @@ class TimedDischargeStateStore:
             if timestamp.tzinfo is None or timestamp.utcoffset() is None:
                 raise ValueError("Ablaufzeit hat keine Zeitzone")
             source = raw.get("source")
-            if source is not None and not is_tariff_source(source):
-                raise ValueError("Ungültige Tarifidentität")
-            state = TimedDischargeState(timestamp.astimezone(UTC), source)
+            state = TimedDischargeState(
+                timestamp.astimezone(UTC), source, raw.get("completed_target_soc")
+            )
             self._last_persisted = _serialize(state)
             return state
         except (
@@ -157,9 +157,18 @@ def _serialize(state: TimedDischargeState | None) -> dict[str, Any]:
         raise ValueError("Ablaufzeit ist kein Zeitpunkt")
     if timestamp.tzinfo is None or timestamp.utcoffset() is None:
         raise ValueError("Ablaufzeit ohne Zeitzone")
-    result = {"expires_at": timestamp.astimezone(UTC).isoformat()}
+    result: dict[str, Any] = {"expires_at": timestamp.astimezone(UTC).isoformat()}
     if state.source is not None:
-        if not is_tariff_source(state.source):
+        if state.source != DYNAMIC_SOURCE and not is_tariff_source(state.source):
             raise ValueError("Ungültige Tarifidentität")
         result["source"] = state.source
+    target = state.completed_target_soc
+    if target is not None:
+        if (
+            state.source != DYNAMIC_SOURCE
+            or type(target) is not int
+            or not 0 <= target <= 100
+        ):
+            raise ValueError("Ungültiges abgeschlossenes Preis-Ladeziel")
+        result["completed_target_soc"] = target
     return result

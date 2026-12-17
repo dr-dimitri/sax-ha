@@ -4953,8 +4953,10 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         Explizite manuelle Stopps melden sie zusätzlich dem Serviceaufrufer.
         """
         if self._timed_discharge_is_active(dt_util.utcnow()):
-            # Never pass through SmartMeter mode between a manual stop and
-            # its successor. A real device ACK is still mandatory.
+            # REQ-MANUAL-GRID-CHARGE: A previous 0 W at the SOC limit
+            # cannot acknowledge a new stop. Stay in mode 1 throughout.
+            if require_confirmation:
+                await self._async_cancel_sun_charge_task()
             await self.async_start_sun_charge(0, timed_discharge_hold=True)
             return
         if (

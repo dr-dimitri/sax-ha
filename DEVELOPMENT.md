@@ -2236,6 +2236,7 @@ Auch `start_grid_charge` und `stop_grid_charge` verwenden ausschließlich
 den gemeinsamen SunSpec-Schreibpfad; Register 41 wird dabei nicht verändert.
 Der explizite manuelle Stopp verwendet `require_confirmation=True`. Bei
 aktiver Entladesperre bestätigt das Gerät 0 W in Modus 1, sonst Modus 0.
+Auch bei bereits gehaltenen 0 W braucht der Stopp eine eigene Quittierung.
 Erst dann darf der Service erfolgreich antworten und eine berechtigte
 Automatik übernehmen. Bei Fehler bleiben Auftrag und Writer widerrufen.
 Der nächste Steuerlauf versucht den Folgezustand erneut. Hintergrund-

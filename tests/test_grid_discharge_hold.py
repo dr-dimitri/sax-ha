@@ -243,8 +243,9 @@ async def test_month_boundary_does_not_shorten_protection(hass: HomeAssistant) -
         await c.async_shutdown()
 
 
+@pytest.mark.parametrize("already_at_zero", [False, True])
 async def test_failed_manual_stop_does_not_claim_confirmation(
-    system: PriceSystem, hass: HomeAssistant
+    system: PriceSystem, hass: HomeAssistant, already_at_zero: bool
 ) -> None:
     c, client, clock = system
     clock.now = START
@@ -253,6 +254,10 @@ async def test_failed_manual_stop_does_not_claim_confirmation(
     c.price_planner.evaluate()
     await c.async_start_grid_charge(-4000)
     await _measure_charge(c)
+    if already_at_zero:
+        _sample(c, soc=90, storage_power_active=0, smartmeter_power=500)
+        await _evaluate(c)
+        assert c.grid_charge_active and _writes(client)[-1] == ZERO
     client.write_register.side_effect = ModbusException("offline")
     with pytest.raises(HomeAssistantError):
         await c.async_stop_grid_charge()

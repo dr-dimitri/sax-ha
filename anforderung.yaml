@@ -1849,8 +1849,9 @@ requirement_manual_grid_charge:
     einem gleichzeitig laufenden Schreibabschnitt ab und versucht danach
     bei aktiver Entladesperre 0 W in Modus 1 zu setzen. Andernfalls setzt er
     Register 40051 aktiv auf 0 (SmartMeter-Nullregelung) zurück.
-    Der explizite physische Stopp meldet erst nach Gerätequittierung Erfolg;
-    bei fehlender Bestätigung erreicht ein verständlicher HomeAssistantError
+    Auch bei bereits gehaltenen 0 W am SOC-Limit benötigt der explizite
+    physische Stopp eine neue Gerätequittierung. Bei fehlender Bestätigung
+    erreicht ein verständlicher HomeAssistantError
     die Service-/WebSocket-Grenze. Auftrag und Writer bleiben auch im
     Fehlerfall widerrufen; der offene Reset bleibt für erneute Versuche
     vorgemerkt. Erst nach bestätigtem Folgezustand wird die zentrale Entscheidung

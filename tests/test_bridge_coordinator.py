@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from datetime import time as dt_time
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
+from zoneinfo import ZoneInfo
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -19,9 +20,12 @@ from pymodbus.pdu import ExceptionResponse
 from custom_components.sax_power import async_update_options
 from custom_components.sax_power.application.timed_discharge import TimedDischargeState
 from custom_components.sax_power.const import (
+    CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED,
     CONF_BRIDGE_CHARGE_ENABLED,
     CONF_BRIDGE_CHARGE_MIN_ENERGY_KWH,
     CONF_BRIDGE_CHARGE_SOC_BUFFER,
+    CONF_INTERNAL_PV_FORECAST,
+    CONF_TOU_STORAGE_CHARGING,
     DATA_COORDINATOR,
     DOMAIN,
     MIN_SETPOINT_POWER,
@@ -125,7 +129,8 @@ async def _evaluate(
         patch(_CLOCK, return_value=100),
         patch("custom_components.sax_power.coordinator.dt_util.now", return_value=now),
         patch(
-            "custom_components.sax_power.coordinator.dt_util.utcnow", return_value=now
+            "custom_components.sax_power.coordinator.dt_util.utcnow",
+            return_value=now.astimezone(UTC),
         ),
     ):
         await coordinator._async_enforce_grid_charge_locked(data)
@@ -589,7 +594,7 @@ async def test_device_capacity_reduces_bridge_charge_demand(
 
 
 @pytest.mark.parametrize("stop", ["end", "target"])
-async def test_stop_at_deadline_or_precise_target_and_release_discharge(
+async def test_unmeasured_charge_ends_without_discharge_hold(
     coordinator: SaxPowerCoordinator, stop: str
 ) -> None:
     await _evaluate(coordinator, NOW, _data(NOW))
@@ -604,6 +609,270 @@ async def test_stop_at_deadline_or_precise_target_and_release_discharge(
     assert coordinator._bridge_charge_deadline is None
     coordinator.async_stop_sun_charge.assert_awaited()
     assert coordinator._timed_discharge_state is None
+
+
+async def _start_measured_tariff_charge(
+    coordinator: SaxPowerCoordinator, start: datetime, **battery: int
+) -> None:
+    """Run the actual writer with simulated ACKs and two post-start HIGH reads."""
+    await coordinator.hass.config.async_set_time_zone(str(start.tzinfo))
+    coordinator.async_start_sun_charge = (
+        SaxPowerCoordinator.async_start_sun_charge.__get__(coordinator)
+    )
+    coordinator.async_stop_sun_charge = (
+        SaxPowerCoordinator.async_stop_sun_charge.__get__(coordinator)
+    )
+    await _evaluate(coordinator, start, _data(start) | battery)
+    assert coordinator._timed_charge_active
+    for seconds in (2, 4):
+        now = start + timedelta(seconds=seconds)
+        coordinator._high_sample_revision += 1
+        coordinator._high_sample_started_at = 100
+        coordinator._high_sample_control_mode = SUN_IC_CONTROL_MODE_SETPOINT
+        await _evaluate(
+            coordinator,
+            now,
+            _data(now, observation=False)
+            | battery
+            | {
+                "ic_control_mode": SUN_IC_CONTROL_MODE_SETPOINT,
+                "storage_power_active": -2000,
+                "smartmeter_power": 2500,
+            },
+        )
+
+
+@pytest.mark.parametrize("method", ["fixed", "all_low_tariffs", "bridge"])
+async def test_measured_charge_blocks_discharge_until_low_tariff_ends(
+    coordinator: SaxPowerCoordinator, method: str
+) -> None:
+    """REQ-TIMED-SOC-CHARGE: the charge target and tariff end are independent."""
+    midnight = datetime(2026, 12, 17, tzinfo=ZoneInfo("Europe/Berlin"))
+    end = midnight.replace(hour=5)
+    _end_low_tariff(coordinator, "05:00:00")
+    coordinator.options |= {
+        CONF_BRIDGE_CHARGE_ENABLED: method == "bridge",
+        CONF_ALL_LOW_TARIFFS_CHARGE_ENABLED: method == "all_low_tariffs",
+        CONF_BRIDGE_CHARGE_MIN_ENERGY_KWH: 3.0,
+        CONF_BRIDGE_CHARGE_SOC_BUFFER: 10,
+        CONF_INTERNAL_PV_FORECAST: True,
+        "economics_tou_base_price_eur_kwh": 0.26,
+        CONF_TOU_STORAGE_CHARGING: {
+            "use_efficiency": True,
+            "efficiency_percent": 88,
+            "only_profitable": True,
+        },
+    }
+    coordinator._pv_bridge_forecast.pv_start.return_value = midnight.replace(hour=8)
+    coordinator._max_soc = 100
+    coordinator._timed_charge_max_soc = 40
+    coordinator._timed_charge_min_soc = 15 if method == "fixed" else None
+    battery = {"battery_soc_min": 0, "ic_max_power_reference": 4600}
+    await _start_measured_tariff_charge(
+        coordinator, midnight.replace(minute=25), **battery
+    )
+    if method == "bridge":
+        plan = coordinator._bridge_session.plan
+        assert plan is not None
+        assert plan.target_soc == pytest.approx(40)
+        assert plan.charge_energy_wh == pytest.approx(3000)
+    coordinator.async_write_extended_register.reset_mock()
+    for now in (
+        midnight.replace(hour=1, minute=15),
+        midnight.replace(hour=2, minute=5),
+        end - timedelta(seconds=1),
+    ):
+        await _evaluate(
+            coordinator,
+            now,
+            _data(now, soc=40, observation=False)
+            | battery
+            | {"storage_power_active": 0},
+        )
+        assert not coordinator._timed_charge_active
+        assert coordinator._sun_charge_timed_discharge
+        assert coordinator._sun_charge_power == 0
+        assert coordinator._timed_discharge_state.expires_at == end.astimezone(UTC)
+    assert [
+        call.args for call in coordinator.async_write_extended_register.await_args_list
+    ] == [
+        (REG_SUN_IC_CONTROL_MODE, SUN_IC_CONTROL_MODE_SETPOINT),
+        (REG_SUN_IC_POWER_SETPOINT_PCT, 0),
+    ]
+
+    await _evaluate(coordinator, end, _data(end, soc=40, observation=False) | battery)
+    assert coordinator._timed_discharge_state is None
+    assert not coordinator.sun_charge_active
+    coordinator.async_write_extended_register.assert_awaited_with(
+        REG_SUN_IC_CONTROL_MODE, SUN_IC_CONTROL_MODE_SMARTMETER
+    )
+
+
+@pytest.mark.parametrize("reason", ["deadline", "missing_forecast", "missing_high"])
+async def test_bridge_writer_switches_to_hold_without_poll(
+    coordinator: SaxPowerCoordinator, reason: str
+) -> None:
+    """REQ-BRIDGE-CHARGE: only the tariff end may release confirmed charging."""
+    await _start_measured_tariff_charge(coordinator, NOW)
+    await coordinator._async_cancel_sun_charge_task()
+    coordinator.async_write_extended_register.reset_mock()
+    clock = NOW + timedelta(minutes=5)
+    if reason == "deadline":
+        clock = NOW + timedelta(minutes=30)
+        coordinator._high_data = _data(clock, soc=20, observation=False)
+    elif reason == "missing_forecast":
+        coordinator._pv_bridge_forecast.pv_start.return_value = None
+    else:
+        coordinator._high_sample_time = None
+    end = NOW.replace(hour=6)
+    sleeps = 0
+
+    async def advance(_interval: float) -> None:
+        nonlocal clock, sleeps
+        sleeps += 1
+        assert sleeps <= 2
+        if sleeps == 2:
+            assert coordinator._sun_charge_timed_discharge
+            assert not coordinator._timed_charge_active
+            assert coordinator._active_charge_deadline() is None
+            assert coordinator._bridge_session.started is (reason != "deadline")
+            clock = end
+
+    with (
+        patch(_CLOCK, return_value=100),
+        patch(
+            "custom_components.sax_power.coordinator.asyncio.sleep", side_effect=advance
+        ),
+        patch(
+            "custom_components.sax_power.coordinator.dt_util.utcnow",
+            side_effect=lambda: clock,
+        ),
+    ):
+        await coordinator._async_sun_charge_loop()
+
+    assert clock == end
+    assert coordinator._timed_discharge_state is None
+    assert [
+        call.args for call in coordinator.async_write_extended_register.await_args_list
+    ] == [
+        (REG_SUN_IC_CONTROL_MODE, SUN_IC_CONTROL_MODE_SETPOINT),
+        (REG_SUN_IC_POWER_SETPOINT_PCT, 0),
+        (REG_SUN_IC_CONTROL_MODE, SUN_IC_CONTROL_MODE_SMARTMETER),
+    ]
+
+
+@pytest.mark.parametrize(
+    "register", [REG_SUN_IC_CONTROL_MODE, REG_SUN_IC_POWER_SETPOINT_PCT]
+)
+@pytest.mark.parametrize("reject_zero", [False, True])
+async def test_measured_bridge_expiring_during_ack_preserves_proof(
+    coordinator: SaxPowerCoordinator, register: int, reject_zero: bool
+) -> None:
+    """REQ-BRIDGE-CHARGE: only a failed zero requires a mode reset and retry."""
+    await _start_measured_tariff_charge(coordinator, NOW)
+    await coordinator._async_cancel_sun_charge_task()
+    deadline = NOW + timedelta(minutes=30)
+    clock = deadline - timedelta(seconds=1)
+    coordinator.data = _data(clock, soc=20, observation=False) | {
+        "storage_power_active": 0
+    }
+    coordinator._high_data = dict(coordinator.data)
+
+    async def late_ack(address: int, value: int) -> None:
+        nonlocal clock
+        if reject_zero and address == REG_SUN_IC_POWER_SETPOINT_PCT and value == 0:
+            raise HomeAssistantError("0 W abgelehnt")
+        if address == register:
+            clock = deadline
+
+    coordinator.async_write_extended_register = AsyncMock(side_effect=late_ack)
+    with (
+        patch(_CLOCK, return_value=100),
+        patch(
+            "custom_components.sax_power.coordinator.dt_util.now",
+            side_effect=lambda: clock,
+        ),
+        patch(
+            "custom_components.sax_power.coordinator.dt_util.utcnow",
+            side_effect=lambda: clock,
+        ),
+    ):
+        async with coordinator._charge_control_lock:
+            with pytest.raises(HomeAssistantError):
+                await coordinator.async_start_sun_charge(MIN_SETPOINT_POWER)
+            assert coordinator._timed_discharge_is_active(clock)
+            assert not coordinator._timed_charge_active
+            assert coordinator._sun_charge_timed_discharge is not reject_zero
+            calls = [
+                call.args
+                for call in coordinator.async_write_extended_register.await_args_list
+            ]
+            expected = [(REG_SUN_IC_CONTROL_MODE, SUN_IC_CONTROL_MODE_SETPOINT)]
+            if register == REG_SUN_IC_POWER_SETPOINT_PCT:
+                expected.append((REG_SUN_IC_POWER_SETPOINT_PCT, to_unsigned16(-10000)))
+            expected.append((REG_SUN_IC_POWER_SETPOINT_PCT, 0))
+            if reject_zero:
+                expected.append(
+                    (REG_SUN_IC_CONTROL_MODE, SUN_IC_CONTROL_MODE_SMARTMETER)
+                )
+            assert calls == expected
+        if reject_zero:
+            coordinator.async_write_extended_register.side_effect = None
+            await _evaluate(coordinator, clock, coordinator.data)
+        else:
+            worker = coordinator._month_control_task
+            assert worker is not None
+            await worker
+
+    assert not coordinator._timed_charge_active
+    assert coordinator._sun_charge_timed_discharge
+    assert coordinator._sun_charge_power == 0
+    assert coordinator.sun_charge_active
+    coordinator.async_write_extended_register.assert_awaited_with(
+        REG_SUN_IC_POWER_SETPOINT_PCT, 0
+    )
+
+
+async def test_bridge_hold_survives_restart_but_not_method_change(
+    coordinator: SaxPowerCoordinator,
+) -> None:
+    """REQ-BRIDGE-CHARGE: preserve the tariff proof independently of the plan."""
+    await _start_measured_tariff_charge(coordinator, NOW)
+    await coordinator.async_shutdown()
+    restored = SaxPowerCoordinator(
+        coordinator.hass,
+        MagicMock(),
+        64,
+        100,
+        10,
+        coordinator.entry_id,
+        options=dict(coordinator.options),
+    )
+    restored.async_write_extended_register = AsyncMock()
+    restored._timed_charge_enabled = True
+    restored._timed_charge_min_soc = 15
+    now = NOW.replace(hour=3)
+    try:
+        with patch(
+            "custom_components.sax_power.coordinator.dt_util.utcnow", return_value=now
+        ):
+            await restored.async_load_timed_discharge_state()
+        await _evaluate(
+            restored,
+            now,
+            _data(now, soc=20, observation=False)
+            | {"smartmeter_power": -500, "storage_power_active": 0},
+        )
+        assert restored._bridge_session.plan is None
+        assert restored._sun_charge_timed_discharge
+        assert restored._sun_charge_power == -500
+        restored.options[CONF_BRIDGE_CHARGE_ENABLED] = False
+        await _evaluate(restored, now, _data(now, soc=20, observation=False))
+        assert restored._timed_discharge_state is None
+        assert not restored.sun_charge_active
+        assert await restored._timed_discharge_store.async_load() is None
+    finally:
+        await restored.async_shutdown()
 
 
 async def test_basic_soc_rounding_does_not_replace_precise_plan_target(

@@ -528,6 +528,14 @@ Fenster, wird keine teurere Zeit gewählt. Reicht die
 Ladung nicht aus, zeigt die Karte die erwartete Lücke. **Ladung läuft**
 erscheint erst, wenn der Speicher tatsächlich lädt.
 
+Nach gemessener Netzladung bleibt die Entladung bis zum Ende des
+Niedrigtarifs gesperrt. Erreicht der Speicher sein berechnetes Ziel
+zum Beispiel um 01:15 Uhr und endet der Niedrigtarif um 05:00 Uhr,
+deckt das Netz bis 05:00 Uhr den verbleibenden Hausverbrauch.
+Überschüssiger Solarstrom kann den Speicher weiter bis zur
+**Gesamtgrenze** laden. Schaltest du die Netzautomatik aus, endet die
+Entladesperre vorzeitig.
+
 [Ladeplan auf dem Smartphone ansehen](docs/images/vue-laden-mobile-dark-en.png)
 
 ### Verbrauchsprognose

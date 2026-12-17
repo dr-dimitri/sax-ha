@@ -400,10 +400,14 @@ requirement_bridge_charge:
     Messwerten und dem Bewertungszeitpunkt nachbewertet; eine historische
     Fehlmenge wird nicht erfunden. Ein bewertetes Ergebnis bleibt bis zur
     zulässigen Neuplanung oder Konfigurationsänderung erhalten.
-    Anschließend darf der Speicher wieder normal entladen. Die klassische
-    fenstergebundene Entladesperre nach zeitgesteuerter Netzladung wird in
-    dieser Betriebsart nicht aufgebaut. Eine Neuplanung erfordert mindestens
-    eine Minute nach Ladeende und erneut gültige Verbrauchsmesswerte; dies
+    Sobald die Messungen die Netzladung gemäß REQ-TIMED-SOC-CHARGE
+    bestätigen, bleibt die Entladung auch bei einer Pause und nach
+    Auftragsende bis zum Ende des Niedertarifabschnitts gesperrt. Ladeziel,
+    Planende und PV-Start begrenzen die Netzladung unabhängig davon.
+    Der Nachweis gehört zur Ladeweise und zum konkreten Tarifabschnitt.
+    Er bleibt bei einem Neustart auch ohne gespeicherten Ladeplan gültig.
+    Eine Neuplanung erfordert mindestens eine Minute nach Ladeende
+    und erneut gültige Verbrauchsmesswerte; dies
     gilt auch, wenn der Auftrag während einer Datenlücke abläuft. Ein
     Auftrag wird nicht persistiert; nach einem Neustart werden neue
     Messungen benötigt. Konfigurationsänderungen verwerfen den gebundenen
@@ -492,7 +496,8 @@ requirement_bridge_charge:
     - "Kurze PV-/Messdatenlücken erhalten den gestarteten Plan und dessen Verbrauchsbasis als Pause. Nach Rückkehr gültiger Daten wird ohne neue Entlademinute weitergeladen, sofern Ziel, Ende und Konfiguration weiterhin gelten. Fehlende Daten vor dem Start geben keinen Auftrag frei."
     - "Fehlende PV-Prognosen stoppen Ladesollwerte auch ohne abgeschlossenen Poll sowie vor und nach beiden Gerätequittierungsphasen. Abgelaufene oder während der Pause entwertete Pläne werden nicht wieder aufgenommen."
     - "Ein während einer Datenlücke beendeter Auftrag meldet complete oder insufficient mit neu berechneter Fehlmenge, sobald frische SOC-/Kapazitätsdaten vorliegen. Bis dahin sind Fehlmenge und Bewertungszeitpunkt unbekannt. Abschluss, Unterbrechungsgrund und nachträgliche Bewertung bleiben getrennt erkennbar; der alte Plan startet nicht erneut."
-    - "Nach Auftragsende wird keine fenstergebundene Entladesperre aus dem klassischen zeitgesteuerten Laden aufgebaut."
+    - "Nach zwei bestätigenden Messungen bleibt die Entladung auch bei vorzeitigem Ladeende, Ladepause und verspäteten Geräteantworten bis zum Tarifende gesperrt. Das gilt auch im periodischen Schreiber. PV-Überschuss darf bis zur Gesamtgrenze laden. Ohne Nachweis entsteht keine Sperre."
+    - "Ein Neustart erhält die Sperre im selben Tarifabschnitt. Abschalten der Netzautomatik, Wechsel der Ladeweise oder des Tarifs verwerfen den Nachweis auch im Store."
     - "Bei Kalibrierungsfälligkeit gelten wirksame SOC-Obergrenzen von 100 %. Überbrückungsbedarf, Mindestlademenge und Tarifpreisfenster bestimmen den Auftrag bis PV-Start. Separates Netzladezeitfenster und Min-SOC werden nicht verwendet. Eine zusätzliche ungeplante Vollladung ist ausgeschlossen."
     - "Manuelle Ladung, PV-Überschuss und ungültige Messwerte dürfen keinen konkurrierenden Auftrag erzeugen."
     - "Neustart oder geänderte auftragsrelevante Konfiguration übernimmt keinen alten Auftrag ungeprüft."
@@ -1078,7 +1083,8 @@ requirement_time_of_use_charge_source:
     TIME_OF_USE-Modus unwirksam und nicht bearbeitbar. Alte fenstergebundene
     Laufzeitzustände ohne Tarifbindung werden auch bei gleichen Uhrzeiten
     verworfen; eine erneute Min.-SOC-Auswertung ist erforderlich. Gebundene
-    Zustände gelten nur für den identischen Tarif und absoluten Abschnitt.
+    Zustände gelten nur für dieselbe Ladeweise, den identischen Tarif
+    und denselben absoluten Abschnitt.
     Beim Rückwechsel auf andere Tarifarten werden die getrennten Zeiten
     erneut gegen die Ladepause geprüft; überlappende alte Netzladezeiten
     werden wie beim Neustart geleert. Der Writer beendet die Tarifladung
@@ -1398,7 +1404,8 @@ requirement_timed_soc_charge:
     Ein eigener, ausschließlich diesem Mechanismus zugeordneter Nachweis
     entsteht nach zwei frischen HIGH-Messungen mit Netzbezug > 50 W und
     Batterieleistung < -50 W, während ein erfolgreich gestarteter
-    zeitgesteuerter Netzladeauftrag den SunSpec-Writer besitzt. Beide
+    zeitgesteuerter Netzladeauftrag den SunSpec-Writer besitzt. Dies
+    gilt auch bei „Alle Niedrigtarife“ und „Bis zum Solarstrom“. Beide
     Messungen müssen nach dessen Start begonnen haben und Modus 1 melden.
     Ein quittierter Ladebefehl, ein aktiver Schalter, hoher SOC, reine
     PV-Ladung, bloßer Haus-Netzbezug, wiederverwendete Messwerte aus Settern

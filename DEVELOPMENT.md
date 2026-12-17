@@ -1384,10 +1384,10 @@ alle gleich günstigen Abschnitte sind erlaubt. Ungültige Tarifdaten ergeben
 keine Freigabe und keinen Rückfall auf `timed_charge_start`/`timed_charge_end`.
 `application/tariff_charge.py::tariff_charge_state` adaptiert
 `domain/tariff.py::low_tariff_window` zu einem `TimedChargeState` für die
-feste SOC-Ladung. Ist der Folgemonat deaktiviert, begrenzt der Adapter den
-Abschnitt am lokalen Monatswechsel. Die persistierte `source` bindet
+tarifgebundenen Ladeweisen. Ist der Folgemonat deaktiviert, begrenzt der
+Adapter den Abschnitt am lokalen Monatswechsel. Die persistierte `source` bindet
 Ladehysterese und Entladesperre über eine SHA256-Identität des vollständigen
-Tarifs und des absoluten Abschnitts an genau diesen Tarifstand und Zeitraum.
+Tarifs, der Ladeweise und des absoluten Abschnitts an genau diese Auswahl.
 Laufzeitzustände ohne `source` werden beim Wechsel zu `TIME_OF_USE` verworfen,
 auch bei zufällig gleichen Uhrzeiten; eine erneute Min.-SOC-Auswertung ist
 erforderlich. Neue Zustände dürfen nur bei exakt passender Identität gelten.
@@ -1490,9 +1490,17 @@ Es gibt keine Auftragspersistenz und keine Wiederaufnahme
 ohne neue Messungen nach einem Neustart.
 
 Der Coordinator bleibt alleiniger Besitzer des vorhandenen SunSpec-Schreibpfads.
-Die bisherige fenstergebundene Entladesperre aus `timed_discharge` wird in dieser
-Betriebsart nicht aufgebaut: Nach dem begrenzten Laden wird normale Entladung
-wieder möglich. Die bestehenden Schutz- und Prioritätsregeln für manuelle
+Zwei frische HIGH-Messungen bestätigen die Netzladung nach
+`REQ-TIMED-SOC-CHARGE`. Die Entladesperre in `timed_discharge` läuft bis zum
+Ende des zusammenhängenden Niedertarifs. Diese Frist bleibt unabhängig vom
+berechneten Ladeende und dem PV-Start. Endet oder pausiert der Auftrag vor
+dem nächsten Poll, wechselt der periodische Schreiber direkt auf 0 W im
+Sollwertmodus. Endet die Ladefreigabe während einer Gerätebestätigung,
+nimmt der Schreiber den Sollwert im bereits bestätigten Modus 1 auf 0 W
+zurück. Scheitert das, greift die Rücksetzung auf Modus 0. Die folgenden
+Zyklen berücksichtigen wieder PV-Überschuss.
+Ein Neustart übernimmt nur die zur aktuellen Ladeweise und Tarifphase
+passende Sperre. Die bestehenden Schutz- und Prioritätsregeln für manuelle
 Ladung, PV-Überschuss und Max-SOC gelten weiterhin. Bei fälliger Zellkalibrierung
 steigen `effective_max_soc` und `effective_timed_charge_max_soc` auf 100 %;
 dies erweitert die Obergrenzen der Verbrauchsplanung. Bedarf, Mindestmenge,
@@ -2095,8 +2103,8 @@ Reihenfolge/Priorität in `_async_enforce_grid_charge`:
    Dieser Haltezustand greift vor der netzdienlichen Regelung; er ist bei
    aktiviertem preisoptimiertem Laden immer inaktiv und wird verworfen.
    Bei aktivierter Verbrauchsplanung (`REQ-BRIDGE-CHARGE`) ersetzt deren
-   begrenzter Auftrag die feste Startschwellenentscheidung. Nach diesem Auftrag
-   wird keine fenstergebundene Entladesperre gehalten. Bei Kalibrierungsfälligkeit
+   begrenzter Auftrag die feste Startschwellenentscheidung. Die Entladesperre
+   folgt auch hier dem Tarifende. Bei Kalibrierungsfälligkeit
    steigt nur die wirksame SOC-Obergrenze auf 100 %; die Bedarfsentscheidung
    erhält keinen Rückfall auf Startschwelle oder separates Netzladezeitfenster.
 3. **Sonst, falls netzdienliches Laden aktiviert + im eigenen Zeitfenster +

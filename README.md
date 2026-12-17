@@ -191,8 +191,25 @@ Summen, den genauen Weg des Stroms kann man daraus nicht ablesen.
 Der **Hausverbrauch** umfasst alle Verbraucher außerhalb der erfassten
 Wallboxen. Ohne PV-Anlage genügen die Werte des Speichers und des Netzes.
 Hast du eine PV-Anlage ohne passenden Sensor, wähle **PV ohne
-Leistungsmessung**. Dann bleibt der Hausverbrauch offen. Auch bei fehlenden
-oder widersprüchlichen Messwerten erscheinen keine berechneten Flüsse.
+Leistungsmessung**. Dann bleibt der Hausverbrauch offen. Fehlt eine
+benötigte Messung, zeigt die Übersicht weiterhin die bekannten Werte.
+
+**Was passiert, wenn die Leistungen nicht zusammenpassen?** Die Übersicht
+verwendet die Netz- und Speicherwerte des SAX als feste Referenz. Fehlen in
+der Rechnung **100 W oder weniger**, bleiben alle Messwerte und die
+berechenbaren Energieflüsse sichtbar. Der Hausverbrauch steht dann bei 0 W.
+
+Fehlen mehr als 100 W, zeigt die Übersicht einen Hinweis. Kann nur ein
+einzelner Sensor die Abweichung erklären, blendet sie seinen Wert aus.
+Bei mehreren möglichen Ursachen bleiben alle Messwerte sichtbar. Das gilt
+zum Beispiel, wenn der PV-Sensor zu wenig Erzeugung oder die Wallbox zu
+viel Verbrauch melden könnte. Dann siehst du **Ursache unklar**.
+
+Ein grauer Pfeil mit **?** zeigt, welcher Anteil der Speicherladung oder
+Einspeisung keiner Quelle zugeordnet werden kann. **Haus + Auto** zeigt
+den gemeinsamen Verbrauch, wenn sich die ausgeblendete Wallbox nicht
+getrennt beziffern lässt. Ist der Verbrauch unbekannt, steht dort ein Strich.
+Sobald die Werte wieder zusammenpassen, verschwindet die Warnung.
 
 | Beispiel | Leistung und Richtung |
 | --- | --- |

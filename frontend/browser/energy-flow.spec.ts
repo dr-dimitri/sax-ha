@@ -73,13 +73,37 @@ for (const expanded of [true, false]) {
       ).toBeGreaterThanOrEqual(width > 390 ? 40 : 36);
       await expect(panel.locator(".energy-note")).toBeHidden();
       const initial = await overviewLayout(panel);
+      const notice = panel.locator(".energy-note");
       if (expanded) {
         await readings(panel, { solar_east: "1400", garage: "1.1" });
-        await expect(panel.locator(".energy-note")).toContainText(
+        await expect(notice).toContainText(
           /Rechnerische Verteilung|Estimated distribution/,
         );
         expect(await overviewLayout(panel)).toEqual(initial);
+        await readings(panel, { garage: "2.43" });
+        await expect(panel.locator(".energy-home")).toContainText("0 W");
+        await expect(notice).not.toContainText("100 W");
+        await readings(panel, { garage: "2.44" });
+        await expect(notice).toContainText(/Ursache unklar|Cause unclear/);
+        await expect(notice).toContainText(/Wege geschätzt|Estimated flows/);
+        await expect(panel.locator(".energy-pv")).toContainText(/1[,.]40 kW/);
+        await expect(panel.locator(".energy-ev")).toContainText(/2[,.]44 kW/);
+        await expect(panel.locator("[data-flow='pv-battery']")).toHaveCount(1);
+        await expect(panel.locator("[data-flow='grid-ev']")).toHaveCount(1);
+      } else {
+        await readings(panel, { demo_smartmeter_power: "1600" });
+        await expect(
+          panel.locator("[data-flow='unknown-battery']"),
+        ).toHaveCount(1);
+        await expect(panel.locator("[data-flow='grid-battery']")).toHaveCount(
+          1,
+        );
       }
+      await expect(notice).toHaveAttribute("role", "status");
+      await expect(notice).toContainText("100 W");
+      await expect(panel.locator(".energy-home")).toContainText("–");
+      await expect(power).toContainText(/1[,.]82 kW/);
+      expect(await overviewLayout(panel)).toEqual(initial);
       await readings(panel, {
         demo_charge_power: "0",
         demo_smartmeter_power: "0",
@@ -87,6 +111,7 @@ for (const expanded of [true, false]) {
         garage: "0",
       });
       await expect(panel.locator(".energy-route")).toHaveCount(0);
+      await expect(notice).toBeHidden();
       await expect(panel.locator(".energy-home")).toContainText("0 W");
       await expect(power).toContainText("0 W");
       expect(await overviewLayout(panel)).toEqual(initial);
@@ -120,6 +145,73 @@ for (const expanded of [true, false]) {
     await expect(page.locator("#actions")).toHaveText("Keine Aktion");
   });
 }
+
+test("isolated readings disappear and return without hiding SAX flows", async ({
+  page,
+}, info) => {
+  await page.goto("/sax-power-vue/allgemein?no-pv");
+  if (info.project.name.endsWith("en")) {
+    await page.locator("#language").click();
+    await page.locator("#theme").click();
+  }
+  const panel = page.locator("sax-power-vue-panel");
+  const note = panel.locator(".energy-note");
+  const home = panel.locator(".energy-home");
+  const ev = panel.locator(".energy-ev");
+  const pv = panel.locator(".energy-pv");
+  await panel.locator(".energy-edit").click();
+  await panel.locator(".energy-add-box").click();
+  await panel.locator("[name=wallbox_0]").selectOption("sensor.garage");
+  await panel.locator(".energy-save").click();
+  await expect(ev).toContainText("–");
+  await expect(note).toContainText(/Wallbox ausgeblendet|Charger hidden/);
+  await expect(note).toContainText("100 W");
+  await expect(home).toContainText(/Haus \+ Auto|Home \+ EV/);
+  await expect(home).toContainText("930 W");
+  await expect(panel.locator("[data-flow='grid-ev']")).toHaveCount(0);
+  await expect(panel.locator("[data-flow='grid-battery']")).toHaveCount(1);
+  const initial = await overviewLayout(panel);
+  await readings(panel, { garage: "1.03" });
+  await expect(ev).toContainText(/1[,.]03 kW/);
+  await expect(home).toContainText("0 W");
+  await expect(note).toBeHidden();
+  await expect(panel.locator("[data-flow='grid-ev']")).toHaveCount(1);
+  expect(await overviewLayout(panel)).toEqual(initial);
+
+  await panel.locator(".energy-edit").click();
+  await panel.locator("[name=pv_mode]").selectOption("meter");
+  await panel.locator("[name=pv_0]").selectOption("sensor.solar_east");
+  await panel.locator(".energy-save").click();
+  await expect(pv).toContainText(/2[,.]12 kW/);
+  const withPv = await overviewLayout(panel);
+  await readings(panel, { solar_east: "500", demo_smartmeter_power: "1000" });
+  await expect(note).toContainText(/PV-Wert ausgeblendet|Solar reading hidden/);
+  await expect(pv).toContainText("–");
+  await expect(ev).toContainText(/1[,.]03 kW/);
+  await expect(home).toContainText("–");
+  await expect(panel.locator(".energy-grid")).toContainText(/1[,.]00 kW/);
+  await expect(panel.locator("[data-flow='grid-battery']")).toHaveCount(1);
+  const description = panel.locator(".energy-flow .energy-description");
+  await expect(description).toContainText(/Quelle unbekannt|Unknown source/);
+  await expect(description).toContainText("820 W");
+  await expect(description).not.toContainText("500 W");
+  expect(await overviewLayout(panel)).toEqual(withPv);
+  await readings(panel, { demo_smartmeter_power: "-200" });
+  await expect(panel.locator("[data-flow='unknown-grid'] text")).toHaveText(
+    "?",
+  );
+  await expect(panel.locator("[data-flow='unknown-battery'] text")).toHaveText(
+    "?",
+  );
+  await expect(panel.locator("[data-flow^='pv-']")).toHaveCount(0);
+  await readings(panel, { solar_east: "2000", demo_smartmeter_power: "1000" });
+  await expect(pv).toContainText(/2[,.]00 kW/);
+  await expect(home).toContainText("150 W");
+  await expect(note).not.toContainText("100 W");
+  await expect(panel.locator(".energy-route--unknown")).toHaveCount(0);
+  expect(await overviewLayout(panel)).toEqual(withPv);
+  await expect(page.locator("#actions")).toContainText("2: energy_flow");
+});
 
 test("the shortcut shows the same demand and HA solar time as the consumption page", async ({
   page,

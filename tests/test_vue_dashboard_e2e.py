@@ -299,10 +299,11 @@ async def test_consumption_from_existing_polls_survives_reload(
     )
     entry.add_to_hass(hass)
     file = tmp_path / "device.sqlite"
-    client = await hass_ws_client(hass)
+    client: MockHAClientWebSocket | None = None
     now = datetime(2026, 11, 15, 6, 30, tzinfo=dt_util.DEFAULT_TIME_ZONE)
 
     async def request(request_id: int, **params: Any) -> dict[str, Any]:
+        assert client is not None
         action = "change" if params else "get"
         await client.send_json(
             {
@@ -325,6 +326,9 @@ async def test_consumption_from_existing_polls_survives_reload(
         ):
             assert await hass.config_entries.async_setup(entry.entry_id)
             await hass.async_block_till_done()
+            # REQ-CONSUMPTION-HISTORY: Der Testclient kann den HTTP-Router
+            # sperren. Zuerst muss HA die Dashboard-Routen registrieren.
+            client = await hass_ws_client(hass)
             coordinator = hass.data[DOMAIN][entry.entry_id][DATA_COORDINATOR]
             assert not coordinator._timed_charge_enabled
             with (
@@ -366,7 +370,8 @@ async def test_consumption_from_existing_polls_survives_reload(
             await hass.async_block_till_done()
             assert not file.exists()
     finally:
-        await client.close()
+        if client is not None:
+            await client.close()
         if hass.config_entries.async_get_entry(entry.entry_id):
             await hass.config_entries.async_unload(entry.entry_id)
         await server.shutdown()

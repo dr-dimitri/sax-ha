@@ -157,6 +157,10 @@ def test_current_energy_verdict_uses_current_soc_and_pv_horizon(
         {"average_discharge_w": float("nan")},
         {"until_pv_seconds": -1},
         {"until_pv_seconds": float("inf")},
+        {"hold_seconds": -1},
+        {"hold_seconds": float("nan")},
+        {"hold_seconds": True},
+        {"hold_seconds": None},
     ],
 )
 def test_missing_current_energy_basis_keeps_the_verdict_unknown(

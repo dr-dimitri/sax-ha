@@ -150,6 +150,11 @@ aus `discharge_at` des Plans. Sonst erscheint die aktuelle Entladeprognose aus
 Sie setzt keine eingeschaltete Ladeautomatik voraus und bezeichnet die untere
 Ladegrenze. Fehlende Daten führen zu keiner erfundenen Uhrzeit.
 
+Nach bestätigter Entladesperre können sich Ziel, Lademenge und Ladeende
+verringern. Die [Sitzungstests](../tests/test_bridge_session.py) prüfen
+Mindestmenge und Puffer, die [Coordinator-Tests](../tests/test_bridge_coordinator.py)
+prüfen den Übergang nach zwei Messungen und die Anzeige nach Ladeende.
+
 ## Verbrauchsprognose
 
 [`ConsumptionView.vue`](../frontend/src/views/ConsumptionView.vue), Pfad
@@ -466,8 +471,8 @@ verwenden 5,3 kWh Kapazität, 50 % Ladestand, 0 % Mindestladestand und Puffer,
 80 % Ladegrenze, 3 kW maximale Ladeleistung und 1 kWh Mindestlademenge.
 Der Niedertarif gilt von 00:00 bis 06:00 Uhr, die PV deckt den Bedarf laut
 Prognose ab 07:00 Uhr. Nur die mittlere Entladeleistung der letzten 15 Minuten
-wechselt zwischen 530 W und 265 W. Die Vorschau zeigt die Ergebnisse im
-simulierten Home Assistant.
+wechselt zwischen 530 W und 265 W. Die Vorschau zeigt die ersten Pläne vor
+der Bestätigung der Netzladung im simulierten Home Assistant.
 
 | Ansicht | Desktop, Deutsch, hell | Smartphone, Englisch, dunkel |
 | --- | --- | --- |

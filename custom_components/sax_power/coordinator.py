@@ -1069,12 +1069,15 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             pv_start = self._pv_bridge_forecast.pv_start(now, average)
             if pv_start is None:
                 return
+            hold = self._timed_discharge_state
+            discharge_start = max(now, hold.expires_at) if hold else now
             status = assess_charge_demand(
                 capacity_wh=measurements.get("battery_capacity"),
                 soc=measurements.get("battery_soc"),
                 min_soc=measurements.get("battery_soc_min"),
                 average_discharge_w=average,
                 until_pv_seconds=(pv_start - now).total_seconds(),
+                hold_seconds=(discharge_start - now).total_seconds(),
                 soc_buffer=self.bridge_charge_soc_buffer,
             )
             if status != "unknown":
@@ -1089,7 +1092,7 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if seconds is None:
                     return
                 try:
-                    forecast_at = now + timedelta(seconds=seconds)
+                    forecast_at = discharge_start + timedelta(seconds=seconds)
                 except OverflowError:
                     return
                 attributes["post_charge_status"] = status
@@ -1401,6 +1404,10 @@ class SaxPowerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return None
         if not self._timed_charge_enabled or self._price_charge_enabled:
             return False
+        # REQ-BRIDGE-CHARGE: only measured protection survives beyond the
+        # charge. The allowed tariff window alone is not proof.
+        proof = self._timed_discharge_state
+        session.discharge_hold_until = proof.expires_at if proof else None
         tariff = self.tariff_provider.config
         max_soc = self.effective_timed_charge_max_soc
         measurements_fresh = self._timed_discharge_measurements_fresh()

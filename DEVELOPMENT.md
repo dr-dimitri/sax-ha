@@ -1355,6 +1355,10 @@ Ladeziel und freier Platz verwenden den tatsächlichen SOC. Die Entladeprognose
 zeigt weiter den Zeitpunkt der physischen Geräteuntergrenze. Während Netzladung wird
 Hausverbrauch aus dem Netz gedeckt. Die Berechnung berücksichtigt den
 Energiezuwachs im Speicher und die in dieser Zeit vermiedene Entladung.
+Bei einer bereits bestätigten Sperre beginnt die Entnahme frühestens mit
+`discharge_hold_until`. Wartedauer, freier Platz und Verbrauch während der
+Ladung verwenden denselben Verlauf. Die Überlappung von Ladung und Sperre
+zählt nur einmal.
 `domain/charge_curve.py` interpoliert die abgelesenen SOC-Zeit-Paare
 der maximalen Netzladung. Für jeden durchlaufenen Abschnitt gilt zusätzlich
 die Leistungsgrenze des Geräts. Da sich der Speicher bis zum Ladestart
@@ -1512,7 +1516,20 @@ Der Coordinator bleibt alleiniger Besitzer des vorhandenen SunSpec-Schreibpfads.
 Zwei frische HIGH-Messungen bestätigen die Netzladung nach
 `REQ-TIMED-SOC-CHARGE`. Die Entladesperre in `timed_discharge` läuft bis zum
 Ende des zusammenhängenden Niedertarifs. Diese Frist bleibt unabhängig vom
-berechneten Ladeende und dem PV-Start. Endet oder pausiert der Auftrag vor
+berechneten Ladeende und dem PV-Start.
+
+Die Session übernimmt die bestätigte Frist aus `_timed_discharge_state`.
+Reicht sie über das geplante Ladeende hinaus, begrenzt
+`BridgeChargePlan.limit_to_demand` den laufenden Auftrag auf den Verbrauch
+zwischen Sperrende und gebundenem PV-Start zuzüglich der Reserve.
+Die Mindestmenge bezieht sich weiterhin auf den ursprünglichen Ladestart.
+Die Ladekurve bestimmt das verkürzte Ende ab demselben Start-SOC.
+Ladeziel und Ende können nur sinken. Die ursprüngliche Frist für das
+Mindestziel bleibt erhalten. Bei der Abschlussbewertung zählt nur der
+Verbrauch ab dem späteren Zeitpunkt von Messung und Sperrende. Das gilt
+auch bei nachgeholter Bewertung und für anteilige Viertelstunden.
+
+Endet oder pausiert der Auftrag vor
 dem nächsten Poll, wechselt der periodische Schreiber direkt auf 0 W im
 Sollwertmodus. Endet die Ladefreigabe während einer Gerätebestätigung,
 nimmt der Schreiber den Sollwert im bereits bestätigten Modus 1 auf 0 W

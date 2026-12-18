@@ -28,15 +28,22 @@ Ab 7 Uhr deckt die Solaranlage laut Prognose den Bedarf des Hauses.
 
 **Bei durchschnittlich 530 W** braucht das Haus in diesen neun Stunden
 **4,77 kWh**. Der Vorrat reicht bis 3 Uhr. Mit der Regel
-[Bis zum Solarstrom](#bis-zum-solarstrom) plant die Automatik deshalb
+[Bis zum Solarstrom](#bis-zum-solarstrom) plant die Automatik zunächst
 von **02:50 bis 03:45 Uhr** eine Netzladung von **1,63 kWh** zum günstigen Tarif.
 
-Bis zum Ladestart ist der Speicher fast leer. Während er lädt, versorgt das
-Netz auch das Haus. So reichen laut Plan schon **32,4 % Ladestand** am
-Ende der Netzladung bis zum Morgen. Bis zur Ladegrenze von 80 % bleibt
-Platz für Solarstrom.
+Bis zum Ladestart ist der Speicher fast leer. Der erste Plan rechnet mit
+**32,4 % Ladestand** am Ladeende. Während der Ladung versorgt das Netz
+auch das Haus.
 
 ![Ladeplan mit 1,63 kWh Netzladung, 32,4 % Ladeziel und erwartetem Solarstart um 07:00 Uhr](docs/images/vue-laden-desktop-light-de.png)
+
+**Was ändert die Entladesperre?** Sobald zwei Messungen die Netzladung
+bestätigen, versorgt das Netz das Haus bis 06:00 Uhr. Der Speicher muss
+dann nur die Stunde bis 07:00 Uhr überbrücken. Dafür braucht das Haus
+0,53 kWh. Mit der eingestellten Mindestlademenge von **1,00 kWh** und ohne
+zusätzlichen SOC-Puffer sinkt das Ladeziel auf **20,5 %**. Die Netzladung
+endet voraussichtlich schon um **03:25 Uhr**. So bleibt mehr Platz für
+Solarstrom.
 
 **Und bei halbem Verbrauch?** Mit 265 W reichen die 2,65 kWh bis 8 Uhr.
 Die Automatik lässt das günstige Zeitfenster aus.
@@ -566,9 +573,12 @@ Fenster, wird keine teurere Zeit gewählt. Reicht die
 Ladung nicht aus, zeigt die Karte die erwartete Lücke. **Ladung läuft**
 erscheint erst, wenn der Speicher tatsächlich lädt.
 
-Das berechnete Ladeende kann vor dem Tarifende liegen. Auch wenn der Plan
-neu berechnet wird, gilt die [Entladesperre bis zum ursprünglichen
-Tarifende](#entladesperre-nach-netzladung).
+Die Automatik berücksichtigt eine [bestätigte Entladesperre](#entladesperre-nach-netzladung)
+schon bei der Planung. Wird die Sperre erst während des Ladens bestätigt,
+können Ladeziel und Ladedauer sinken. Ohne Bestätigung bleibt der
+ursprüngliche Plan maßgeblich. Mindestlademenge, SOC-Puffer und Ladegrenzen
+gelten weiterhin. Die Entladesperre endet auch bei einer kürzeren Ladung
+zum ursprünglichen Tarifende.
 
 [Ladeplan auf dem Smartphone ansehen](docs/images/vue-laden-mobile-dark-en.png)
 

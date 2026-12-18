@@ -304,6 +304,11 @@ requirement_bridge_charge:
     im selben Fenster zulässig. Bei gemeldeten 0 % zählt die Fensteröffnung.
     Während Netzladung wird der Hausverbrauch direkt
     vom Netz gedeckt; dies verringert ebenfalls den Überbrückungsbedarf.
+    Eine bereits bestätigte Entladesperre nach REQ-TIMED-SOC-CHARGE
+    verschiebt den Beginn der Entnahme auf das Ende der Sperre. Der
+    Verbrauch während der Überschneidung von Netzladung und Sperre zählt
+    nur einmal als Netzversorgung. Ein mögliches Tarifende allein genügt
+    nicht als Nachweis.
     Ein Auftrag ist zusammenhängend und endet innerhalb eines erlaubten
     Intervalls spätestens zum PV-Start. Bei positivem gemeldetem SOC und gleicher Bedarfsdeckung haben
     Kandidaten mit der kürzesten Verspätung gegenüber dem Erreichen des
@@ -406,6 +411,17 @@ requirement_bridge_charge:
     Planende und PV-Start begrenzen die Netzladung unabhängig davon.
     Der Nachweis gilt bis zum ursprünglich festgestellten Tarifende.
     Er bleibt bei Neuplanung und Neustart auch ohne gespeicherten Ladeplan gültig.
+    Reicht eine neu bestätigte Sperre über das geplante Ladeende hinaus,
+    reduziert sich der Bedarf auf den Verbrauch vom Sperrende bis zum
+    gebundenen PV-Start zuzüglich der erforderlichen Reserve. Bei späterem
+    Sperrende entfällt der Verbrauchsanteil. Die Berechnung verwendet das
+    festgehaltene Profil zeitanteilig oder den festgehaltenen Durchschnitt.
+    Sie darf Ziel und Endzeit nur senken. Der neue Endzeitpunkt liegt
+    frühestens bei der Bestätigung der Sperre. Der ursprüngliche Ladestart,
+    das daran gebundene Mindestziel, der SOC-Puffer und die harte Frist
+    bleiben erhalten. Bei der Abschlussbewertung und einer Nachbewertung
+    zählt nur der Verbrauch ab dem späteren Zeitpunkt aus Messung und
+    Sperrende. Eine Sperre erteilt keine Ladefreigabe.
     Eine Neuplanung erfordert mindestens eine Minute nach Ladeende
     und erneut gültige Verbrauchsmesswerte; dies
     gilt auch, wenn der Auftrag während einer Datenlücke abläuft. Ein
@@ -457,7 +473,8 @@ requirement_bridge_charge:
     PV-Start wird der aktuelle Bedarf bewertet. Ohne diese Grundlage ist
     der Anzeigestatus unknown. Die historische Abschlussbewertung bleibt
     davon unberührt; neue physische Aufträge behalten ihre bestehende Sperre.
-    Die aktuelle Bedarfsbewertung berücksichtigt den SOC-Puffer. Der angezeigte
+    Die aktuelle Bedarfsbewertung berücksichtigt den SOC-Puffer und die
+    verbleibende bestätigte Entladesperre. Der angezeigte
     Entladezeitpunkt bezieht sich auf die Geräteuntergrenze.
     Bedarf und angezeigter Entladezeitpunkt verwenden dieselbe aktuelle
     HIGH-Kapazität, denselben SOC und Verbrauchsdurchschnitt. Ein früherer
@@ -497,6 +514,7 @@ requirement_bridge_charge:
     - "Fehlende PV-Prognosen stoppen Ladesollwerte auch ohne abgeschlossenen Poll sowie vor und nach beiden Gerätequittierungsphasen. Abgelaufene oder während der Pause entwertete Pläne werden nicht wieder aufgenommen."
     - "Ein während einer Datenlücke beendeter Auftrag meldet complete oder insufficient mit neu berechneter Fehlmenge, sobald frische SOC-/Kapazitätsdaten vorliegen. Bis dahin sind Fehlmenge und Bewertungszeitpunkt unbekannt. Abschluss, Unterbrechungsgrund und nachträgliche Bewertung bleiben getrennt erkennbar; der alte Plan startet nicht erneut."
     - "Nach zwei bestätigenden Messungen bleibt die Entladung auch bei vorzeitigem Ladeende, Ladepause und verspäteten Geräteantworten bis zum Tarifende gesperrt. Das gilt auch im periodischen Schreiber. PV-Überschuss darf bis zur Gesamtgrenze laden. Ohne Nachweis entsteht keine Sperre."
+    - "Bei 10 kWh Kapazität, 25 % SOC um Mitternacht, 10 % Untergrenze, 500 W Verbrauch, Ladestart 02:50 Uhr, 2 kW Ladeleistung, 1 kWh Mindestmenge, Sperre bis 06:00 Uhr und PV-Start um 08:00 Uhr verkürzt die Bestätigung den Beispielplan von 2 kWh bis 03:50 Uhr auf 1 kWh bis 03:20 Uhr. Ohne Bestätigung bleibt der bisherige Plan bestehen."
     - "Neustart, Neuplanung, Abschalten der Netzautomatik und Wechsel der Ladeweise oder des Tarifs erhalten die Sperre samt ursprünglicher Frist im Store."
     - "Bei Kalibrierungsfälligkeit gelten wirksame SOC-Obergrenzen von 100 %. Überbrückungsbedarf, Mindestlademenge und Tarifpreisfenster bestimmen den Auftrag bis PV-Start. Separates Netzladezeitfenster und Min-SOC werden nicht verwendet. Eine zusätzliche ungeplante Vollladung ist ausgeschlossen."
     - "Manuelle Ladung, PV-Überschuss und ungültige Messwerte dürfen keinen konkurrierenden Auftrag erzeugen."

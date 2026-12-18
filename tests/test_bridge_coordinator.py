@@ -624,6 +624,7 @@ async def _start_measured_tariff_charge(
     )
     await _evaluate(coordinator, start, _data(start) | battery)
     assert coordinator._timed_charge_active
+    initial_plan = coordinator._bridge_session.plan
     for seconds in (2, 4):
         now = start + timedelta(seconds=seconds)
         coordinator._high_sample_revision += 1
@@ -640,6 +641,47 @@ async def _start_measured_tariff_charge(
                 "smartmeter_power": 2500,
             },
         )
+        if seconds == 2:
+            assert coordinator._timed_discharge_state is None
+            assert coordinator._bridge_session.plan == initial_plan
+
+
+async def test_only_measured_grid_charge_shortens_bridge_until_solar(
+    coordinator: SaxPowerCoordinator,
+) -> None:
+    """Two fresh HIGH samples bind the charge to the actual hold expiry."""
+    coordinator._pv_bridge_forecast.pv_start.return_value = NOW + timedelta(hours=8)
+    await _start_measured_tariff_charge(coordinator, NOW)
+    plan = coordinator._bridge_session.plan
+    assert plan is not None
+    # 1 kW from 06:00 to 08:00, with no energy above the floor at midnight.
+    assert plan.charge_energy_wh == pytest.approx(2000)
+    assert plan.target_soc == pytest.approx(30)
+    assert coordinator._bridge_charge_deadline == NOW + timedelta(hours=1)
+    attributes = coordinator.data["bridge_charge_plan_attributes"]
+    assert attributes["charge_energy_kwh"] == pytest.approx(2)
+    assert attributes["charging_target_soc"] == pytest.approx(30)
+    end = NOW + timedelta(hours=1)
+    await _evaluate(coordinator, end, _data(end, soc=30, observation=False))
+    assert not coordinator._timed_charge_active
+    assert coordinator._sun_charge_timed_discharge
+    assert coordinator._timed_discharge_state.expires_at == NOW + timedelta(hours=6)
+    assert coordinator.data["bridge_charge_plan"] == "complete"
+    assert coordinator.data["bridge_charge_plan_attributes"]["shortfall_kwh"] == 0
+
+
+async def test_existing_hold_needs_no_bridge_when_energy_covers_after_expiry(
+    coordinator: SaxPowerCoordinator,
+) -> None:
+    coordinator._timed_discharge_state = TimedDischargeState(
+        NOW + timedelta(minutes=45)
+    )
+    await _evaluate(coordinator, NOW, _data(NOW, soc=13))
+    assert coordinator.data["bridge_charge_plan"] == "not_needed"
+    assert not coordinator._timed_charge_active
+    coordinator.async_start_sun_charge.assert_awaited_once_with(
+        0, timed_discharge_hold=True, data=coordinator.data
+    )
 
 
 @pytest.mark.parametrize("method", ["fixed", "all_low_tariffs", "bridge"])
@@ -1723,6 +1765,23 @@ async def test_progress_waits_for_both_physical_charge_acknowledgments(
         release.set()
         await asyncio.gather(task, return_exceptions=True)
         await coordinator._async_cancel_sun_charge_task()
+
+
+async def test_post_charge_forecast_defers_discharge_to_confirmed_expiry(
+    coordinator: SaxPowerCoordinator,
+) -> None:
+    coordinator._bridge_session.completed_at = NOW
+    coordinator._bridge_session.status = "complete"
+    expiry = NOW + timedelta(minutes=45)
+    coordinator._high_sample_time = 100
+    coordinator._timed_discharge_state = TimedDischargeState(expiry)
+    now = NOW + timedelta(minutes=2)
+    attributes = _publish_at(coordinator, now, _data(now, soc=13))
+    assert attributes["post_charge_status"] == "not_needed"
+    assert (
+        attributes["post_charge_forecast_attributes"]["discharge_at"]
+        == (expiry + timedelta(minutes=18)).isoformat()
+    )
 
 
 async def test_completed_charge_returns_to_current_status_without_old_eta(

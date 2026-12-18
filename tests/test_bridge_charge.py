@@ -15,6 +15,7 @@ from custom_components.sax_power.domain.bridge_charge import (
     plan_bridge_charge,
 )
 from custom_components.sax_power.domain.charge_curve import GridChargeCurve
+from custom_components.sax_power.domain.consumption import LoadProfile
 
 NOW = datetime(2026, 9, 13, tzinfo=UTC)
 
@@ -44,6 +45,40 @@ def _plan(**values: Any) -> BridgeChargePlan:
             | values
         )
     )
+
+
+def test_existing_hold_covers_demand_before_tariff_and_during_charge() -> None:
+    plan = _plan(
+        soc=10,
+        discharge_hold_until=_at(6),
+        windows=[_window(1, 2)],
+    )
+    assert plan.status == BridgeChargeStatus.PLANNED
+    assert plan.required_energy_wh == 1000
+    assert plan.charge_energy_wh == pytest.approx(1000)
+    assert plan.missing_energy_wh == 0
+    assert plan.target_soc == pytest.approx(20)
+    assert plan.latest_end == _at(2)
+
+
+def test_active_hold_can_avoid_a_new_charge_but_expired_hold_is_ignored() -> None:
+    assert _plan(discharge_hold_until=_at(6)).status == BridgeChargeStatus.NOT_NEEDED
+    assert _plan(discharge_hold_until=_at(-1)) == _plan()
+
+
+def test_existing_hold_splits_load_profile_at_actual_expiry() -> None:
+    expiry = _at(6, 7) + timedelta(seconds=30)
+    plan = _plan(
+        soc=10,
+        profile=LoadProfile(int(NOW.timestamp()), (500,) * 24 + (1000,) * 4 + (0,) * 4),
+        discharge_hold_until=expiry,
+        minimum_charge_energy_wh=0,
+    )
+    assert plan.status == BridgeChargeStatus.PLANNED
+    assert plan.required_energy_wh == 875
+    assert plan.charge_energy_wh == pytest.approx(875)
+    assert plan.target_soc == pytest.approx(18.75)
+    assert plan.end == NOW + timedelta(minutes=26, seconds=15)
 
 
 def test_charge_accounts_for_grid_supplied_consumption_during_charging() -> None:
@@ -584,7 +619,7 @@ def test_folded_local_interval_is_valid_even_with_equal_wall_clock_time() -> Non
     assert plan.end == start.astimezone(UTC) + timedelta(minutes=30)
 
 
-@pytest.mark.parametrize("key", ["now", "pv_start"])
+@pytest.mark.parametrize("key", ["now", "pv_start", "discharge_hold_until"])
 def test_naive_times_are_unavailable(key: str) -> None:
     plan = _plan(**{key: datetime(2026, 9, 13)})
     assert plan.status == BridgeChargeStatus.UNAVAILABLE
@@ -672,6 +707,7 @@ def test_invalid_window_inputs_are_unavailable(windows: Any) -> None:
 @pytest.mark.parametrize("soc", [10, 25, 95])
 @pytest.mark.parametrize("max_soc", [20, 80])
 @pytest.mark.parametrize(("soc_buffer", "minimum_wh"), [(0, 1000), (25, 0), (25, 500)])
+@pytest.mark.parametrize("held_hours", [0, 4.25])
 def test_charge_obeys_physical_energy_balance(
     discharge: float,
     power: float,
@@ -679,6 +715,7 @@ def test_charge_obeys_physical_energy_balance(
     max_soc: float,
     soc_buffer: int,
     minimum_wh: int,
+    held_hours: float,
 ) -> None:
     """Independently account for both gaps and battery energy after execution."""
     windows = [_window(0, 1, 0.1), _window(2, 6, 0.2), _window(7, 8, 0.3)]
@@ -690,6 +727,7 @@ def test_charge_obeys_physical_energy_balance(
         soc_buffer=soc_buffer,
         minimum_charge_energy_wh=minimum_wh,
         windows=windows,
+        discharge_hold_until=_at(held_hours) if held_hours else None,
     )
     if plan.start is None:
         assert plan.end is None and plan.charge_energy_wh == 0
@@ -700,9 +738,9 @@ def test_charge_obeys_physical_energy_balance(
     )
     assert NOW <= plan.start < plan.end <= _at(8)
     assert 10 <= plan.target_soc <= max_soc
-    before_hours = (plan.start - NOW).total_seconds() / 3600
+    before_hours = max(0.0, (plan.start - _at(held_hours)).total_seconds() / 3600)
     charging_hours = (plan.end - plan.start).total_seconds() / 3600
-    after_hours = (_at(8) - plan.end).total_seconds() / 3600
+    after_hours = (_at(8) - max(plan.end, _at(held_hours))).total_seconds() / 3600
     initial_energy = 100 * (soc - 10)
     gap_before = max(discharge * before_hours - initial_energy, 0)
     remaining_before = max(initial_energy - discharge * before_hours, 0)

@@ -9,6 +9,7 @@ import pytest
 
 from custom_components.sax_power.application.bridge_session import BridgeChargeSession
 from custom_components.sax_power.domain.bridge_charge import ChargeWindow
+from custom_components.sax_power.domain.consumption import LoadProfile
 
 NOW = datetime(2026, 9, 13, tzinfo=UTC)
 PV_START = NOW + timedelta(hours=8)
@@ -91,6 +92,111 @@ def test_future_plan_becomes_due_without_moving_start_with_each_poll() -> None:
     assert session.attributes["discharge_at"] == (NOW + timedelta(hours=3)).isoformat()
     assert session.attributes["charge_start"] == start.isoformat()
     assert session.attributes["pv_start"] == PV_START.isoformat()
+
+
+def test_confirmed_hold_shortens_only_the_frozen_charge() -> None:
+    """REQ-BRIDGE-CHARGE: from 06:00 to 08:00 only 1 kWh is needed."""
+    start = NOW + timedelta(hours=2, minutes=50)
+    session = _started(now=start, data={"battery_soc": 10 + 5 / 6})
+    original = session.plan
+    assert original is not None and original.end == start + timedelta(hours=1)
+    session.discharge_hold_until = NOW + timedelta(hours=6)
+    assert _prepare(
+        session,
+        now=start + timedelta(seconds=4),
+        pv_start=NOW + timedelta(hours=10),
+        observation={},
+        data={"battery_soc": 11},
+    )
+    plan = session.plan
+    assert plan is not None and plan.start == start
+    assert plan.end == start + timedelta(minutes=30)
+    assert plan.latest_end == original.latest_end
+    assert plan.minimum_target_soc == original.minimum_target_soc
+    assert plan.charge_energy_wh == pytest.approx(1000)
+    assert plan.target_soc == pytest.approx(20 + 5 / 6)
+    assert session.attributes["charge_end"] == plan.end.isoformat()
+    assert session.attributes["target_soc"] == plan.target_soc
+    assert session.attributes["charge_energy_kwh"] == pytest.approx(1)
+    assert _prepare(session, now=plan.end, data={"battery_soc": 20})
+    assert session.deadline_at(plan.end, BATTERY) == original.latest_end
+    assert not _prepare(
+        session, now=plan.end + timedelta(seconds=5), data={"battery_soc": 21}
+    )
+    assert session.status == "complete"
+    assert session.attributes["shortfall_kwh"] == 0
+
+
+def test_hold_integrates_only_remaining_profile_and_preserves_reserve() -> None:
+    profile = LoadProfile(int(NOW.timestamp()), (500,) * 24 + (1000,) * 4 + (0,) * 4)
+    session = _started(profile=profile, soc_buffer=15, minimum_charge_energy_wh=0)
+    session.discharge_hold_until = NOW + timedelta(hours=6, minutes=7, seconds=30)
+    assert _prepare(session, now=NOW + timedelta(seconds=4), observation={})
+    # 875 Wh after the hold plus 500 Wh to restore the frozen SOC buffer.
+    plan = session.plan
+    assert plan is not None and plan.end == NOW + timedelta(minutes=41.25)
+    assert plan.target_soc == pytest.approx(23.75)
+    assert plan.charge_energy_wh == pytest.approx(1375)
+    session.wait_for_data(plan.end, "measurements_missing")
+    assert session.status == "waiting_for_data"
+    session.wait_for_data(
+        plan.end + timedelta(seconds=10),
+        "pv_start_missing",
+        data=BATTERY | {"battery_soc": 22.75},
+    )
+    assert session.status == "insufficient"
+    assert session.attributes["shortfall_kwh"] == pytest.approx(0.1)
+
+
+def test_hold_past_solar_start_can_end_charge_without_minimum() -> None:
+    session = _started(minimum_charge_energy_wh=0)
+    session.discharge_hold_until = PV_START + timedelta(hours=1)
+    confirmed_at = NOW + timedelta(seconds=4)
+    assert not _prepare(session, now=confirmed_at)
+    assert session.status == "complete"
+    assert session.attributes["charge_end"] == confirmed_at.isoformat()
+    assert session.attributes["shortfall_kwh"] == 0
+
+
+def test_hold_within_planned_charge_does_not_count_twice() -> None:
+    session = _started()
+    original = session.plan
+    session.discharge_hold_until = NOW + timedelta(hours=1)
+    assert _prepare(session, now=NOW + timedelta(seconds=4))
+    assert session.plan == original
+
+
+def test_confirmed_hold_preserves_shortfall_at_capacity_limit() -> None:
+    session = _started(max_soc=20, data={"soc": 0})
+    session.discharge_hold_until = NOW + timedelta(hours=5)
+    assert _prepare(session, now=NOW + timedelta(seconds=4), observation={})
+    assert session.plan is not None
+    assert session.plan.target_soc == pytest.approx(20)
+    assert session.plan.end == NOW + timedelta(minutes=30)
+    assert session.attributes["shortfall_kwh"] == pytest.approx(0.5)
+    assert session.attributes["reason"] == "window_or_capacity_insufficient"
+    assert not _prepare(session, now=session.plan.end, data={"battery_soc": 20})
+    assert session.status == "insufficient"
+    assert session.attributes["shortfall_kwh"] == pytest.approx(0.5)
+
+
+def test_confirmed_hold_preserves_the_measured_charge_curve() -> None:
+    session = _started(
+        data={"battery_soc": 90, "ic_max_power_reference": 5000},
+        soc_buffer=90,
+        max_soc=100,
+        minimum_charge_energy_wh=0,
+    )
+    session.discharge_hold_until = NOW + timedelta(hours=7)
+    assert _prepare(
+        session,
+        now=NOW + timedelta(seconds=4),
+        data={"battery_soc": 90, "ic_max_power_reference": 5000},
+        observation={},
+    )
+    assert session.plan is not None
+    assert session.plan.target_soc == pytest.approx(95)
+    assert session.plan.end == NOW + timedelta(minutes=23)
 
 
 def test_active_charge_preserves_plan_across_forecast_reset() -> None:

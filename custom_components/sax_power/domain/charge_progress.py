@@ -81,6 +81,7 @@ def assess_charge_demand(
     average_discharge_w: object,
     until_pv_seconds: object,
     soc_buffer: float = 0,
+    hold_seconds: object = 0,
 ) -> str:
     """Compare current energy with fresh consumption until the current PV start."""
     capacity = _number(capacity_wh)
@@ -88,6 +89,7 @@ def assess_charge_demand(
     minimum = _number(min_soc)
     average = _number(average_discharge_w)
     horizon = _number(until_pv_seconds)
+    hold = _number(hold_seconds)
     buffer = _number(soc_buffer)
     if (
         capacity is None
@@ -101,10 +103,12 @@ def assess_charge_demand(
         or average <= 0
         or horizon is None
         or horizon <= 0
+        or hold is None
+        or hold < 0
     ):
         return "unknown"
     available = energy_above_buffer_wh(capacity, current_soc, minimum, buffer)
-    required = average * horizon / 3600
+    required = average * max(0.0, horizon - hold) / 3600
     if not math.isfinite(available) or not math.isfinite(required):
         return "unknown"
     return "needed" if required - available > 1 else "not_needed"

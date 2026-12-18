@@ -14,6 +14,7 @@ from ..domain.bridge_charge import (
     energy_above_buffer_wh,
     plan_bridge_charge,
 )
+from ..domain.charge_curve import GridChargeCurve
 from ..domain.consumption import LoadProfile
 from ..domain.discharge_forecast import MAX_OBSERVATION_MINUTES
 
@@ -44,6 +45,9 @@ class BridgeChargeSession:
         self._completion_pending = False
         self._pv_start: datetime | None = None
         self.profile: LoadProfile | None = None
+        # The coordinator owns this measured expiry independently of a plan.
+        self.discharge_hold_until: datetime | None = None
+        self._applied_hold_until: datetime | None = None
         self._fingerprint: object = None
         self._configuration: object = None
 
@@ -54,6 +58,7 @@ class BridgeChargeSession:
         self._completion_pending = False
         self._pv_start = None
         self.profile = None
+        self._applied_hold_until = None
         self.status = status
         self.attributes = {"reason": reason} if reason else {}
 
@@ -118,6 +123,60 @@ class BridgeChargeSession:
         """Honor the device policy even when Basic and SunSpec SOC differ."""
         self._finish_if_due(now, data, soc_limit_reached=True)
 
+    def _remaining_demand_wh(self, now: datetime) -> float:
+        """Use only the frozen demand after the confirmed discharge hold."""
+        assert self._pv_start is not None
+        start = now.astimezone(UTC)
+        if self.discharge_hold_until is not None:
+            start = max(start, self.discharge_hold_until.astimezone(UTC))
+        if self.profile is not None:
+            return self.profile.energy(start, self._pv_start)
+        hours = max(0.0, (self._pv_start - start).total_seconds()) / 3600
+        return self.attributes["average_discharge_w"] * hours
+
+    def _apply_confirmed_hold(self, now: datetime, data: Mapping[str, Any]) -> None:
+        """REQ-BRIDGE-CHARGE: a new proof can only lower a running target."""
+        plan = self.plan
+        until = self.discharge_hold_until
+        if (
+            not self.started
+            or plan is None
+            or plan.end is None
+            or now >= plan.end
+            or until is None
+            or until <= plan.end
+            or self._applied_hold_until == until
+        ):
+            return
+        self._applied_hold_until = until
+        self.plan = plan.limit_to_demand(
+            now=now,
+            demand_after_hold_wh=self._remaining_demand_wh(now),
+            floor_soc=max(data["battery_soc_min"], self.attributes["soc_buffer"]),
+            curve=GridChargeCurve(
+                data["battery_capacity"], data["ic_max_power_reference"]
+            ),
+        )
+        self._publish_target(self.plan)
+
+    def _publish_target(self, plan: BridgeChargePlan) -> None:
+        """Publish the same fields for the initial and the reduced target."""
+        self.attributes.update(
+            charge_end=plan.end.isoformat() if plan.end else None,
+            charge_energy_kwh=(
+                plan.charge_energy_wh / 1000
+                if plan.charge_energy_wh is not None
+                else None
+            ),
+            target_soc=plan.target_soc,
+            shortfall_kwh=(
+                plan.missing_energy_wh / 1000
+                if plan.missing_energy_wh is not None
+                else None
+            ),
+            reason=plan.reason,
+        )
+
     def _finish_if_due(
         self,
         now: datetime,
@@ -153,16 +212,10 @@ class BridgeChargeSession:
                 self.attributes.setdefault("data_gap_reason", "measurements_missing")
         if not self._completion_pending or not usable:
             return
-        assert data is not None and self._pv_start is not None
+        assert data is not None
         # The frozen plan's PV horizon also applies when the live forecast is
         # missing or has moved. Recovery uses its current measured energy.
-        need = (
-            self.profile.energy(now, self._pv_start)
-            if self.profile is not None
-            else self.attributes["average_discharge_w"]
-            * max(0.0, (self._pv_start - now).total_seconds())
-            / 3600
-        )
+        need = self._remaining_demand_wh(now)
         remaining = max(
             0.0,
             need
@@ -198,6 +251,7 @@ class BridgeChargeSession:
         if fingerprint != self._fingerprint:
             self.reset("waiting_for_data")
             self._fingerprint = fingerprint
+        self._apply_confirmed_hold(now, data)
         self._finish_if_due(now, data)
         if self.started and self.plan is not None:
             self.status = "charging"
@@ -234,7 +288,8 @@ class BridgeChargeSession:
             return False
         self.completed_at = None
         self._completion_pending = False
-        self._pv_start = pv_start
+        self._pv_start = pv_start.astimezone(UTC)
+        self._applied_hold_until = self.discharge_hold_until
         self.profile = profile
         # Both tariff modes use the displayed Basic SOC as the start signal.
         # SunSpec SOC retains its precision for energy and headroom.
@@ -253,6 +308,7 @@ class BridgeChargeSession:
             soc_buffer=soc_buffer,
             reported_soc=reported_soc,
             profile=profile,
+            discharge_hold_until=self.discharge_hold_until,
         )
         plan = self.plan
         self.status = (
@@ -260,27 +316,15 @@ class BridgeChargeSession:
         )
         self.attributes = {
             "soc_buffer": soc_buffer,
-            "charge_energy_kwh": (
-                plan.charge_energy_wh / 1000
-                if plan.charge_energy_wh is not None
-                else None
-            ),
             "observation_minutes": minutes,
             "average_discharge_w": average,
             "discharge_at": (
                 plan.discharge_until.isoformat() if plan.discharge_until else None
             ),
             "charge_start": plan.start.isoformat() if plan.start else None,
-            "charge_end": plan.end.isoformat() if plan.end else None,
             "pv_start": pv_start.isoformat(),
-            "target_soc": plan.target_soc,
-            "shortfall_kwh": (
-                plan.missing_energy_wh / 1000
-                if plan.missing_energy_wh is not None
-                else None
-            ),
-            "reason": plan.reason,
         }
+        self._publish_target(plan)
         if reported_soc == 0 and plan.start is not None:
             self.attributes["empty_battery_start"] = plan.start.isoformat()
         if profile is not None:

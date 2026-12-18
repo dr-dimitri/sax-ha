@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
@@ -60,6 +60,52 @@ class BridgeChargePlan:
     reason: str | None = None
     latest_end: datetime | None = None
     minimum_target_soc: float | None = None
+
+    def limit_to_demand(
+        self,
+        *,
+        now: datetime,
+        demand_after_hold_wh: float,
+        floor_soc: float,
+        curve: GridChargeCurve,
+    ) -> BridgeChargePlan:
+        """Shorten a started charge protected beyond its end (REQ-BRIDGE-CHARGE).
+
+        The grid supplies the house continuously through the confirmed hold.
+        Keep the original start, minimum gain and hard deadline. A later SOC
+        measurement must not move the starting point of the charge curve.
+        """
+        if (
+            self.start is None
+            or self.end is None
+            or self.target_soc is None
+            or self.charge_energy_wh is None
+        ):
+            return self
+        wh_per_percent = curve.capacity_wh / 100
+        start_soc = self.target_soc - self.charge_energy_wh / wh_per_percent
+        needed_soc = floor_soc + demand_after_hold_wh / wh_per_percent
+        target = min(
+            self.target_soc,
+            max(self.minimum_target_soc or start_soc, needed_soc),
+        )
+        missing = max(0.0, needed_soc - target) * wh_per_percent
+        complete = missing <= _ENERGY_EPSILON
+        duration = timedelta(seconds=curve.seconds_between(start_soc, target))
+        return replace(
+            self,
+            status=(
+                BridgeChargeStatus.PLANNED
+                if complete
+                else BridgeChargeStatus.INSUFFICIENT
+            ),
+            end=min(self.end, max(now, self.start + duration)),
+            target_soc=target,
+            required_energy_wh=max(0.0, needed_soc - start_soc) * wh_per_percent,
+            charge_energy_wh=(target - start_soc) * wh_per_percent,
+            missing_energy_wh=0.0 if complete else missing,
+            reason=None if complete else self.reason,
+        )
 
 
 def _finite(value: object) -> bool:
@@ -138,12 +184,17 @@ class _BridgeDemand:
     start_at_open: bool
     origin: float
     profile: LoadProfile | None
+    held_hours: float
 
     def consumed(self, hours: float) -> float:
+        # A hold already confirmed before planning can overlap both the wait
+        # and the charge. Never credit the overlap twice.
         if self.profile is None:
-            return self.discharge_w * hours
-        return self.profile.wh_at(self.origin + hours * 3600) - self.profile.wh_at(
-            self.origin
+            return self.discharge_w * max(0.0, hours - self.held_hours)
+        return max(
+            0.0,
+            self.profile.wh_at(self.origin + hours * 3600)
+            - self.profile.wh_at(self.origin + self.held_hours * 3600),
         )
 
     def _profile_block(
@@ -156,7 +207,6 @@ class _BridgeDemand:
         power: float,
     ) -> _ChargeBlock:
         """REQ-BRIDGE-CHARGE: integrate before, during and after the actual block."""
-        assert self.profile is not None
         minimum = min(headroom, self.minimum_wh)
 
         def covers(at: float) -> bool:
@@ -213,7 +263,10 @@ class _BridgeDemand:
                 at_open_wh = max(0.0, self.available_wh - self.consumed(start))
                 boundary = end
                 rate = discharge
-                if self.profile is not None:
+                if start < self.held_hours:
+                    boundary = min(end, self.held_hours)
+                    rate = 0.0
+                elif self.profile is not None:
                     tick = quarter(self.origin + start * 3600)
                     boundary = min(end, (tick + QUARTER - self.origin) / 3600)
                     rate = self.profile.watts[(tick - self.profile.start) // QUARTER]
@@ -248,7 +301,7 @@ class _BridgeDemand:
         )
 
         def block_at_power(power: float) -> _ChargeBlock:
-            if self.profile is not None:
+            if self.profile is not None or self.held_hours:
                 return self._profile_block(
                     start, end, preferred, headroom_limit, useful_wh, power
                 )
@@ -293,7 +346,9 @@ class _BridgeDemand:
                 lower = power
             power = lower + (upper - lower) / 2
 
-        if self.profile is not None and curve_hours > block.duration + 1e-9:
+        if (
+            self.profile is not None or self.held_hours
+        ) and curve_hours > block.duration + 1e-9:
             return None
         if block.duration <= 0 or (
             block.gain_wh < self.minimum_wh - _ENERGY_EPSILON
@@ -318,13 +373,15 @@ def plan_bridge_charge(
     soc_buffer: float = 0,
     reported_soc: float | None = None,
     profile: LoadProfile | None = None,
+    discharge_hold_until: datetime | None = None,
 ) -> BridgeChargePlan:
     """Choose a charge and buffer its latest feasible start.
 
     Use the seasonal load profile when available, otherwise the measured
     time-weighted average. While charging, the grid supplies house consumption
     and the battery follows its SOC curve up to ``charge_power_w``.
-    Aim to retain the absolute ``soc_buffer`` through PV start.
+    Aim to retain the absolute ``soc_buffer`` through PV start. Exclude only
+    an already confirmed discharge hold, never an anticipated tariff end.
 
     A charge adds at least ``minimum_charge_energy_wh`` unless the SOC ceiling
     is reached first. A reported SOC of zero selects the earliest executable
@@ -334,7 +391,11 @@ def plan_bridge_charge(
     interval and PV start bound every charge.
     """
     unavailable = BridgeChargeStatus.UNAVAILABLE
-    if not _aware(now) or not _aware(pv_start):
+    if (
+        not _aware(now)
+        or not _aware(pv_start)
+        or (discharge_hold_until is not None and not _aware(discharge_hold_until))
+    ):
         return BridgeChargePlan(unavailable, reason="invalid_time")
     now = now.astimezone(UTC)
     pv_start = pv_start.astimezone(UTC)
@@ -375,6 +436,10 @@ def plan_bridge_charge(
         return BridgeChargePlan(unavailable, reason="invalid_window")
 
     horizon = (pv_start - now).total_seconds() / 3600
+    discharge_start = now
+    if discharge_hold_until is not None:
+        discharge_start = max(now, discharge_hold_until.astimezone(UTC))
+    held_hours = (discharge_start - now).total_seconds() / 3600
     if profile is not None and (
         profile.start != quarter(now.timestamp())
         or profile.start + len(profile.watts) * QUARTER < pv_start.timestamp()
@@ -391,7 +456,11 @@ def plan_bridge_charge(
     maximum = capacity_wh / 100 * (max_soc - min_soc)
     discharge = average_discharge_w
     power = charge_power_w
-    demand = profile.energy(now, pv_start) if profile else discharge * horizon
+    demand = (
+        profile.energy(discharge_start, pv_start)
+        if profile
+        else discharge * max(0.0, horizon - held_hours)
+    )
     required = max(demand - above_buffer, 0.0)
     if not all(
         _finite(value) for value in (required, available, maximum, power + discharge)
@@ -399,14 +468,14 @@ def plan_bridge_charge(
         return BridgeChargePlan(unavailable, reason="invalid_battery_state")
     discharge_until = None
     if profile is not None:
-        hours = profile.hours_until(now.timestamp(), available)
+        hours = held_hours + profile.hours_until(discharge_start.timestamp(), available)
         if hours <= horizon:
             discharge_until = now + timedelta(hours=hours)
     elif discharge > 0:
         # The useful forecast can extend beyond PV start; datetime's finite
         # range is not a reason to reject an otherwise valid no-charge result.
         try:
-            discharge_until = now + timedelta(hours=available / discharge)
+            discharge_until = discharge_start + timedelta(hours=available / discharge)
         except OverflowError:
             pass
     if required <= _ENERGY_EPSILON:
@@ -421,7 +490,9 @@ def plan_bridge_charge(
     start_at_window_open = reported_soc == 0
     hours_to_buffer = max(above_buffer, 0.0) / discharge if discharge else 0.0
     if profile is not None:
-        hours_to_buffer = profile.hours_until(now.timestamp(), above_buffer)
+        hours_to_buffer = profile.hours_until(discharge_start.timestamp(), above_buffer)
+    if above_buffer > 0:
+        hours_to_buffer += held_hours
     curve = GridChargeCurve(capacity_wh, power)
     bridge = _BridgeDemand(
         discharge_w=discharge,
@@ -435,6 +506,7 @@ def plan_bridge_charge(
         start_at_open=start_at_window_open,
         origin=now.timestamp(),
         profile=profile,
+        held_hours=held_hours,
     )
     candidates: list[BridgeChargePlan] = []
     for window in _merged_windows(windows):
